@@ -1,0 +1,143 @@
+"""Çeviri sağlayıcıları: Google (anahtarsız, varsayılan) ve OpenAI uyumlu bir sohbet API'si (isteğe bağlı)."""
+from __future__ import annotations
+
+import json
+import os
+import urllib.parse
+import urllib.request
+
+TIMEOUT = 8
+# (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
+LANGUAGES = [
+    ("tr", "Türkçe", "Turkish"), ("en", "İngilizce", "English"), ("de", "Almanca", "German"),
+    ("fr", "Fransızca", "French"), ("es", "İspanyolca", "Spanish"), ("pt", "Portekizce", "Portuguese"),
+    ("it", "İtalyanca", "Italian"), ("ru", "Rusça", "Russian"), ("pl", "Lehçe", "Polish"),
+    ("nl", "Felemenkçe", "Dutch"), ("sv", "İsveççe", "Swedish"), ("da", "Danca", "Danish"),
+    ("no", "Norveççe", "Norwegian"), ("fi", "Fince", "Finnish"), ("cs", "Çekçe", "Czech"),
+    ("hu", "Macarca", "Hungarian"), ("ro", "Rumence", "Romanian"), ("bg", "Bulgarca", "Bulgarian"),
+    ("el", "Yunanca", "Greek"), ("uk", "Ukraynaca", "Ukrainian"), ("sr", "Sırpça", "Serbian"),
+    ("hr", "Hırvatça", "Croatian"), ("az", "Azerice", "Azerbaijani"), ("kk", "Kazakça", "Kazakh"),
+    ("ar", "Arapça", "Arabic"), ("fa", "Farsça", "Persian"), ("he", "İbranice", "Hebrew"),
+    ("hi", "Hintçe", "Hindi"), ("id", "Endonezce", "Indonesian"), ("vi", "Vietnamca", "Vietnamese"),
+    ("th", "Tayca", "Thai"), ("zh-CN", "Çince (Basitleştirilmiş)", "Simplified Chinese"),
+    ("zh-TW", "Çince (Geleneksel)", "Traditional Chinese"), ("ja", "Japonca", "Japanese"), ("ko", "Korece", "Korean"),
+]
+LANGUAGE_NAMES = {code: english for code, _name, english in LANGUAGES}
+
+# Hazır servis seçenekleri. Google dışındakiler OpenAI uyumlu sohbet API'si kullanır ve kişinin
+# kendi anahtarını ister. extra: servise özel ek istek parametreleri.
+SERVICES = [
+    {"id": "google", "label": "Google Translate (anahtarsız)", "base_url": "", "model": "", "key_url": "", "extra": {}},
+    {"id": "groq", "label": "Groq", "base_url": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b",
+     "key_url": "https://console.groq.com/keys", "extra": {"reasoning_effort": "low", "include_reasoning": False}},
+    {"id": "gemini", "label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+     "model": "gemini-3.5-flash-lite", "key_url": "https://aistudio.google.com/apikey", "extra": {}},
+    {"id": "xai", "label": "xAI Grok", "base_url": "https://api.x.ai/v1", "model": "grok-4.20-0309-non-reasoning",
+     "key_url": "https://console.x.ai", "extra": {}},
+    {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
+     "key_url": "", "extra": {}},
+    {"id": "custom", "label": "Başka bir servis (OpenAI uyumlu)", "base_url": "", "model": "", "key_url": "", "extra": {}},
+]
+SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
+
+LLM_PROMPT = (
+    "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
+    "by word: write what a native player would casually type in game chat. Keep it short and "
+    "relaxed, with everyday contractions and common gamer phrasing; no formal or textbook wording. "
+    "Example of the style, for a Turkish message going into English: 'bana uyar bu durum tekrar "
+    "yaparız' becomes 'works for me, we can run it again', not 'That suits me, we will do it "
+    "again'. The message can be in any language. Keep game abbreviations and jargon (LFG, LFM, "
+    "WTS, WTB, DPS, tank, heal, inv, summ, pst, gz), player names, and item, spell or place names in "
+    "[brackets] as they are. Reply with the translation only, no quotes or notes."
+)
+
+
+class TranslationError(Exception):
+    pass
+
+
+def _post(url: str, data: bytes, headers: dict[str, str]):
+    request = urllib.request.Request(url, data=data, headers={"User-Agent": "Mozilla/5.0", **headers})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except Exception as exc:  # ağ, HTTP ve JSON hataları kullanıcıya tek tip gösterilir
+        raise TranslationError(str(exc)) from exc
+
+
+def google(text: str, target: str) -> str:
+    form = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
+    result = _post(
+        "https://translate.googleapis.com/translate_a/single",
+        form.encode("utf-8"),
+        {"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        return "".join(part[0] for part in result[0] if part[0]).strip()
+    except (TypeError, IndexError) as exc:
+        raise TranslationError("Google beklenmeyen bir yanıt döndürdü") from exc
+
+
+def llm_ready(settings: dict) -> bool:
+    """Yapay zekâ servisi kullanılabilir mi: adres ve model dolu, anahtar var (yerel servis anahtarsız olur)."""
+    base_url = (settings.get("base_url") or "").strip()
+    if not base_url or not (settings.get("model") or "").strip():
+        return False
+    host = urllib.parse.urlparse(base_url).hostname or ""
+    local = host in ("localhost", "127.0.0.1", "::1")
+    return local or bool((settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY"))
+
+
+def openai_compatible(text: str, target: str, settings: dict) -> str:
+    base_url = (settings.get("base_url") or "").rstrip("/")
+    model = settings.get("model") or ""
+    api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
+    if not base_url or not model:
+        raise TranslationError("config.json içinde openai.base_url ve openai.model doldurulmalı")
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": LLM_PROMPT.format(target=LANGUAGE_NAMES.get(target, target))},
+            {"role": "user", "content": text},
+        ],
+        **(settings.get("extra") or {}),                 # servise özel ek parametreler
+    }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = "Bearer " + api_key
+    result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers)
+    try:
+        return result["choices"][0]["message"]["content"].strip()
+    except (KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise TranslationError("API beklenmeyen bir yanıt döndürdü") from exc
+
+
+class Translator:
+    def __init__(self, config: dict):
+        self.config = config
+        self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
+        self._cache: dict[tuple[str, str], str] = {}
+
+    def uses_llm(self) -> bool:
+        return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
+
+    def clear_cache(self) -> None:
+        self._cache.clear()
+
+    def translate(self, text: str, target: str) -> str:
+        key = (text, target)
+        if key not in self._cache:
+            if self.uses_llm():
+                try:
+                    result = openai_compatible(text, target, self.config.get("openai") or {})
+                except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
+                    self.last_fallback = str(exc)
+                    result = google(text, target)
+            else:
+                result = google(text, target)
+            if not result:
+                raise TranslationError("Boş çeviri döndü")
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = result
+        return self._cache[key]

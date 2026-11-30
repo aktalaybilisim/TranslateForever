@@ -1,0 +1,824 @@
+-- TranslateForever: sohbet çeviri köprüsü.
+--
+-- Eklentiler internete çıkamaz. Bu yüzden:
+--   Oyun -> uygulama : çevrilecek metin, oyun penceresinin sol üst köşesinde kısa süre gösterilen
+--                      renkli bir piksel karesine kodlanır; masaüstü uygulaması onu ekrandan okur.
+--   Uygulama -> oyun : uygulama çeviriyi panoya koyup oyuna Ctrl+V ve Enter yollar; metin ya
+--                      sohbet kutusuna (giden mesaj) ya da gizli alıcı kutusuna (gösterilecek
+--                      çeviri) düşer. "Tuş gönderimi" kapalıysa çeviri panoda / masaüstü
+--                      penceresinde kalır.
+
+local ADDON_NAME = ...
+local TF = {}
+_G.TranslateForever = TF
+
+--------------------------------------------------------------------------------------------
+-- Piksel protokolü (app/bridge.py ile birebir aynı olmalı)
+--------------------------------------------------------------------------------------------
+local COLS, MAX_ROWS, CELL = 64, 16, 4          -- hücre ızgarası; CELL = fiziksel piksel
+local LOCATOR = { 7, 0, 4, 2, 1, 0, 7, 0 }      -- beyaz, siyah, kırmızı, yeşil, mavi, siyah, beyaz, siyah
+local HEADER_BYTES, CRC_BYTES = 4, 2
+local MAX_PAYLOAD = math.floor((COLS * MAX_ROWS - #LOCATOR) * 3 / 8) - HEADER_BYTES - CRC_BYTES
+local HOLD = 0.30                               -- bir karenin ekranda kalma süresi (sn)
+
+local KIND_INCOMING = 1          -- "etiket\nyazan\nmetin": çevir, masaüstü penceresinde göster
+local KIND_OUTGOING = 2          -- "etiket\nmetin": çevir, panoya koy
+local KIND_PING = 3
+local KIND_OUTGOING_AUTO = 4     -- "etiket\nönek\nmetin": çevir, sohbet kutusuna "önek çeviri" yazıp gönder
+local KIND_REQUEST = 5           -- "no\nhedef\netiket\nmetin": çevir, "[[TF:no]]çeviri" olarak geri yapıştır
+local KIND_APP_TOGGLE = 6        -- masaüstü penceresini göster/gizle
+local KIND_TYPE = 7              -- "satır": köprü sohbet kutusunu açıp satırı yazar ve gönderir (çeviri yok)
+
+local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
+local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
+local RETURN_WAIT = 4            -- geri dönüş en fazla bu kadar beklenir (sn)
+local TYPE_WAIT = 6              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
+local PASTE_WAIT = 45            -- pano modunda çeviriyi elle yapıştırmak için tanınan süre (sn)
+local APP_RETRY = 60             -- yanıt vermeyen uygulama bu süre boyunca yeniden denenmez (sn)
+
+local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
+
+-- CRC-16/CCITT-FALSE (Python: binascii.crc_hqx(data, 0xFFFF))
+local function Crc16(s)
+    local crc = 0xFFFF
+    for i = 1, #s do
+        crc = bxor(crc, lshift(s:byte(i), 8))
+        for _ = 1, 8 do
+            if band(crc, 0x8000) ~= 0 then
+                crc = band(bxor(lshift(crc, 1), 0x1021), 0xFFFF)
+            else
+                crc = band(lshift(crc, 1), 0xFFFF)
+            end
+        end
+    end
+    return crc
+end
+
+-- Hücre değerleri dizisi döndürür: her hücre 0..7 (R=4, G=2, B=1).
+local function Encode(kind, seq, payload)
+    local body = string.char(kind, seq, rshift(#payload, 8), band(#payload, 255)) .. payload
+    local crc = Crc16(body)
+    body = body .. string.char(rshift(crc, 8), band(crc, 255))
+
+    local cells = {}
+    for i = 1, #LOCATOR do cells[i] = LOCATOR[i] end
+    local acc, nbits = 0, 0
+    for i = 1, #body do
+        acc = acc * 256 + body:byte(i)
+        nbits = nbits + 8
+        while nbits >= 3 do
+            nbits = nbits - 3
+            local unit = 2 ^ nbits
+            local sym = math.floor(acc / unit)
+            cells[#cells + 1] = sym
+            acc = acc - sym * unit
+        end
+    end
+    if nbits > 0 then cells[#cells + 1] = acc * 2 ^ (3 - nbits) end
+    return cells
+end
+
+-- Bir UTF-8 karakterini ortadan bölmeden en fazla n bayta kısaltır.
+local function Utf8Cut(s, n)
+    if #s <= n then return s end
+    while n > 0 do
+        local b = s:byte(n + 1)
+        if b < 128 or b >= 192 then break end
+        n = n - 1
+    end
+    return s:sub(1, n)
+end
+
+-- Renk kodlarını, bağlantıları ve simgeleri atıp düz metni bırakır.
+local function Clean(s)
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", "")
+    s = s:gsub("|cn[^:|]*:", "")
+    s = s:gsub("|r", "")
+    s = s:gsub("|H.-|h(.-)|h", "%1")
+    s = s:gsub("|T.-|t", "")
+    s = s:gsub("|A.-|a", "")
+    s = s:gsub("|K.-|k", "")
+    s = s:gsub("||", "|")
+    s = s:gsub("%c", " ")
+    return s
+end
+
+-- Dışarıdan gelen metni sohbette/pencerede güvenle göstermek için kaçış karakterini etkisizleştirir.
+local function Escape(s)
+    return (s:gsub("|", "||"))
+end
+
+TF.Encode, TF.Clean, TF.Utf8Cut, TF.Escape, TF.MAX_PAYLOAD = Encode, Clean, Utf8Cut, Escape, MAX_PAYLOAD
+
+--------------------------------------------------------------------------------------------
+-- Piksel karesi
+--------------------------------------------------------------------------------------------
+local bridge = CreateFrame("Frame", "TranslateForeverBridge", UIParent)
+bridge:SetFrameStrata("TOOLTIP")
+bridge:SetFrameLevel(200)
+bridge:Hide()
+
+local textures = {}
+local queue = {}
+local remaining = 0
+local seq = 0
+
+-- Kareyi, UI ölçeği ne olursa olsun 1 birim = 1 fiziksel piksel olacak şekilde yerleştirir.
+local function Layout()
+    local _, height = GetPhysicalScreenSize()
+    if not height or height <= 0 then return end
+    bridge:SetScale((768 / height) / UIParent:GetEffectiveScale())
+    bridge:ClearAllPoints()
+    bridge:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+end
+
+local function Cell(i)
+    local tex = textures[i]
+    if not tex then
+        tex = bridge:CreateTexture(nil, "ARTWORK")
+        if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
+        if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
+        tex:SetSize(CELL, CELL)
+        tex:SetPoint("TOPLEFT", bridge, "TOPLEFT", ((i - 1) % COLS) * CELL, -math.floor((i - 1) / COLS) * CELL)
+        textures[i] = tex
+    end
+    return tex
+end
+
+local function Paint(cells)
+    local rows = math.ceil(#cells / COLS)
+    local total = rows * COLS
+    bridge:SetSize(COLS * CELL, rows * CELL)
+    for i = 1, total do
+        local v = cells[i] or 0
+        local tex = Cell(i)
+        tex:SetColorTexture(v >= 4 and 1 or 0, v % 4 >= 2 and 1 or 0, v % 2, 1)
+        tex:Show()
+    end
+    for i = total + 1, #textures do textures[i]:Hide() end
+end
+
+local function ShowNext()
+    local item = table.remove(queue, 1)
+    if not item then
+        bridge:Hide()
+        return
+    end
+    Paint(item.cells)
+    remaining = item.hold
+    bridge:Show()
+end
+
+bridge:SetScript("OnUpdate", function(_, elapsed)
+    remaining = remaining - elapsed
+    if remaining <= 0 then ShowNext() end
+end)
+
+local function SendToApp(kind, payload, hold)
+    seq = seq % 255 + 1
+    queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    if not bridge:IsShown() then
+        Layout()
+        ShowNext()
+    end
+end
+
+--------------------------------------------------------------------------------------------
+-- Yardımcılar
+--------------------------------------------------------------------------------------------
+local DB
+local playerGUID
+
+-- Arayüz (UI.lua) bu olayları dinler: "original", "translation", "bridge", "settings", "replies", "notify".
+local listeners = {}
+function TF.On(event, fn)
+    listeners[event] = listeners[event] or {}
+    table.insert(listeners[event], fn)
+end
+local function Fire(event, ...)
+    for _, fn in ipairs(listeners[event] or {}) do fn(...) end
+end
+
+local function PrintChat(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff5fb4d6TranslateForever:|r " .. msg)
+end
+
+-- Bilgi ve uyarılar sohbeti kaydırmasın diye ekranın üstünde kısa süre görünen bildirimle verilir.
+local function Print(msg)
+    if listeners.notify then Fire("notify", msg) else PrintChat(msg) end
+end
+TF.Print = Print
+
+-- Eklentinin kendi hataları oyunda görünmez; yakalanıp kaydedilir (TranslateForeverDB.errors) ve
+-- bildirimle gösterilir. fallback: hata olursa döndürülecek değer.
+local function Safe(fn, fallback)
+    return function(...)
+        local results = { pcall(fn, ...) }
+        if results[1] then return unpack(results, 2) end
+        local message = tostring(results[2])
+        if TF.rethrow then error(message, 0) end          -- testlerde hata gizlenmez
+        if DB then
+            DB.errors = DB.errors or {}
+            table.insert(DB.errors, 1, (date and date("%H:%M:%S ") or "") .. message)
+            DB.errors[21] = nil
+        end
+        Print("|cffdd6666Hata:|r " .. message:gsub("|", "||"))
+        return fallback
+    end
+end
+TF.Safe = Safe
+
+local function IsSecret(v)
+    return type(issecretvalue) == "function" and issecretvalue(v)
+end
+
+local function CharCount(s)
+    return strlenutf8 and strlenutf8(s) or #s
+end
+
+local LABELS = {
+    SAY = "Say", YELL = "Yell", EMOTE = "Emote", WHISPER = "Whisper", BN_WHISPER = "BNet",
+    PARTY = "Party", PARTY_LEADER = "Party", RAID = "Raid", RAID_LEADER = "Raid",
+    RAID_WARNING = "Raid Warning", INSTANCE_CHAT = "Instance", INSTANCE_CHAT_LEADER = "Instance",
+    GUILD = "Guild", OFFICER = "Officer", CHANNEL = "Channel",
+}
+
+--------------------------------------------------------------------------------------------
+-- Geri dönüş kanalı: uygulama çeviriyi gizli alıcı kutusuna yapıştırır
+--------------------------------------------------------------------------------------------
+local receiver = CreateFrame("EditBox", "TranslateForeverReceiver", UIParent)
+receiver:SetSize(10, 10)
+receiver:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+receiver:SetAlpha(0)
+receiver:SetAutoFocus(false)
+receiver:EnableMouse(false)
+receiver:SetFontObject(ChatFontNormal)
+receiver:SetMaxLetters(0)
+receiver:Hide()
+
+local pending, pendingCount, lastRequest = {}, 0, 0
+local appDownAt             -- uygulamanın yanıt vermediği an; APP_RETRY boyunca yeniden denenmez
+
+local function ReleaseReceiver()
+    if pendingCount > 0 then return end
+    receiver:SetText("")
+    receiver:ClearFocus()
+    receiver:Hide()
+end
+
+local function Resolve(id, result)
+    local callback = pending[id]
+    if not callback then return false end
+    pending[id] = nil
+    pendingCount = pendingCount - 1
+    ReleaseReceiver()
+    callback(result)
+    return true
+end
+
+-- "[[TF:12]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
+local function HandleReturn(text)
+    local id, result = text:match("%[%[TF:(%d+)%]%](.*)$")
+    if not id then return false end
+    appDownAt = nil
+    Fire("bridge", true)
+    return Resolve(tonumber(id), result)
+end
+
+local function CancelAll()
+    for id in pairs(pending) do Resolve(id, nil) end
+end
+
+receiver:SetScript("OnEnterPressed", Safe(function(self)
+    local text = self:GetText()
+    self:SetText("")
+    if not HandleReturn(text) then CancelAll() end      -- kullanıcı Enter'a bastı: beklemeyi bırak
+end))
+receiver:SetScript("OnEscapePressed", CancelAll)
+receiver:SetScript("OnTextChanged", function(self, userInput)
+    if not userInput then return end                    -- klavyeden yazılan tek harfler yutulur
+    local text = self:GetText()
+    if text ~= "" and CharCount(text) <= 1 then self:SetText("") end
+end)
+
+-- Çeviriyi oyuna geri almak şu an mümkün mü? (Klavye odağını kısa süre alıcı kutusu tutar.)
+-- Olmuyorsa ikinci değer nedenini söyler.
+local function CanReturn()
+    if not (DB and DB.autosend) then return false, "tuş gönderimi kapalı" end
+    if InCombatLockdown and InCombatLockdown() then return false, "savaştasınız" end   -- savaşta tuşları kilitleme
+    if appDownAt and GetTime() - appDownAt < APP_RETRY then return false, "köprü az önce yanıt vermedi" end
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, "bir yazı kutusu açık" end
+    return true
+end
+
+-- Metni uygulamaya çevirtir; callback(çeviri) ya da zaman aşımında callback(nil) çağrılır.
+-- target: "my" (kendi dilim) ya da "game" (oyun dili). Kanal kullanılamıyorsa false döner.
+function TF.Request(target, meta, text, callback)
+    local ok, reason = CanReturn()
+    if not ok then return false, reason end
+    lastRequest = lastRequest % 9999 + 1
+    local id = lastRequest
+    pending[id] = callback
+    pendingCount = pendingCount + 1
+    SendToApp(KIND_REQUEST, id .. "\n" .. target .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
+    receiver:Show()
+    receiver:SetText("")
+    receiver:SetFocus()
+    C_Timer.After(RETURN_WAIT, function()
+        if pending[id] then
+            -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
+            local text = receiver:GetText()
+            TF.returnDiag = "alıcı odakta: " .. (receiver:HasFocus() and "evet" or "hayır")
+                .. ", alıcıdaki metin: " .. (type(text) == "string" and #text or "?") .. " bayt"
+            appDownAt = GetTime()
+            Fire("bridge", false)
+            Resolve(id, nil)
+        end
+    end)
+    return true
+end
+
+--------------------------------------------------------------------------------------------
+-- Gelen mesajlar: [TR] bağlantısı
+--------------------------------------------------------------------------------------------
+local LINK_TYPE = "tforever"
+local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":%d|h[TR]|h|r"
+local STORE_LIMIT = 300
+
+local store, order = {}, {}
+
+local function Remember(lineID, event, msg, author, channelName)
+    local kind = event:sub(10)                       -- "CHAT_MSG_" sonrası
+    local label = LABELS[kind] or kind
+    if kind == "CHANNEL" and type(channelName) == "string" and channelName ~= "" then
+        label = channelName
+    end
+    store[lineID] = {
+        label = Utf8Cut(Clean(label), 40),
+        author = Utf8Cut(Clean(type(author) == "string" and author or ""), 40),
+        text = Utf8Cut(Clean(msg), 255),
+    }
+    order[#order + 1] = lineID
+    if #order > STORE_LIMIT then store[table.remove(order, 1)] = nil end
+end
+
+-- Blizzard bu filtreyi yalnızca mesaj içeriği eklentilere açıkken çağırır.
+local function MessageFilter(_, event, msg, author, ...)
+    if not (DB and DB.marker) then return false end
+    if type(msg) ~= "string" or msg == "" then return false end
+    local channelName, lineID, guid = select(2, ...), select(9, ...), select(10, ...)
+    if type(lineID) ~= "number" or lineID <= 0 then return false end
+    if guid ~= nil and guid == playerGUID then return false end
+    if not store[lineID] then Remember(lineID, event, msg, author, channelName) end
+    return false, msg .. MARKER:format(lineID), author, ...
+end
+
+local function OnLinkClicked(link, chatFrame)
+    local lineID = tonumber(tostring(link):match("^" .. LINK_TYPE .. ":(%d+)"))
+    if not lineID then return false end
+    local m = store[lineID]
+    if not m then
+        Print("Bu mesaj artık bellekte değil.")
+        return true
+    end
+    Fire("original", m)
+
+    local sent, reason = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result)
+        if not result then
+            Print("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)")
+            return
+        end
+        result = Escape(result)
+        Fire("translation", m, result)
+        local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
+        target:AddMessage("|cff5fb4d6[TR]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result)
+    end)
+    if not sent then
+        -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
+        SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
+        Print("Çeviri masaüstü penceresinde (" .. reason .. ").")
+    end
+    return true
+end
+
+local FILTER_EVENTS = {
+    "SAY", "YELL", "EMOTE", "WHISPER", "BN_WHISPER", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER",
+    "RAID_WARNING", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER", "GUILD", "OFFICER", "CHANNEL",
+}
+
+local function SetupIncoming()
+    local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if addFilter then
+        local filter = Safe(MessageFilter, false)
+        for _, name in ipairs(FILTER_EVENTS) do addFilter("CHAT_MSG_" .. name, filter) end
+    end
+
+    if LinkUtil and LinkUtil.RegisterLinkHandler then
+        if not LinkUtil.IsLinkHandlerRegistered(LINK_TYPE) then
+            LinkUtil.RegisterLinkHandler(LINK_TYPE, Safe(function(link, _, _, context)
+                OnLinkClicked(link, type(context) == "table" and context.frame or nil)
+            end))
+        end
+    elseif hooksecurefunc then
+        hooksecurefunc("SetItemRef", function(link, _, _, chatFrame) OnLinkClicked(link, chatFrame) end)
+    end
+end
+
+--------------------------------------------------------------------------------------------
+-- Giden mesajlar: gönderilmeden yakala
+--------------------------------------------------------------------------------------------
+-- Eklentiler sohbete kendileri mesaj gönderemez (C_ChatInfo.AreOutgoingAddonChatMessagesRestricted).
+-- Bu yüzden çeviriyi köprü yazar: Enter ile sohbet kutusunu açar, "/1 Hello" gibi kanal önekiyle
+-- yapıştırır ve Enter'a basar. Kanalı oyunun kendi komut ayrıştırıcısı seçer.
+local TRANSLATABLE = {
+    SAY = true, YELL = true, EMOTE = true, WHISPER = true, BN_WHISPER = true, PARTY = true, RAID = true,
+    RAID_WARNING = true, INSTANCE_CHAT = true, GUILD = true, OFFICER = true, CHANNEL = true,
+}
+local SLASH = {
+    SAY = "/s", YELL = "/y", EMOTE = "/e", PARTY = "/p", RAID = "/raid", RAID_WARNING = "/rw",
+    INSTANCE_CHAT = "/i", GUILD = "/g", OFFICER = "/o",
+}
+
+local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
+local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
+local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
+local hintShown
+
+-- Kutunun kanalını seçen komut: "/p", "/1", "/w İsim". Bilinmiyorsa nil.
+local function ChannelPrefix(box, chatType)
+    if SLASH[chatType] then return SLASH[chatType] end
+    if chatType == "WHISPER" then
+        local name = box:GetAttribute("tellTarget")
+        if IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
+        return (name:find(" ", 1, true) and "/cw " or "/w ") .. name     -- Forever'da iki kelimelik adlar /cw ister
+    elseif chatType == "CHANNEL" then
+        local id = GetChannelName(box:GetAttribute("channelTarget") or 0)
+        if type(id) == "number" and id > 0 then return "/" .. id end
+    end
+    return nil
+end
+
+-- Blizzard bu bildirimi, komutlar işlendikten sonra ve metin okunmadan hemen önce yollar;
+-- kutuyu boşaltmak gönderimi iptal eder.
+local function OnPreSendText(_, box)
+    if not (DB and box) then return end
+    local text = box:GetText()
+    if IsSecret(text) or type(text) ~= "string" or not text:find("%S") then return end
+    local chatType = box:GetChatType()
+    if IsSecret(chatType) then return end
+
+    -- Alıcı kutusu için gelen yanıt yanlışlıkla sohbet kutusuna düştüyse asla sohbete gitmesin.
+    local mark = text:find(RETURN_MARK, 1, true)
+    if mark then
+        local draft = text:sub(1, mark - 1)
+        box:SetText("")
+        HandleReturn(text:sub(mark))
+        if draft:find("%S") then
+            C_Timer.After(0, function() TF.PutInChat(draft, true) end)     -- yarım kalan taslak geri konur
+        end
+        return
+    end
+
+    if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
+        box:SetText(text:sub(#RAW_MARK + 1))
+        passUntil, pasteBox = nil, nil
+        return
+    end
+    if passText and text == passText then             -- köprünün yazdığı hazır mesaj
+        local onTime = GetTime() < passTextUntil
+        passText = nil
+        if onTime then return end
+    end
+
+    -- Zaten çevrilmiş mesajlar (Shift hâlâ basılı olsa bile yeniden çevrilmez):
+    if pasteBox == box then                           -- "Sohbete yaz" ile konan hazır çeviri
+        pasteBox = nil
+        return
+    end
+    if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
+        local onTime = GetTime() < passUntil
+        passUntil = nil
+        if onTime then return end
+    end
+
+    -- Çevrilsin mi? "Çevir" kapalıyken (varsayılan) Enter olduğu gibi gönderir, Shift+Enter çevirir.
+    -- "Çevir" açıkken tersi: Enter çevirir, Shift+Enter olduğu gibi gönderir.
+    if not TRANSLATABLE[chatType] then return end
+    local shift = (IsShiftKeyDown and IsShiftKeyDown()) and true or false
+    if (DB.auto and true or false) == shift then return end
+    if text:sub(1, 1) == "!" then                     -- "!" ile başlayan mesaj hiçbir zaman çevrilmez
+        box:SetText(text:sub(2))
+        return
+    end
+
+    local prefix = ChannelPrefix(box, chatType)
+    local label = LABELS[chatType] or chatType
+    if chatType == "WHISPER" and prefix then label = label .. " > " .. Clean(prefix:match("^%S+%s+(.*)$") or "") end
+
+    box:SetText("")
+    if DB.autosend and prefix then
+        SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. Utf8Cut(prefix, 60) .. "\n" .. Clean(text))
+        passUntil = GetTime() + TYPE_WAIT
+    else
+        SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
+        passUntil = GetTime() + PASTE_WAIT
+        if not hintShown then
+            hintShown = true
+            Print("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r.")
+        end
+    end
+end
+
+local function OnFocusLost(_, box)
+    if pasteBox == box then pasteBox = nil end
+end
+
+local function SetupOutgoing()
+    if not (EventRegistry and EventRegistry.RegisterCallback) then
+        Print("Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu kullanın.")
+        return
+    end
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", Safe(OnPreSendText), TF)
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxFocusLost", Safe(OnFocusLost), TF)
+end
+
+--------------------------------------------------------------------------------------------
+-- Pencerenin kullandığı işlemler
+--------------------------------------------------------------------------------------------
+-- Metni sohbet kutusuna koyar (Enter size kalır). keepTranslating verilmezse metin hazır çeviri
+-- sayılır ve gönderirken yeniden çevrilmez.
+function TF.PutInChat(text, keepTranslating)
+    local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+    if not open then return end
+    local box = open(text)
+    if not box then
+        box = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
+            or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+    end
+    if not keepTranslating then pasteBox = box end
+end
+
+-- Pencereden yazılan metni oyun diline çevirir. Geri dönüş kanalı yoksa çeviri panoya gelir.
+function TF.TranslateOutgoing(text, callback)
+    if TF.Request("game", "[pencere] sen", text, callback) then return "request" end
+    SendToApp(KIND_OUTGOING, "Pencere\n" .. Clean(text))
+    return "clipboard"
+end
+
+-- Masaüstü penceresini gösterir/gizler. state: "show" · "hide" · nil (değiştir)
+function TF.ToggleApp(state)
+    SendToApp(KIND_APP_TOGGLE, state or "toggle")
+end
+
+-- "/1 merhaba" -> "/1", "merhaba";  "/w Jaina selam" -> "/w Jaina", "selam";  önek yoksa nil, metin
+local NAME_WORDS = { ["/w"] = 1, ["/whisper"] = 1, ["/t"] = 1, ["/tell"] = 1, ["/cw"] = 2 }
+function TF.SplitCommand(text)
+    text = text:match("^%s*(.-)%s*$")
+    local command = text:match("^(/%S+)%s")
+    if not command then return nil, text end
+    local prefix, rest = command, text:sub(#command + 1):match("^%s*(.*)$")
+    for _ = 1, NAME_WORDS[command:lower()] or 0 do
+        local word, tail = rest:match("^(%S+)%s+(.*)$")
+        if not word then return nil, text end
+        prefix, rest = prefix .. " " .. word, tail
+    end
+    if rest == "" then return nil, text end
+    return prefix, rest
+end
+
+--------------------------------------------------------------------------------------------
+-- Hazır mesajlar
+--------------------------------------------------------------------------------------------
+local MAX_REPLIES = 10
+local DEFAULT_REPLIES = {       -- Türkçe etiket · gönderilecek İngilizce
+    { "Selam", "Hello!" }, { "Hazırım", "Ready!" }, { "Bir saniye", "One sec, brb" },
+    { "Mana bekleyin", "Wait for mana please" }, { "Summon lütfen", "Summon please" },
+    { "Teşekkürler", "Thanks!" }, { "Özür dilerim", "My bad, sorry" }, { "İyi oyundu", "Thanks, GG!" },
+}
+TF.MAX_REPLIES = MAX_REPLIES
+
+-- Seçilebilir simgeler; ilk onu yeni mesajlara sırayla atanır.
+local ICON_NAMES = {
+    "Spell_Holy_WordFortitude", "Ability_Warrior_BattleShout", "INV_Misc_PocketWatch_01", "INV_Drink_07",
+    "Spell_Shadow_Twilight", "INV_Misc_Gift_01", "Ability_Rogue_FeignDeath", "Spell_Holy_GreaterBlessingofKings",
+    "INV_Misc_Note_01", "INV_Misc_QuestionMark",
+    "Spell_Holy_Heal", "Spell_Holy_Resurrection", "Spell_Holy_PowerWordShield", "Spell_Nature_HealingTouch",
+    "Spell_Nature_Bloodlust", "Ability_Defend", "Ability_Warrior_Charge", "Ability_Stealth",
+    "INV_Sword_04", "Ability_Hunter_SniperShot", "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02",
+    "Spell_Frost_FrostNova", "Spell_Nature_Lightning", "Spell_Shadow_ShadowBolt", "Spell_Nature_Polymorph",
+    "Spell_Arcane_Blink", "Spell_Arcane_PortalOrgrimmar", "INV_Misc_Rune_01", "Ability_Mount_RidingHorse",
+    "INV_Misc_Food_15", "INV_Potion_54", "INV_Potion_76", "INV_Misc_Bag_08",
+    "INV_Misc_Coin_01", "INV_Misc_Key_03", "INV_Misc_Map_01", "INV_Misc_Bone_HumanSkull_01",
+    "Spell_Holy_SealOfMight", "INV_Misc_Head_Dragon_01",
+}
+TF.ICONS = {}
+for i, name in ipairs(ICON_NAMES) do TF.ICONS[i] = "Interface\\Icons\\" .. name end
+for i = 1, 8 do TF.ICONS[#TF.ICONS + 1] = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. i end   -- oyunun işaret simgeleri
+
+function TF.ReplyIcon(index)
+    local reply = DB and DB.replies[index]
+    return (reply and reply.icon) or TF.ICONS[(index - 1) % 10 + 1]
+end
+
+function TF.GetReplies() return DB and DB.replies or {} end
+
+function TF.AddReply(label, text)
+    if #DB.replies >= MAX_REPLIES then
+        Print("En fazla " .. MAX_REPLIES .. " hazır mesaj olabilir; önce birini silin (Shift+sağ tık).")
+        return false
+    end
+    DB.replies[#DB.replies + 1] = { label = Utf8Cut(label, 60), text = Utf8Cut(text, 255), icon = TF.ICONS[#DB.replies % 10 + 1] }
+    Fire("replies")
+    Print("Hazır mesaj eklendi: " .. Escape(label) .. " |cff999999->|r " .. Escape(text))
+    return true
+end
+
+-- field: "label" (çarkta görünen yazı) · "text" (gönderilecek mesaj) · "icon" (doku yolu)
+function TF.UpdateReply(index, field, value)
+    local reply = DB.replies[index]
+    if not reply or type(value) ~= "string" or value == "" then return end
+    if field == "label" then value = Utf8Cut(value, 60) elseif field == "text" then value = Utf8Cut(value, 255) end
+    if reply[field] == value then return end
+    reply[field] = value
+    Fire("replies")
+end
+
+function TF.MoveReply(index, delta)
+    local other = index + delta
+    if not (DB.replies[index] and DB.replies[other]) then return end
+    DB.replies[index], DB.replies[other] = DB.replies[other], DB.replies[index]
+    Fire("replies")
+end
+
+function TF.RemoveReply(index)
+    local removed = table.remove(DB.replies, index)
+    if removed then
+        Fire("replies")
+        Print("Hazır mesaj silindi: " .. Escape(removed.label))
+    end
+end
+
+-- Hazır mesajı sohbetin o anki kanalına gönderir. Eklentiler sohbete mesaj gönderemediği için
+-- satırı köprü yazar; tuş gönderimi kapalıysa ya da bir yazı kutusu açıksa mesaj sohbet kutusuna
+-- konur ve Enter size kalır. Köprüye verildiyse true döner.
+--
+-- Oyun, kısa sürede çok sayıda ya da art arda aynı mesajı spam sayar ve sohbet sunucusundan
+-- düşürür ("disconnected from the Chat Server"). Bu yüzden hazır mesajlar seyreltilir.
+local READY_GAP, READY_REPEAT_GAP = 2, 15        -- iki mesaj arası / aynı mesajın tekrarı arası (sn)
+local lastReadyAt, lastReadyText = -1000, nil
+
+function TF.SendNow(text)
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if not DB.autosend or IsSecret(focus) or focus ~= nil then
+        TF.PutInChat(text)
+        return false
+    end
+
+    local now = GetTime()
+    if text == lastReadyText and now - lastReadyAt < READY_REPEAT_GAP then
+        Print("Bu mesajı az önce gönderdiniz. Aynı mesajı art arda göndermek oyunun spam korumasını tetikler.")
+        return false
+    elseif now - lastReadyAt < READY_GAP then
+        Print("Çok hızlı: hazır mesajlar arasında birkaç saniye bekleyin.")
+        return false
+    end
+    lastReadyAt, lastReadyText = now, text
+
+    local box = (ChatFrameUtil and ChatFrameUtil.ChooseBoxForSend and ChatFrameUtil.ChooseBoxForSend())
+        or (ChatEdit_ChooseBoxForSend and ChatEdit_ChooseBoxForSend())
+        or (DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox)
+    local chatType = box and box.GetAttribute and box:GetAttribute("chatType")
+    if IsSecret(chatType) or type(chatType) ~= "string" then chatType = "SAY" end
+    if chatType == "PARTY" and not IsInGroup() then chatType = "SAY" end
+    if (chatType == "RAID" or chatType == "RAID_WARNING") and not IsInRaid() then chatType = "SAY" end
+    if (chatType == "GUILD" or chatType == "OFFICER") and not IsInGuild() then chatType = "SAY" end
+    if chatType == "INSTANCE_CHAT" and not IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then chatType = "SAY" end
+
+    local prefix = box and ChannelPrefix(box, chatType)        -- nil ise oyundaki son kanala gider
+    passText, passTextUntil = text, GetTime() + TYPE_WAIT
+    SendToApp(KIND_TYPE, (prefix and prefix .. " " or "") .. text)
+    return true
+end
+
+-- Uçtan uca dener: metin uygulamaya gider, çevirisi oyuna geri gelir.
+function TF.Test()
+    appDownAt = nil
+    local sent = TF.Request("my", "[test]", "The connection works.", function(result)
+        if result then
+            Print("|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: " .. Escape(result))
+        else
+            Print("|cffdd6666Köprü yanıt vermedi|r (" .. (TF.returnDiag or "?") .. "). Baslat.bat çalışıyor mu?")
+        end
+    end)
+    if not sent then
+        SendToApp(KIND_PING, "ping", 5)
+        Print("Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı.")
+    end
+end
+
+function TF.GetSetting(key) return DB and DB[key] end
+
+function TF.SetSetting(key, value)
+    DB[key] = value
+    if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
+    Fire("settings")
+end
+
+--------------------------------------------------------------------------------------------
+-- Komutlar ve başlangıç
+--------------------------------------------------------------------------------------------
+local function OnOff(v) return v and "|cff66dd66açık|r" or "|cffdd6666kapalı|r" end
+
+local function Toggle(key, label)
+    TF.SetSetting(key, not DB[key])
+    Print(label .. ": " .. OnOff(DB[key]))
+end
+
+SLASH_TRANSLATEFOREVER1 = "/tf"
+SLASH_TRANSLATEFOREVER2 = "/translateforever"
+SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
+    local cmd = (msg or ""):lower():match("^%s*(%S*)")
+    if cmd == "hata" then
+        local errors = DB.errors or {}
+        PrintChat(#errors == 0 and "Kayıtlı hata yok." or (#errors .. " hata kayıtlı; en yenisi: " .. errors[1]:gsub("|", "||")))
+        return
+    end
+    if cmd == "" and TF.ToggleWindow then
+        TF.ToggleWindow()
+    elseif cmd == "auto" or cmd == "oto" then
+        Toggle("auto", "Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)")
+    elseif cmd == "gonder" or cmd == "gönder" then
+        Toggle("autosend", "Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)")
+    elseif cmd == "etiket" or cmd == "tr" then
+        Toggle("marker", "Mesajlardaki [TR] bağlantısı")
+    elseif cmd == "test" then
+        TF.Test()
+    elseif cmd == "kare" then
+        SendToApp(KIND_PING, "ping", 5)
+        Print("Tanılama karesi 5 saniye sol üst köşede.")
+    elseif cmd == "uygulama" or cmd == "app" then
+        TF.ToggleApp()
+    elseif cmd == "servis" or cmd == "dil" then
+        TF.ToggleApp("settings")
+        Print("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar.")
+    elseif cmd == "kilit" then
+        Toggle("chatBarLocked", "Sohbet düğmeleri kilidi")
+    elseif cmd == "ayar" or cmd == "ayarlar" then
+        if TF.OpenOptions then TF.OpenOptions() end
+    elseif cmd == "cark" or cmd == "çark" then
+        if TranslateForever_Wheel then TranslateForever_Wheel("down") end
+    elseif cmd == "ekle" then
+        local label = (msg or ""):match("^%s*%S+%s+(.-)%s*$") or ""
+        if label == "" then
+            Print("Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline otomatik çevrilir)")
+        elseif not TF.Request("game", "[hazır mesaj]", label, function(result)
+            if result then TF.AddReply(label, result) else Print("Çeviri gelmedi; hazır mesaj eklenmedi.") end
+        end) then
+            Print("Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı).")
+        end
+    else
+        PrintChat("Her mesajı çevir " .. OnOff(DB.auto) .. " (kapalıyken Shift+Enter çevirir), tuş gönderimi " .. OnOff(DB.autosend) .. ", [TR] bağlantısı " .. OnOff(DB.marker))
+        PrintChat("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi")
+    end
+end)
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+events:RegisterEvent("UI_SCALE_CHANGED")
+events:SetScript("OnEvent", Safe(function(self, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 ~= ADDON_NAME then return end
+        TranslateForeverDB = TranslateForeverDB or {}
+        DB = TranslateForeverDB
+        if not DB.shiftEnterTranslates then           -- Enter olduğu gibi, Shift+Enter çevirerek gönderir
+            DB.shiftEnterTranslates = true
+            DB.auto = false
+        end
+        if DB.marker == nil then DB.marker = true end
+        if DB.autosend == nil then DB.autosend = true end
+        if DB.chatBar == nil then DB.chatBar = true end
+        if DB.chatBarLocked == nil then DB.chatBarLocked = true end
+        if type(DB.replies) ~= "table" then
+            DB.replies = {}
+            for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = reply[1], text = reply[2] } end
+        end
+        for i, reply in ipairs(DB.replies) do            -- simgesi olmayan eski kayıtlara sırasına göre simge
+            if not reply.icon then reply.icon = TF.ICONS[(i - 1) % 10 + 1] end
+        end
+        Fire("settings")
+    elseif event == "PLAYER_LOGIN" then
+        playerGUID = UnitGUID("player")
+        Layout()
+        SetupIncoming()
+        SetupOutgoing()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+        C_Timer.After(3, function() SendToApp(KIND_PING, "ping") end)
+    else
+        Layout()
+    end
+end))

@@ -1,0 +1,175 @@
+# TranslateForever
+
+**World of Warcraft Forever için oyun içi sohbet çevirisi.** Kendi dilinizde yazın, mesajınız oyunun
+diline çevrilip gönderilsin; gelen mesajlara tıklayın, çevirisi sohbete yazılsın.
+
+*In-game chat translation for World of Warcraft Forever. Type in your own language and send it
+translated; click any incoming message to read it in your language. 35 languages, Google Translate
+out of the box, optional AI services (Groq, Gemini, Grok, local models) with your own API key.
+The addon's interface is currently in Turkish.*
+
+Sahibi ve geliştiren: **PlusWorks Studio**
+
+> TranslateForever bağımsız bir hayran projesidir. Blizzard Entertainment ile bir bağı yoktur;
+> Blizzard tarafından onaylanmamış ve desteklenmemektedir.
+
+## Neler yapar
+
+- **Gelen mesajı çevirir.** Her sohbet satırının sonunda tıklanabilir bir `[TR]` bağlantısı çıkar;
+  tıklayınca mesajın çevirisi doğrudan sohbete yazılır.
+- **Yazdığınızı çevirip gönderir.** Enter mesajı olduğu gibi gönderir, **Shift+Enter** çevirip
+  gönderir. `/1`, `/p`, `/g`, fısıltı gibi kanallar korunur.
+- **Hazır mesaj çarkı.** Oyunun kendi çark menüsünün görünümüyle, bir tuşa atanan çarktan tek
+  hareketle "Hazırım", "Mana bekleyin", "Teşekkürler" gibi mesajlar gönderilir. Mesajların simgesi,
+  yazısı ve metni düzenlenebilir.
+- **35 dil.** Hangi dilden hangi dile çevrileceğini siz seçersiniz.
+- **Çeviri servisi seçimi.** Anahtar gerektirmeyen Google Translate ile hemen çalışır. Günlük oyun
+  konuşması gibi çeviri için kendi anahtarınızla Groq, Google Gemini, xAI Grok, bilgisayarınızdaki
+  bir model (Ollama) ya da OpenAI uyumlu başka bir servis kullanılabilir.
+- **Oyunla uyumlu arayüz.** Oyunun kendi pencere, düğme, sohbet sekmesi ve çark çizimlerini kullanır;
+  Options > AddOns listesinde ayar sayfası vardır.
+
+## Nasıl çalışır
+
+World of Warcraft eklentileri internete çıkamaz, dışarıdaki bir programı başlatamaz ve sohbete
+kendi başına mesaj gönderemez. Bu yüzden TranslateForever iki parçadır:
+
+| Parça | Ne yapar |
+|---|---|
+| **Eklenti** (`addon/TranslateForever`) | Oyun içi pencere, `[TR]` bağlantıları, çark, sohbet düğmeleri. Çevrilecek metni oyun penceresinin sol üst köşesinde yaklaşık 0,3 saniye görünen küçük renkli bir piksel karesine kodlar. |
+| **Köprü** (`TranslateForever.exe`) | O kareyi ekrandan okur, metni çevirir ve sonucu panoya koyup oyuna `Ctrl+V` ve `Enter` yollayarak geri yazar. Oyun açıkken arka planda çalışmalıdır. |
+
+Köprü oyunun belleğini okumaz ve oyun dosyalarına dokunmaz. Tuşları yalnızca oyun penceresi
+öndeyken ve sizin başlattığınız bir işlem (bir `[TR]` tıklaması, Shift+Enter ya da bir hazır mesaj)
+için yollar.
+
+> **Önemli:** Oyuna bir program eliyle tuş göndermek Blizzard kurallarının gri alanındadır.
+> Bunu kullanıp kullanmamak sizin kararınızdır. İstemezseniz oyunda `/tf gonder` yazarak tuş
+> gönderimini kapatabilirsiniz; o zaman çeviriler panoda ve köprünün penceresinde kalır, oyuna siz
+> yapıştırırsınız.
+
+## Kurulum
+
+1. [Releases](../../releases) sayfasından son sürümün iki dosyasını indirin:
+   `TranslateForever-addon.zip` ve `TranslateForever.exe`.
+2. Zip'in içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
+   `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/`
+3. `TranslateForever.exe` dosyasını istediğiniz bir klasöre koyup çalıştırın. Ayarlarını ve
+   günlüklerini kendi klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
+   antivirüs ilk çalıştırmada uyarı verebilir.
+4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
+   "Bağlantı çalışıyor" bildirimi çıkmalı.
+
+Oyun pencereli ya da "tam ekran (pencereli)" modda olmalıdır. Windows 10/11 gerekir.
+
+Exe yerine kaynaktan çalıştırmak isterseniz: Python 3.10+ ile `Baslat.bat` (ek paket gerekmez).
+
+## Kullanım
+
+**Gelen mesaj:** satırın sonundaki `[TR]` bağlantısına tıklayın; çevirisi sohbete ve pencereye
+yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprünün penceresinde görünür.
+
+**Giden mesaj:** sohbete yazın.
+
+- **Enter** yazdığınızı olduğu gibi gönderir.
+- **Shift+Enter** çevirip gönderir: yarım saniye kadar sonra köprü sohbet kutusunu açıp çeviriyi
+  aynı kanala yazar.
+- Sohbet sekmelerinin yanındaki **Çevir** düğmesi açılırsa tersine döner: Enter çevirir,
+  Shift+Enter olduğu gibi gönderir.
+
+**Hazır mesajlar:** pencereden çarka bir tuş atayın. Tuşa basılı tutup fareyi mesaja doğru çekin ve
+bırakın; ya da tuşa basıp bırakın, sonra tıklayın. Sağ tık ya da Esc vazgeçer. Mesajları
+Options > AddOns > TranslateForever sayfasından düzenleyin: simge, çarkta görünen yazı, gönderilecek
+mesaj ve sıra. Sekiz mesaja kadar oyunun kendi çark görünümü kullanılır.
+
+**Sohbet düğmeleri:** `Çevir`, `Masaüstü` ve `Hazır` düğmeleri sohbet sekmelerinin yanında durur.
+Başlarındaki kilit simgesine tıklayıp kilidi açın, düğmelerden birini tutup sürükleyin, yeniden
+tıklayıp kilitleyin. Sohbet sekmelerine yaklaştırıp bırakırsanız oraya yapışır.
+
+**Pencere:** minimap düğmesi, minimap eklenti listesi ya da `/tf`.
+
+### Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `/tf` | Pencereyi açar/kapatır |
+| `/tf ayar` | Ayar sayfası ve çark düzenleyicisi |
+| `/tf servis` | Köprünün çeviri ayarları (diller, servis, anahtar) |
+| `/tf cark` | Hazır mesaj çarkı |
+| `/tf ekle <mesaj>` | Mesajı çevirip hazır mesajlara ekler |
+| `/tf auto` | Her mesajı çevir (Çevir düğmesi) |
+| `/tf gonder` | Tuş gönderimini açar/kapatır |
+| `/tf etiket` | `[TR]` bağlantısını açar/kapatır |
+| `/tf kilit` | Sohbet düğmelerinin kilidi |
+| `/tf test` | Bağlantıyı uçtan uca dener |
+| `/tf hata` | Eklentinin kaydettiği son hata |
+
+## Çeviri ayarları: diller, servis, anahtar
+
+Köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
+
+- **Diller:** kendi diliniz (gelen mesajlar buna çevrilir) ve oyunda yazılan dil (yazdıklarınız buna
+  çevrilir).
+- **Çeviri servisi:** Google Translate (anahtarsız, varsayılan), Groq, Google Gemini, xAI Grok,
+  bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka bir servis. Servis seçilince adres
+  ve model hazır gelir.
+- **API anahtarı:** kendi anahtarınız. Pencere, seçilen servisin anahtar sayfasının bağlantısını
+  gösterir.
+- **Dene:** kaydetmeden önce bir cümleyi seçili servisle çevirip sonucu gösterir.
+
+Anahtar girilmezse ya da servis yanıt vermezse çeviriyi Google Translate yapar. Google kelime kelime
+çevirir; yapay zekâ servisleri günlük oyun konuşması gibi çevirir.
+
+## Gizlilik
+
+- Çevrilen sohbet metni seçtiğiniz çeviri servisine gönderilir (varsayılan: Google Translate).
+  Başka hiçbir yere veri gönderilmez.
+- API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
+- `bridge.log` yalnızca hangi tür karenin geldiğini ve sonucunu yazar; sohbet metnini yazmaz.
+
+## Bilinen sınırlar
+
+- Yalnızca World of Warcraft **Forever** istemcisi ve Windows için yazıldı.
+- Eklentinin arayüz yazıları şu an yalnızca Türkçedir (çeviri dilleri seçilebilir).
+- Oyun penceresinin sol üst köşesi başka bir pencereyle kapatılmamalıdır. HDR açıkken renkler
+  bozulabilir.
+- Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli
+  alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder.
+- Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
+- Çeviri oyuna yazılırken pano kısa süre kullanılır; panoda metin varsa geri konur, resim gibi başka
+  içerik varsa kaybolur.
+- Oyunun sohbeti eklentilerden gizlediği anlarda `[TR]` bağlantısı eklenmez.
+- Oyun, kısa sürede art arda aynı mesajı spam sayar; bu yüzden hazır mesajlar seyreltilir (aynı
+  mesaj 15 saniyede bir, iki mesaj arası en az 2 saniye).
+
+## Sorun giderme
+
+- `/tf test` "Köprü yanıt vermedi" diyorsa: `TranslateForever.exe` çalışıyor mu, oyun penceresi
+  önde ve sol üst köşesi açık mı?
+- Köprü, gelen her kareyi ve sonucunu `bridge.log`, beklenmeyen hataları `app.log` dosyasına yazar.
+- `/tf kare` yazıp 5 saniye içinde köprünün penceresine sağ tıklayın ve "Tanılama görüntüsü
+  kaydet"i seçin; `tanilama.bmp` köprünün gördüğü köşeyi gösterir.
+
+## Geliştirme
+
+```
+addon/TranslateForever/   oyun eklentisi (Lua)
+app/                      masaüstü köprüsü (Python, yalnızca standart kütüphane)
+tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çalıştıran testler
+```
+
+- Testler: `pip install lupa`, sonra `python tests/test_addon.py`.
+- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever.exe` üretir).
+- Eklentiyi değiştirdikten sonra klasörü oyunun `Interface/AddOns` klasörüne kopyalayıp `/reload`
+  yazın; yeni dosya eklendiyse oyunu yeniden başlatın.
+
+## Teşekkür
+
+Sohbeti piksellerle oyunun dışına taşıma fikri [BianLingo](https://github.com/erensm1th/BianLingo)
+projesinden esinlenmiştir. TranslateForever'ın kodu bağımsız olarak yazılmıştır.
+
+## Lisans
+
+[MIT](LICENSE) © 2026 PlusWorks Studio
+
+World of Warcraft ve Blizzard Entertainment, sahiplerinin ticari markalarıdır.

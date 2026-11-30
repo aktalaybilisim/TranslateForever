@@ -1,0 +1,13 @@
+# Kişisel ayarlar (API anahtarı içerebilir) ve çalışma dosyaları
+config.json
+*.log
+tanilama.bmp
+show.flag
+
+# Derleme çıktıları (exe, sürüm dosyası olarak yayınlanır)
+dist/
+build/
+*.spec
+
+__pycache__/
+*.pyc
