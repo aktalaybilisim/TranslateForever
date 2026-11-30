@@ -544,6 +544,71 @@ local function SetupOutgoing()
 end
 
 --------------------------------------------------------------------------------------------
+-- Sohbet yazma kutusunun yazı tipi
+--------------------------------------------------------------------------------------------
+-- Oyunun arayüz yazı tipinde (Friz Quadrata) ve süslü yazı tiplerinde ş, ğ gibi harfler yoktur;
+-- yerlerine kutucuk çizilir. Arayüz eklentileri (ör. FlareUI, varsayılan ayarıyla) sohbet yazma
+-- kutusuna bu yazı tipini verince Türkçe yazarken harfler bozuk görünür. Kutunun (ve başındaki
+-- "Say:" yazısının) yazı tipi bunlardan biriyse sohbetin kendi yazı tipiyle değiştirilir; boyut ve
+-- kenarlık aynı kalır. Kullanıcının seçtiği başka yazı tiplerine dokunulmaz.
+local NO_TURKISH = {
+    ["fonts\\frizqt__.ttf"] = true, ["fonts\\frizqt___cyr.ttf"] = true,
+    ["fonts\\morpheus.ttf"] = true, ["fonts\\morpheus_cyr.ttf"] = true,
+    ["fonts\\skurri.ttf"] = true, ["fonts\\skurri_cyr.ttf"] = true,
+}
+local FALLBACK_FONT = "Fonts\\ARIALN.TTF"
+local fontHooked, fontSwapped, fontFixing = {}, {}, false    -- nesne -> true / özgün dosya
+
+local function LacksTurkish(file)
+    return type(file) == "string" and NO_TURKISH[file:lower():gsub("/", "\\")] == true
+end
+
+local function FixFont(target)
+    if fontFixing or type(target) ~= "table" or not (DB and DB.fixFont) then return end
+    local ok, file, size, flags = pcall(target.GetFont, target)
+    if not ok or type(size) ~= "number" or not LacksTurkish(file) then return end
+    local good = ChatFontNormal:GetFont()
+    if type(good) ~= "string" or LacksTurkish(good) then good = FALLBACK_FONT end
+    fontFixing = true
+    local set = pcall(target.SetFont, target, good, size, type(flags) == "string" and flags or "")
+    fontFixing = false
+    if set then fontSwapped[target] = file end
+end
+
+local function WatchFont(target)
+    if type(target) ~= "table" or not (target.GetFont and target.SetFont) or fontHooked[target] then return end
+    fontHooked[target] = true
+    -- başka bir eklenti yazı tipini sonradan yeniden verirse düzeltme yinelenir
+    hooksecurefunc(target, "SetFont", Safe(FixFont))
+    if target.SetFontObject then hooksecurefunc(target, "SetFontObject", Safe(FixFont)) end
+end
+
+-- Bütün sohbet pencerelerinin yazma kutularını düzeltir; ayar kapalıysa özgün yazı tipini geri verir.
+local function FixChatFonts()
+    if not DB then return end
+    if not DB.fixFont then
+        for target, file in pairs(fontSwapped) do
+            local ok, _, size, flags = pcall(target.GetFont, target)
+            if ok and type(size) == "number" then pcall(target.SetFont, target, file, size, flags or "") end
+        end
+        fontSwapped = {}
+        return
+    end
+    local count = (Constants and Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows)
+        or NUM_CHAT_WINDOWS or 10
+    for i = 1, count do
+        local chatFrame = _G["ChatFrame" .. i]
+        local box = _G["ChatFrame" .. i .. "EditBox"] or (type(chatFrame) == "table" and chatFrame.editBox) or nil
+        if type(box) == "table" then
+            for _, target in ipairs({ box, box.header }) do
+                WatchFont(target)
+                FixFont(target)
+            end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------------------
 -- Pencerenin kullandığı işlemler
 --------------------------------------------------------------------------------------------
 -- Metni sohbet kutusuna koyar (Enter size kalır). keepTranslating verilmezse metin hazır çeviri
@@ -722,6 +787,7 @@ function TF.GetSetting(key) return DB and DB[key] end
 function TF.SetSetting(key, value)
     DB[key] = value
     if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
+    if key == "fixFont" then FixChatFonts() end
     Fire("settings")
 end
 
@@ -802,6 +868,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.autosend == nil then DB.autosend = true end
         if DB.chatBar == nil then DB.chatBar = true end
         if DB.chatBarLocked == nil then DB.chatBarLocked = true end
+        if DB.fixFont == nil then DB.fixFont = true end
         if type(DB.replies) ~= "table" then
             DB.replies = {}
             for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = reply[1], text = reply[2] } end
@@ -815,9 +882,11 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         Layout()
         SetupIncoming()
         SetupOutgoing()
+        FixChatFonts()
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         C_Timer.After(3, function() SendToApp(KIND_PING, "ping") end)
+        C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
     else
         Layout()
     end

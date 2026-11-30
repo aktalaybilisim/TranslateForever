@@ -120,9 +120,10 @@ Settings = {}
 function Settings.RegisterCanvasLayoutCategory(frame, name) return { name = name, GetID = function() return 7 end } end
 function Settings.RegisterAddOnCategory(category) REGISTERED_CATEGORY = category.name end
 function Settings.OpenToCategory(id) OPENED_CATEGORY = id end
-function hooksecurefunc(name, hook)
-    local original = _G[name]
-    _G[name] = function(...) original(...) hook(...) end
+function hooksecurefunc(owner, name, hook)
+    if type(owner) ~= "table" then owner, name, hook = _G, owner, name end
+    local original = owner[name]
+    owner[name] = function(...) original(...) hook(...) end
 end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) PRINTS[#PRINTS + 1] = msg end }
 CHAT_FRAME = { AddMessage = function(_, msg) CHATLINES[#CHATLINES + 1] = msg end }
@@ -760,6 +761,41 @@ def test_options_page_is_registered_and_edits_the_wheel():
 
     g.TranslateForever_Wheel("down", "click")        # çark yeni yazıyı gösterir
     assert g.TranslateForeverWheel["items"][1].label.text == "Selamlar"
+
+
+def test_chat_box_font_without_turkish_letters_is_replaced():
+    lua, g = boot()
+    assert g.TranslateForever.GetSetting("fixFont") is True, "varsayılan: açık"
+    lua.execute(r"""
+        function FontBox(file)
+            local box = NewEditBox("SAY")
+            box.font = { file, 12, "" }
+            function box:GetFont() return unpack(self.font) end
+            function box:SetFont(f, size, flags) self.font = { f, size, flags } end
+            return box
+        end
+        FRIZ, ROBOTO = "Fonts\\FRIZQT__.TTF", "Interface/AddOns/FlareUI/Media/Fonts/RobotoCondensed-Regular.ttf"
+        ChatFrame1EditBox = FontBox(FRIZ)
+        ChatFrame1EditBox.header = FontBox(FRIZ)
+        ChatFrame2EditBox = FontBox(ROBOTO)
+    """)
+    font = lua.eval("function(box) return table.concat(box.font, '|') end")
+    box, header, other = g.ChatFrame1EditBox, g.ChatFrame1EditBox.header, g.ChatFrame2EditBox
+
+    g.TranslateForever.SetSetting("fixFont", True)   # kutular yeniden taranır
+    assert font(box) == "Fonts\\ARIALN.TTF|12|", "ş, ğ içermeyen yazı tipi sohbet yazı tipiyle değişmeli"
+    assert font(header) == "Fonts\\ARIALN.TTF|12|", "baştaki 'Say:' yazısı da"
+    assert font(other) == g.ROBOTO + "|12|", "Türkçe harfleri olan yazı tipine dokunulmaz"
+
+    box.SetFont(box, g.FRIZ, 14, "OUTLINE")          # arayüz eklentisi yazı tipini yeniden verir
+    assert font(box) == "Fonts\\ARIALN.TTF|14|OUTLINE", "boyut ve kenarlık korunur"
+    other.SetFont(other, g.ROBOTO, 13, "")
+    assert font(other) == g.ROBOTO + "|13|"
+
+    g.TranslateForever.SetSetting("fixFont", False)  # kapatılınca özgün yazı tipi geri gelir
+    assert font(box) == g.FRIZ + "|14|OUTLINE" and font(header) == g.FRIZ + "|12|"
+    box.SetFont(box, g.FRIZ, 12, "")
+    assert font(box) == g.FRIZ + "|12|"
 
 
 def test_by_default_enter_sends_as_typed_and_shift_enter_translates():

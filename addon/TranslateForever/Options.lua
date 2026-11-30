@@ -157,6 +157,7 @@ local function Build()
         { "autosend", "Tuş gönderimi (köprü çeviriyi oyuna yazar)", "Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır." },
         { "chatBar", "Sohbet düğmeleri (Çevir, Masaüstü, Hazır)", "Sohbet sekmelerinin yanındaki düğmeleri gösterir." },
         { "chatBarLocked", "Sohbet düğmelerini kilitle", "Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır." },
+        { "fixFont", "Yazma kutusunda Türkçe harfleri düzelt", "Sohbet yazma kutusunun yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır." },
     }
     for i, setting in ipairs(settings) do
         local check = ui.Check(panel, setting[2], setting[1], { setting[2], setting[3] })
