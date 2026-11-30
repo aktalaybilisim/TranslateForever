@@ -29,6 +29,27 @@ Sahibi ve geliştiren: **PlusWorks Studio**
 - **Oyunla uyumlu arayüz.** Oyunun kendi pencere, düğme, sohbet sekmesi ve çark çizimlerini kullanır;
   Options > AddOns listesinde ayar sayfası vardır.
 
+## Ekran görüntüleri
+
+**Kendi dilinizde yazın, çevirisi gönderilsin.** Sohbet kutusuna Türkçe yazılan mesaj oyunun diline
+çevrilip sohbete ve konuşma balonuna öyle düşer.
+
+<img src="docs/screenshots/01-sohbet-kutusu.png" width="420" alt="Sohbet kutusuna Türkçe yazılmış bir mesaj; sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri">
+
+<img src="docs/screenshots/02-ceviri-balonu.png" width="760" alt="Aynı mesajın İngilizce çevirisi sohbette ve karakterin konuşma balonunda">
+
+**Oyun içi pencere ve masaüstü köprüsü.** Oyundaki pencerede gelen mesajın çevirisi, yazıp çevirme
+kutusu ve hazır mesajlar durur; köprünün penceresi gönderilen mesajı ve çevirisini gösterir.
+
+<img src="docs/screenshots/03-oyun-penceresi.png" width="420" alt="TranslateForever oyun içi penceresi: gelen mesaj, çevirisi, hazır mesajlar ve ayar kutuları">
+
+<img src="docs/screenshots/04-masaustu-penceresi.png" width="760" alt="Solda masaüstü köprüsünün penceresi, sağda oyun içi pencere ve bir hazır mesajın ipucu">
+
+**Çeviri ayarları.** Diller, çeviri servisi ve kendi API anahtarınız köprünün ayar penceresinden
+seçilir.
+
+<img src="docs/screenshots/05-ceviri-ayarlari.png" width="420" alt="Çeviri ayarları penceresi: diller, servis, model, adres ve API anahtarı"> <img src="docs/screenshots/06-dil-secimi.png" width="420" alt="Dil seçimi listesi açık hâlde ayar penceresi">
+
 ## Nasıl çalışır
 
 World of Warcraft eklentileri internete çıkamaz, dışarıdaki bir programı başlatamaz ve sohbete
