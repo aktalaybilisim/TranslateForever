@@ -544,13 +544,14 @@ local function SetupOutgoing()
 end
 
 --------------------------------------------------------------------------------------------
--- Sohbet yazma kutusunun yazı tipi
+-- Sohbet yazma kutusunun ve konuşma balonlarının yazı tipi
 --------------------------------------------------------------------------------------------
 -- Oyunun arayüz yazı tipinde (Friz Quadrata) ve süslü yazı tiplerinde ş, ğ gibi harfler yoktur;
--- yerlerine kutucuk çizilir. Arayüz eklentileri (ör. FlareUI, varsayılan ayarıyla) sohbet yazma
--- kutusuna bu yazı tipini verince Türkçe yazarken harfler bozuk görünür. Kutunun (ve başındaki
--- "Say:" yazısının) yazı tipi bunlardan biriyse sohbetin kendi yazı tipiyle değiştirilir; boyut ve
--- kenarlık aynı kalır. Kullanıcının seçtiği başka yazı tiplerine dokunulmaz.
+-- yerlerine kutucuk çizilir. Konuşma balonları oyunun kendi ayarıyla bu yazı tipini kullanır
+-- (ChatBubbleFont); arayüz eklentileri de (ör. FlareUI, varsayılan ayarıyla) sohbet yazma kutusuna
+-- onu verir. Kutunun (ve başındaki "Say:" yazısının) ya da balonların yazı tipi bunlardan biriyse
+-- sohbetin kendi yazı tipiyle değiştirilir; boyut ve kenarlık aynı kalır. Kullanıcının seçtiği
+-- başka yazı tiplerine dokunulmaz.
 local NO_TURKISH = {
     ["fonts\\frizqt__.ttf"] = true, ["fonts\\frizqt___cyr.ttf"] = true,
     ["fonts\\morpheus.ttf"] = true, ["fonts\\morpheus_cyr.ttf"] = true,
@@ -583,7 +584,20 @@ local function WatchFont(target)
     if target.SetFontObject then hooksecurefunc(target, "SetFontObject", Safe(FixFont)) end
 end
 
--- Bütün sohbet pencerelerinin yazma kutularını düzeltir; ayar kapalıysa özgün yazı tipini geri verir.
+-- Konuşma balonlarının yazı tipi bir ailedir: Latin harfli (Türkçe dahil) metni "roman" üyesi çizer.
+local function BubbleFonts()
+    local family = _G.ChatBubbleFont
+    if type(family) ~= "table" then return {} end
+    local fonts = { family }
+    if family.GetFontObjectForAlphabet then
+        local ok, member = pcall(family.GetFontObjectForAlphabet, family, "roman")
+        if ok and type(member) == "table" and member ~= family then fonts[2] = member end
+    end
+    return fonts
+end
+
+-- Bütün sohbet pencerelerinin yazma kutularını ve konuşma balonlarını düzeltir; ayar kapalıysa
+-- özgün yazı tipini geri verir.
 local function FixChatFonts()
     if not DB then return end
     if not DB.fixFont then
@@ -593,6 +607,10 @@ local function FixChatFonts()
         end
         fontSwapped = {}
         return
+    end
+    for _, target in ipairs(BubbleFonts()) do
+        WatchFont(target)
+        FixFont(target)
     end
     local count = (Constants and Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows)
         or NUM_CHAT_WINDOWS or 10

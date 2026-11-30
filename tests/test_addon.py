@@ -778,6 +778,14 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
         ChatFrame1EditBox = FontBox(FRIZ)
         ChatFrame1EditBox.header = FontBox(FRIZ)
         ChatFrame2EditBox = FontBox(ROBOTO)
+        -- konuşma balonu: yazı tipi ailesi; aile kendi yazı tipini vermez, Latin metni "roman" üyesi çizer
+        BUBBLE_ROMAN, BUBBLE_KOREAN = FontBox(FRIZ), FontBox("Fonts\\2002.TTF")
+        BUBBLE_ROMAN.font[2] = 13
+        ChatBubbleFont = FontBox(FRIZ)
+        function ChatBubbleFont:GetFont() return nil end
+        function ChatBubbleFont:GetFontObjectForAlphabet(alphabet)
+            return alphabet == "roman" and BUBBLE_ROMAN or BUBBLE_KOREAN
+        end
     """)
     font = lua.eval("function(box) return table.concat(box.font, '|') end")
     box, header, other = g.ChatFrame1EditBox, g.ChatFrame1EditBox.header, g.ChatFrame2EditBox
@@ -786,6 +794,8 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
     assert font(box) == "Fonts\\ARIALN.TTF|12|", "ş, ğ içermeyen yazı tipi sohbet yazı tipiyle değişmeli"
     assert font(header) == "Fonts\\ARIALN.TTF|12|", "baştaki 'Say:' yazısı da"
     assert font(other) == g.ROBOTO + "|12|", "Türkçe harfleri olan yazı tipine dokunulmaz"
+    assert font(g.BUBBLE_ROMAN) == "Fonts\\ARIALN.TTF|13|", "konuşma balonunun Latin yazı tipi de"
+    assert font(g.BUBBLE_KOREAN) == "Fonts\\2002.TTF|12|", "öteki alfabelerin yazı tipine dokunulmaz"
 
     box.SetFont(box, g.FRIZ, 14, "OUTLINE")          # arayüz eklentisi yazı tipini yeniden verir
     assert font(box) == "Fonts\\ARIALN.TTF|14|OUTLINE", "boyut ve kenarlık korunur"
@@ -794,6 +804,7 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
 
     g.TranslateForever.SetSetting("fixFont", False)  # kapatılınca özgün yazı tipi geri gelir
     assert font(box) == g.FRIZ + "|14|OUTLINE" and font(header) == g.FRIZ + "|12|"
+    assert font(g.BUBBLE_ROMAN) == g.FRIZ + "|13|"
     box.SetFont(box, g.FRIZ, 12, "")
     assert font(box) == g.FRIZ + "|12|"
 
