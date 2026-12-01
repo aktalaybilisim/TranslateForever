@@ -6,6 +6,7 @@
 ## Author: PlusWorks Studio
 ## X-Website: https://github.com/aktalaybilisim/TranslateForever
 ## X-License: MIT
+## X-Curse-Project-ID: 1844802
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## AddonCompartmentFunc: TranslateForever_OnAddonCompartmentClick
 ## SavedVariables: TranslateForeverDB
