@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/translateforever-logo.png" width="200" alt="TranslateForever logosu"></p>
+
 # TranslateForever
 
 **World of Warcraft Forever için oyun içi sohbet çevirisi.** Kendi dilinizde yazın, mesajınız oyunun
