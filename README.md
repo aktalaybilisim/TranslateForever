@@ -10,6 +10,18 @@ The addon's interface is currently in Turkish.*
 
 Sahibi ve geliştiren: **PlusWorks Studio**
 
+## İndir
+
+| Dosya | Ne işe yarar |
+|---|---|
+| **[TranslateForever.exe](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever.exe)** | Masaüstü köprüsü (Windows). Çeviriyi bu program yapar. |
+| **[TranslateForever-addon.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-addon.zip)** | Oyun eklentisi. |
+
+İkisi de gerekir. Bu bağlantılar her zaman son sürümü indirir; eski sürümler ve sürüm notları
+[Releases](https://github.com/aktalaybilisim/TranslateForever/releases) sayfasındadır. Exe, yukarıdaki
+dosya listesinde görünmez; derlenmiş program olduğu için kaynak kodun yanında değil, sürüm dosyası
+olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
+
 > TranslateForever bağımsız bir hayran projesidir. Blizzard Entertainment ile bir bağı yoktur;
 > Blizzard tarafından onaylanmamış ve desteklenmemektedir.
 
@@ -71,7 +83,7 @@ için yollar.
 
 ## Kurulum
 
-1. [Releases](../../releases) sayfasından son sürümün iki dosyasını indirin:
+1. Sayfanın başındaki **İndir** bölümünden iki dosyayı indirin:
    `TranslateForever-addon.zip` ve `TranslateForever.exe`.
 2. Zip'in içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
    `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/`
