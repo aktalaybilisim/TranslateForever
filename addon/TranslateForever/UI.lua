@@ -1,6 +1,7 @@
 -- TranslateForever oyun içi arayüzü: pencere, hazır mesaj çarkı, sohbet sekmesi, minimap düğmesi.
 
 local TF = _G.TranslateForever
+local T = TF.T
 
 local FRAME_NAME, WHEEL_NAME = "TranslateForeverFrame", "TranslateForeverWheel"
 local WHEEL_ACTION = "TRANSLATEFOREVER_WHEEL"
@@ -19,8 +20,8 @@ local BORDER = { 0.6, 0.55, 0.42 }
 
 -- Tuş atama ekranında görünen adlar
 BINDING_HEADER_TRANSLATEFOREVER = "TranslateForever"
-BINDING_NAME_TRANSLATEFOREVER_WHEEL = "Hazır mesaj çarkı"
-BINDING_NAME_TRANSLATEFOREVER_WINDOW = "Pencereyi aç/kapat"
+BINDING_NAME_TRANSLATEFOREVER_WHEEL = T("Hazır mesaj çarkı")
+BINDING_NAME_TRANSLATEFOREVER_WINDOW = T("Pencereyi aç/kapat")
 
 local frame
 
@@ -200,6 +201,7 @@ TF.ui = { Label = Label, Panel = Panel, Button = Button, Check = Check, AddTip =
 -- Görünüm: oyunun kendi çark menüsünün çizimleri (sekiz dilimli zemin ve seçili dilim vurgusu)
 -- kullanılır. Bu çizimler istemcide yoksa ya da sekizden fazla mesaj varsa sade düzene düşer.
 --------------------------------------------------------------------------------------------
+local AskLanguage                                    -- dosyanın sonunda tanımlanır
 local wheel
 local ICON_SIZE, MOVE_SQ = 44, 144
 local NATIVE_SLOTS, NATIVE_RADIUS = 8, 150           -- oyunun çark çizimi sekiz dilimlidir, dilimler 150 uzakta
@@ -387,7 +389,7 @@ local function BuildWheel()
     wheel.preview:SetWordWrap(true)
     if wheel.preview.SetMaxLines then wheel.preview:SetMaxLines(3) end
 
-    wheel.empty = Label(hub, "Hazır mesaj yok. /tf ayar ile ekleyin.", 15, WHITE, "OUTLINE")
+    wheel.empty = Label(hub, T("Hazır mesaj yok. /tf ayar ile ekleyin."), 15, WHITE, "OUTLINE")
     wheel.empty:SetPoint("TOP", hub, "CENTER", 0, -30)
 
     if hub.CreateAnimationGroup then                     -- açılırken kısa bir belirme
@@ -532,15 +534,15 @@ end)
 local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true }
 
 local function WheelKey()
-    return (GetBindingKey and GetBindingKey(WHEEL_ACTION)) or "Atanmadı"
+    return (GetBindingKey and GetBindingKey(WHEEL_ACTION)) or T("Atanmadı")
 end
 
 local function CaptureWheelKey(button)
     if InCombatLockdown() then
-        TF.Print("Savaştayken tuş atanamaz.")
+        TF.Print(T("Savaştayken tuş atanamaz."))
         return
     end
-    button:SetText("Bir tuşa basın...")
+    button:SetText(T("Bir tuşa basın..."))
     button:EnableKeyboard(true)
     button:SetScript("OnKeyDown", function(self, key)
         if MODIFIER_KEYS[key] then return end
@@ -609,35 +611,35 @@ local function Build()
     end
     local bigger = Button(frame, "A+", 36, function() Resize(0.1) end)
     bigger:SetPoint("TOPRIGHT", -12, -28)
-    AddTip(bigger, { "Pencereyi büyüt" })
+    AddTip(bigger, { T("Pencereyi büyüt") })
     local smaller = Button(frame, "A-", 36, function() Resize(-0.1) end)
     smaller:SetPoint("RIGHT", bigger, "LEFT", -2, 0)
-    AddTip(smaller, { "Pencereyi küçült" })
-    local options = Button(frame, "Ayarlar", 78, function() TF.OpenOptions() end)
+    AddTip(smaller, { T("Pencereyi küçült") })
+    local options = Button(frame, T("Ayarlar"), 78, function() TF.OpenOptions() end)
     options:SetPoint("RIGHT", smaller, "LEFT", -2, 0)
-    AddTip(options, { "Ayarlar ve çark düzeni", "Hazır mesajların simgesini, yazısını ve mesajını düzenleyin.", "Options > AddOns > TranslateForever" })
+    AddTip(options, { T("Ayarlar ve çark düzeni"), T("Hazır mesajların simgesini, yazısını ve mesajını düzenleyin."), "Options > AddOns > TranslateForever" })
 
     local inner = WIDTH - 2 * MARGIN
     local y = -66
 
     -- Gelen mesaj ve çevirisi
-    frame.originalLabel = Label(frame, "Gelen mesaj", 15)
+    frame.originalLabel = Label(frame, T("Gelen mesaj"), 15)
     frame.originalLabel:SetPoint("TOPLEFT", MARGIN, y)
     frame.original = TextBox(frame, 58)
     frame.original:SetPoint("TOPLEFT", MARGIN, y - 22)
     frame.original:SetWidth(inner)
     frame.original.text:SetTextColor(0.85, 0.85, 0.85)
-    frame.original.text:SetText("Sohbette bir mesajın sonundaki [TR] bağlantısına tıklayın.")
+    frame.original.text:SetText(T("Sohbette bir mesajın sonundaki [TR] bağlantısına tıklayın."))
 
     y = y - 90
-    Label(frame, "Çevirisi", 15):SetPoint("TOPLEFT", MARGIN, y)
+    Label(frame, T("Çevirisi"), 15):SetPoint("TOPLEFT", MARGIN, y)
     frame.translation = TextBox(frame, 58)
     frame.translation:SetPoint("TOPLEFT", MARGIN, y - 22)
     frame.translation:SetWidth(inner)
 
     -- Türkçe yaz, İngilizceye çevir
     y = y - 90
-    Label(frame, "Yaz, oyun diline çevir  |cffaaaaaa(/1, /p, /w İsim öneki yazılabilir)|r", 15):SetPoint("TOPLEFT", MARGIN, y)
+    Label(frame, T("Yaz, oyun diline çevir  |cffaaaaaa(/1, /p, /w İsim öneki yazılabilir)|r"), 15):SetPoint("TOPLEFT", MARGIN, y)
     local input = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     input:SetAutoFocus(false)
     input:SetSize(inner - 104, 26)
@@ -658,7 +660,7 @@ local function Build()
         frame.result, frame.prefix, frame.source = nil, prefix, message
         frame.toChat:SetOn(false)
         frame.addReply:SetOn(false)
-        frame.output.text:SetText("|cffaaaaaaçevriliyor...|r")
+        frame.output.text:SetText(T("|cffaaaaaaçevriliyor...|r"))
         local how = TF.TranslateOutgoing(message, function(result)
             if result then
                 frame.result = result
@@ -666,32 +668,32 @@ local function Build()
                 frame.toChat:SetOn(true)
                 frame.addReply:SetOn(true)
             else
-                frame.output.text:SetText("|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r")
+                frame.output.text:SetText(T("|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r"))
             end
         end)
         if how == "clipboard" then
-            frame.output.text:SetText("|cffaaaaaaÇeviri panoya geliyor: sohbette Ctrl+V.|r")
+            frame.output.text:SetText(T("|cffaaaaaaÇeviri panoya geliyor: sohbette Ctrl+V.|r"))
         end
     end
     input:SetScript("OnEnterPressed", TF.Safe(Translate))
     input:SetScript("OnEscapePressed", input.ClearFocus)
-    Button(frame, "Çevir", 92, Translate):SetPoint("LEFT", input, "RIGHT", 6, 0)
+    Button(frame, T("Çevir"), 92, Translate):SetPoint("LEFT", input, "RIGHT", 6, 0)
 
     -- Hazır mesajlar
     y = y - 104
-    Label(frame, "Hazır mesajlar", 15):SetPoint("TOPLEFT", MARGIN, y - 4)
-    frame.toChat = Button(frame, "Sohbete yaz", 110, function()
+    Label(frame, T("Hazır mesajlar"), 15):SetPoint("TOPLEFT", MARGIN, y - 4)
+    frame.toChat = Button(frame, T("Sohbete yaz"), 110, function()
         if frame.result then TF.PutInChat((frame.prefix and frame.prefix .. " " or "") .. frame.result) end
     end)
     frame.toChat:SetPoint("TOPRIGHT", -MARGIN, y)
     frame.toChat:SetOn(false)
-    AddTip(frame.toChat, { "Sohbete yaz", "Çeviriyi sohbet kutusuna koyar; Enter ile gönderirsiniz." })
-    frame.addReply = Button(frame, "Hazır mesaja ekle", 150, function()
+    AddTip(frame.toChat, { T("Sohbete yaz"), T("Çeviriyi sohbet kutusuna koyar; Enter ile gönderirsiniz.") })
+    frame.addReply = Button(frame, T("Hazır mesaja ekle"), 150, function()
         if frame.result then TF.AddReply(frame.source, frame.result) end
     end)
     frame.addReply:SetPoint("RIGHT", frame.toChat, "LEFT", -4, 0)
     frame.addReply:SetOn(false)
-    AddTip(frame.addReply, { "Hazır mesaja ekle", "Bu çeviriyi hazır mesajlara kaydeder (en fazla " .. TF.MAX_REPLIES .. ")." })
+    AddTip(frame.addReply, { T("Hazır mesaja ekle"), T("Bu çeviriyi hazır mesajlara kaydeder (en fazla ") .. TF.MAX_REPLIES .. ")." })
 
     y = y - 32
     local gap, columns = 4, 4
@@ -716,7 +718,7 @@ local function Build()
             local reply = TF.GetReplies()[i]
             return {
                 reply and reply.label or "", reply and ("|cff66dd66" .. TF.Escape(reply.text) .. "|r") or "",
-                "Tık: sohbetin şu anki kanalına gönder", "Shift+tık: sohbet kutusuna yaz", "Shift+sağ tık: sil",
+                T("Tık: sohbetin şu anki kanalına gönder"), T("Shift+tık: sohbet kutusuna yaz"), T("Shift+sağ tık: sil"),
             }
         end)
         frame.replyButtons[i] = button
@@ -724,7 +726,7 @@ local function Build()
 
     -- Çark tuşu
     y = y - 92
-    Label(frame, "Çark tuşu:", FONT, WHITE):SetPoint("TOPLEFT", MARGIN, y - 5)
+    Label(frame, T("Çark tuşu:"), FONT, WHITE):SetPoint("TOPLEFT", MARGIN, y - 5)
     local keyButton = Button(frame, WheelKey(), 160, function(self, mouseButton)
         if mouseButton == "RightButton" then
             local old1, old2 = GetBindingKey(WHEEL_ACTION)
@@ -739,29 +741,29 @@ local function Build()
     keyButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     keyButton:SetPoint("TOPLEFT", MARGIN + 86, y)
     AddTip(keyButton, {
-        "Hazır mesaj çarkı tuşu", "Tık: yeni tuş ata, sonra tuşa basın (Esc: vazgeç)", "Sağ tık: atamayı kaldır",
-        "Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın", "ya da tuşa basıp mesaja tıklayın.",
+        T("Hazır mesaj çarkı tuşu"), T("Tık: yeni tuş ata, sonra tuşa basın (Esc: vazgeç)"), T("Sağ tık: atamayı kaldır"),
+        T("Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın"), T("ya da tuşa basıp mesaja tıklayın."),
     })
-    Button(frame, "Çarkı aç", 96, function() TranslateForever_Wheel("down", "click") end):SetPoint("LEFT", keyButton, "RIGHT", 6, 0)
+    Button(frame, T("Çarkı aç"), 96, function() TranslateForever_Wheel("down", "click") end):SetPoint("LEFT", keyButton, "RIGHT", 6, 0)
 
     -- Ayarlar (2 sütun)
     y = y - 34
     frame.checks = {
-        Check(frame, "Her mesajı çevir", "auto",
-            { "Her mesajı çevir", "Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir.", "Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir." }),
-        Check(frame, "[TR] bağlantısı", "marker",
-            { "[TR] bağlantısı", "Gelen mesajların sonuna tıklanabilir [TR] ekler." }),
-        Check(frame, "Tuş gönderimi", "autosend",
-            { "Tuş gönderimi", "Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar.", "Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır." }),
-        Check(frame, "Sohbet düğmeleri", "chatBar",
-            { "Sohbet düğmeleri", "Sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri." }),
+        Check(frame, T("Her mesajı çevir"), "auto",
+            { T("Her mesajı çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."), T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir.") }),
+        Check(frame, T("[TR] bağlantısı"), "marker",
+            { T("[TR] bağlantısı"), T("Gelen mesajların sonuna tıklanabilir [TR] ekler.") }),
+        Check(frame, T("Tuş gönderimi"), "autosend",
+            { T("Tuş gönderimi"), T("Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") }),
+        Check(frame, T("Sohbet düğmeleri"), "chatBar",
+            { T("Sohbet düğmeleri"), T("Sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri.") }),
     }
     for i, check in ipairs(frame.checks) do
         check:SetPoint("TOPLEFT", MARGIN - 2 + ((i - 1) % 2) * (inner / 2), y - math.floor((i - 1) / 2) * 28)
     end
 
-    Button(frame, "Bağlantıyı dene", 150, TF.Test):SetPoint("BOTTOMLEFT", MARGIN, 14)
-    Button(frame, "Masaüstü penceresi", 170, function() TF.ToggleApp() end):SetPoint("BOTTOMRIGHT", -MARGIN, 14)
+    Button(frame, T("Bağlantıyı dene"), 150, TF.Test):SetPoint("BOTTOMLEFT", MARGIN, 14)
+    Button(frame, T("Masaüstü penceresi"), 170, function() TF.ToggleApp() end):SetPoint("BOTTOMRIGHT", -MARGIN, 14)
 
     frame:Hide()
 end
@@ -774,13 +776,13 @@ end
 local function SetStatus(alive)
     if not frame then return end
     if alive == nil then
-        frame.status:SetText("Köprü: henüz denenmedi")
+        frame.status:SetText(T("Köprü: henüz denenmedi"))
         frame.status:SetTextColor(GREY[1], GREY[2], GREY[3])
     elseif alive then
-        frame.status:SetText("Köprü: bağlı")
+        frame.status:SetText(T("Köprü: bağlı"))
         frame.status:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     else
-        frame.status:SetText("Köprü: uygulama yanıt vermiyor")
+        frame.status:SetText(T("Köprü: uygulama yanıt vermiyor"))
         frame.status:SetTextColor(RED[1], RED[2], RED[3])
     end
 end
@@ -802,9 +804,9 @@ TF.On("bridge", function(alive)
 end)
 TF.On("original", function(m)
     if not frame then return end
-    frame.originalLabel:SetText("Gelen mesaj  |cff999999[" .. TF.Escape(m.label) .. "] " .. TF.Escape(m.author) .. "|r")
+    frame.originalLabel:SetText(T("Gelen mesaj  |cff999999[") .. TF.Escape(m.label) .. "] " .. TF.Escape(m.author) .. "|r")
     frame.original.text:SetText(TF.Escape(m.text))
-    frame.translation.text:SetText("|cff999999çevriliyor...|r")
+    frame.translation.text:SetText(T("|cff999999çevriliyor...|r"))
 end)
 TF.On("translation", function(_, result)
     if frame then frame.translation.text:SetText(result) end
@@ -858,7 +860,7 @@ local function StartBarDrag()
     if TF.GetSetting("chatBarLocked") then
         if GetTime() - lastLockNote > 5 then             -- her denemede değil, arada bir hatırlat
             lastLockNote = GetTime()
-            TF.Print("Düğmeler kilitli. Taşımak için soldaki kilit simgesine tıklayın.")
+            TF.Print(T("Düğmeler kilitli. Taşımak için soldaki kilit simgesine tıklayın."))
         end
         return
     end
@@ -878,7 +880,7 @@ local function StopBarDrag()
         local limit = SNAP_DISTANCE * UIParent:GetEffectiveScale()
         if dx * dx + dy * dy <= limit * limit then
             TF.SetSetting("chatBarPos", false)           -- yapıştı: sekmelerle birlikte durur ve boyutlanır
-            TF.Print("Düğmeler sohbet sekmelerine yapıştı.")
+            TF.Print(T("Düğmeler sohbet sekmelerine yapıştı."))
             return
         end
     end
@@ -1011,17 +1013,17 @@ local function BuildChatBar()
         else
             local locked = not TF.GetSetting("chatBarLocked")
             TF.SetSetting("chatBarLocked", locked)
-            TF.Print(locked and "Düğmeler |cffdd6666kilitlendi|r."
-                or "Düğmeler |cff66dd66kilitli değil|r: herhangi birinden tutup sürükleyin, sonra kilide tıklayıp sabitleyin.")
+            TF.Print(locked and T("Düğmeler |cffdd6666kilitlendi|r.")
+                or T("Düğmeler |cff66dd66kilitli değil|r: herhangi birinden tutup sürükleyin, sonra kilide tıklayıp sabitleyin."))
         end
     end))
     lock:SetScript("OnDragStart", TF.Safe(StartBarDrag))
     lock:SetScript("OnDragStop", TF.Safe(StopBarDrag))
     AddTip(lock, function()
         if TF.GetSetting("chatBarLocked") then
-            return { "Düğmeler kilitli", "Tık: kilidi aç, sonra düğmeleri sürükleyip taşıyın", "Sağ tık: sohbet sekmelerinin yanına geri al" }
+            return { T("Düğmeler kilitli"), T("Tık: kilidi aç, sonra düğmeleri sürükleyip taşıyın"), T("Sağ tık: sohbet sekmelerinin yanına geri al") }
         end
-        return { "Düğmeler kilitli değil", "Düğmelerden birini tutup istediğiniz yere sürükleyin.", "Sohbet sekmelerine yaklaştırıp bırakırsanız oraya yapışır.", "Tık: kilitle", "Sağ tık: sohbet sekmelerinin yanına geri al" }
+        return { T("Düğmeler kilitli değil"), T("Düğmelerden birini tutup istediğiniz yere sürükleyin."), T("Sohbet sekmelerine yaklaştırıp bırakırsanız oraya yapışır."), T("Tık: kilitle"), T("Sağ tık: sohbet sekmelerinin yanına geri al") }
     end)
     chatBar.lock = lock
 
@@ -1034,29 +1036,29 @@ local function BuildChatBar()
         end
         local on = not TF.GetSetting("auto")
         TF.SetSetting("auto", on)
-        TF.Print(on and "Çevir |cff66dd66açık|r: Enter çevirip gönderir, Shift+Enter olduğu gibi gönderir."
-            or "Çevir |cffdd6666kapalı|r: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir.")
+        TF.Print(on and T("Çevir |cff66dd66açık|r: Enter çevirip gönderir, Shift+Enter olduğu gibi gönderir.")
+            or T("Çevir |cffdd6666kapalı|r: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."))
     end))
     AddTip(chatBar.autoToggle, {
-        "Çevir", "Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir.",
-        "Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir.", "Sağ tık: TranslateForever penceresi",
+        T("Çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."),
+        T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir."), T("Sağ tık: TranslateForever penceresi"),
     })
 
-    chatBar.appTab = TabButton("Masaüstü", 84)
+    chatBar.appTab = TabButton(T("Masaüstü"), 84)
     chatBar.appTab:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() else SelectAppTab(not chatBar.selected) end
     end))
     AddTip(chatBar.appTab, {
-        "Masaüstü penceresi", "Seçiliyken masaüstü çeviri penceresi görünür;", "başka bir sohbet sekmesine geçince gizlenir.",
-        "Sağ tık: TranslateForever penceresi",
+        T("Masaüstü penceresi"), T("Seçiliyken masaüstü çeviri penceresi görünür;"), T("başka bir sohbet sekmesine geçince gizlenir."),
+        T("Sağ tık: TranslateForever penceresi"),
     })
 
-    local quick = TabButton("Hazır", 64)
+    local quick = TabButton(T("Hazır"), 64)
     chatBar.tabs = { chatBar.autoToggle, chatBar.appTab, quick }
     quick:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() else TranslateForever_Wheel("down", "click") end
     end))
-    AddTip(quick, { "Hazır mesajlar", "Tık: mesaj çarkını aç, seçtiğiniz mesaj gönderilir.", "Sağ tık: mesaj ekle / sil (pencere)" })
+    AddTip(quick, { T("Hazır mesajlar"), T("Tık: mesaj çarkını aç, seçtiğiniz mesaj gönderilir."), T("Sağ tık: mesaj ekle / sil (pencere)") })
 
     -- Gerçek bir sohbet sekmesi seçilince "Masaüstü" bırakılır.
     local function Deselect() SelectAppTab(false) end
@@ -1070,7 +1072,7 @@ local function RefreshChatBar()
         if not chatBar then BuildChatBar() end
         local on = TF.GetSetting("auto") and true or false
         chatBar.autoToggle.textColor = on and GREEN or GREY
-        chatBar.autoToggle.label:SetText(on and "Çevir: açık" or "Çevir: kapalı")
+        chatBar.autoToggle.label:SetText(on and T("Çevir: açık") or T("Çevir: kapalı"))
         TabLook(chatBar.autoToggle, on)
         local locked = TF.GetSetting("chatBarLocked") and true or false
         chatBar.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
@@ -1132,10 +1134,30 @@ local function CreateMinimapButton()
         if mouseButton == "RightButton" then TF.ToggleApp() else TF.ToggleWindow() end
     end)
     button:SetScript("OnEnter", function(self)
-        ShowTip(self, { "TranslateForever", "Sol tık: pencere", "Sağ tık: masaüstü penceresi", "Sürükle: düğmeyi taşı" })
+        ShowTip(self, { "TranslateForever", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"), T("Sürükle: düğmeyi taşı") })
     end)
     button:SetScript("OnLeave", HideTip)
     Place()
+end
+
+--------------------------------------------------------------------------------------------
+-- İlk kurulumda arayüz dili sorusu
+--------------------------------------------------------------------------------------------
+AskLanguage = function()
+    local dialog = Panel(UIParent, 0.95)
+    dialog:SetFrameStrata("DIALOG")
+    dialog:SetSize(380, 132)
+    dialog:SetPoint("CENTER", 0, 120)
+    Label(dialog, "TranslateForever", FONT_TITLE):SetPoint("TOP", 0, -14)
+    local question = Label(dialog, "Choose the interface language.\nArayüz dilini seçin.", FONT, WHITE)
+    question:SetPoint("TOP", 0, -42)
+    question:SetJustifyH("CENTER")
+    local function Choose(language)
+        dialog:Hide()
+        TF.SetLanguage(language)
+    end
+    Button(dialog, "English", 130, function() Choose("en") end):SetPoint("BOTTOMRIGHT", dialog, "BOTTOM", -6, 16)
+    Button(dialog, "Türkçe", 130, function() Choose("tr") end):SetPoint("BOTTOMLEFT", dialog, "BOTTOM", 6, 16)
 end
 
 local loader = CreateFrame("Frame")
@@ -1143,10 +1165,15 @@ loader:RegisterEvent("PLAYER_LOGIN")
 loader:RegisterEvent("PLAYER_ENTERING_WORLD")
 loader:SetScript("OnEvent", TF.Safe(function(self, event)
     if event == "PLAYER_LOGIN" then
+        BINDING_NAME_TRANSLATEFOREVER_WHEEL = T("Hazır mesaj çarkı")      -- dil artık belli
+        BINDING_NAME_TRANSLATEFOREVER_WINDOW = T("Pencereyi aç/kapat")
         CreateMinimapButton()
         RefreshChatBar()
     else
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-        C_Timer.After(2, PlaceChatBar)                   -- sohbet sekmeleri yerleştikten sonra yeniden hizala
+        C_Timer.After(2, function()
+            PlaceChatBar()                               -- sohbet sekmeleri yerleştikten sonra yeniden hizala
+            if TF.GetSetting("askLanguage") then AskLanguage() end
+        end)
     end
 end))

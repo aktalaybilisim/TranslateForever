@@ -3,6 +3,7 @@
 
 local TF = _G.TranslateForever
 local ui = TF.ui
+local T = TF.T
 
 local ROW_HEIGHT, LEFT = 28, 16
 local ICON_X, LABEL_X, TEXT_X, TRANSLATE_X, UP_X, DOWN_X, DELETE_X = LEFT, LEFT + 36, LEFT + 196, LEFT + 440, LEFT + 498, LEFT + 524, LEFT + 550
@@ -26,7 +27,7 @@ local function ShowPicker(index, anchor)
         picker:EnableMouse(true)
         local columns, size, gap = 8, 30, 3
         picker:SetSize(columns * (size + gap) + gap + 8, math.ceil(#TF.ICONS / columns) * (size + gap) + gap + 34)
-        ui.Label(picker, "Simge seçin", 13):SetPoint("TOPLEFT", 8, -7)
+        ui.Label(picker, T("Simge seçin"), 13):SetPoint("TOPLEFT", 8, -7)
         ui.Button(picker, "X", 24, function() picker:Hide() end):SetPoint("TOPRIGHT", -4, -4)
         for i, texture in ipairs(TF.ICONS) do
             local button = CreateFrame("Button", nil, picker)
@@ -86,34 +87,34 @@ local function Row(index, y)
     row.icon.texture:SetAllPoints()
     row.icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     row.icon:SetScript("OnClick", TF.Safe(function(self) ShowPicker(index, self) end))
-    ui.AddTip(row.icon, { "Simge", "Tıklayıp çarkta görünecek simgeyi seçin." })
+    ui.AddTip(row.icon, { T("Simge"), T("Tıklayıp çarkta görünecek simgeyi seçin.") })
 
     row.label = EditBox(panel, 150, function(text) TF.UpdateReply(index, "label", text) end)
     row.label:SetPoint("TOPLEFT", LABEL_X + 6, y - 1)
     row.text = EditBox(panel, 232, function(text) TF.UpdateReply(index, "text", text) end)
     row.text:SetPoint("TOPLEFT", TEXT_X + 6, y - 1)
 
-    row.translate = ui.Button(panel, "Çevir", 52, function()
+    row.translate = ui.Button(panel, T("Çevir"), 52, function()
         local label = row.label:GetText():match("^%s*(.-)%s*$")
         if label == "" then return end
         row.label:ClearFocus()                           -- çevirinin geri dönebilmesi için odak bırakılır
         row.text:ClearFocus()
         TF.UpdateReply(index, "label", label)
-        local sent, reason = TF.Request("game", "[hazır mesaj]", label, function(result)
-            if result then TF.UpdateReply(index, "text", result) else TF.Print("Çeviri gelmedi; masaüstü köprüsü açık mı?") end
+        local sent, reason = TF.Request("game", T("[hazır mesaj]"), label, function(result)
+            if result then TF.UpdateReply(index, "text", result) else TF.Print(T("Çeviri gelmedi; masaüstü köprüsü açık mı?")) end
         end)
-        if not sent then TF.Print("Şu an çeviri alınamıyor (" .. reason .. ").") end
+        if not sent then TF.Print(T("Şu an çeviri alınamıyor (") .. reason .. ").") end
     end)
     row.translate:SetPoint("TOPLEFT", TRANSLATE_X, y)
-    ui.AddTip(row.translate, { "Çevir", "Soldaki yazıyı oyun diline çevirip mesaj kutusuna yazar." })
+    ui.AddTip(row.translate, { T("Çevir"), T("Soldaki yazıyı oyun diline çevirip mesaj kutusuna yazar.") })
 
     row.up = ui.Button(panel, "^", 22, function() TF.MoveReply(index, -1) end)
     row.up:SetPoint("TOPLEFT", UP_X, y)
-    ui.AddTip(row.up, { "Yukarı taşı" })
+    ui.AddTip(row.up, { T("Yukarı taşı") })
     row.down = ui.Button(panel, "v", 22, function() TF.MoveReply(index, 1) end)
     row.down:SetPoint("TOPLEFT", DOWN_X, y)
-    ui.AddTip(row.down, { "Aşağı taşı" })
-    row.delete = ui.Button(panel, "Sil", 38, function() TF.RemoveReply(index) end)
+    ui.AddTip(row.down, { T("Aşağı taşı") })
+    row.delete = ui.Button(panel, T("Sil"), 38, function() TF.RemoveReply(index) end)
     row.delete:SetPoint("TOPLEFT", DELETE_X, y)
 
     row.widgets = { row.icon, row.label, row.text, row.translate, row.up, row.down, row.delete }
@@ -149,15 +150,24 @@ end
 --------------------------------------------------------------------------------------------
 local function Build()
     ui.Label(panel, "TranslateForever", 18):SetPoint("TOPLEFT", LEFT, -14)
-    ui.Label(panel, "Sohbet çevirisi. Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar", 13, GREY):SetPoint("TOPLEFT", LEFT, -40)
+
+    -- Arayüz dili: seçili olan pasif görünür; değişince arayüz yeniden yüklenir.
+    ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 300, -19)
+    local turkish = ui.Button(panel, "Türkçe", 84, function() TF.SetLanguage("tr") end)
+    turkish:SetPoint("TOPLEFT", LEFT + 420, -12)
+    turkish:SetOn(TF.GetSetting("uiLanguage") ~= "tr")
+    local english = ui.Button(panel, "English", 84, function() TF.SetLanguage("en") end)
+    english:SetPoint("TOPLEFT", LEFT + 508, -12)
+    english:SetOn(TF.GetSetting("uiLanguage") ~= "en")
+    ui.Label(panel, T("Sohbet çevirisi. Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"), 13, GREY):SetPoint("TOPLEFT", LEFT, -40)
 
     local settings = {
-        { "auto", "Her mesajı çevir (kapalıyken Shift+Enter çevirir)", "Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi." },
-        { "marker", "Gelen mesajlara [TR] bağlantısı ekle", "Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır." },
-        { "autosend", "Tuş gönderimi (köprü çeviriyi oyuna yazar)", "Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır." },
-        { "chatBar", "Sohbet düğmeleri (Çevir, Masaüstü, Hazır)", "Sohbet sekmelerinin yanındaki düğmeleri gösterir." },
-        { "chatBarLocked", "Sohbet düğmelerini kilitle", "Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır." },
-        { "fixFont", "Türkçe harfleri düzelt (yazma kutusu, balonlar)", "Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır." },
+        { "auto", T("Her mesajı çevir (kapalıyken Shift+Enter çevirir)"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi.") },
+        { "marker", T("Gelen mesajlara [TR] bağlantısı ekle"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
+        { "autosend", T("Tuş gönderimi (köprü çeviriyi oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
+        { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
+        { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },
+        { "fixFont", T("Türkçe harfleri düzelt (yazma kutusu, balonlar)"), T("Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır.") },
     }
     for i, setting in ipairs(settings) do
         local check = ui.Check(panel, setting[2], setting[1], { setting[2], setting[3] })
@@ -165,39 +175,39 @@ local function Build()
         checks[i] = check
     end
 
-    ui.Button(panel, "Pencereyi aç", 120, TF.ToggleWindow):SetPoint("TOPLEFT", LEFT, -152)
-    ui.Button(panel, "Bağlantıyı dene", 130, TF.Test):SetPoint("TOPLEFT", LEFT + 126, -152)
-    ui.Button(panel, "Çarkı aç", 100, function() TranslateForever_Wheel("down", "click") end):SetPoint("TOPLEFT", LEFT + 262, -152)
-    local service = ui.Button(panel, "Çeviri servisi ve diller", 190, function()
+    ui.Button(panel, T("Pencereyi aç"), 120, TF.ToggleWindow):SetPoint("TOPLEFT", LEFT, -152)
+    ui.Button(panel, T("Bağlantıyı dene"), 130, TF.Test):SetPoint("TOPLEFT", LEFT + 126, -152)
+    ui.Button(panel, T("Çarkı aç"), 100, function() TranslateForever_Wheel("down", "click") end):SetPoint("TOPLEFT", LEFT + 262, -152)
+    local service = ui.Button(panel, T("Çeviri servisi ve diller"), 190, function()
         TF.ToggleApp("settings")
-        TF.Print("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar.")
+        TF.Print(T("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."))
     end)
     service:SetPoint("TOPLEFT", LEFT + 368, -152)
     ui.AddTip(service, {
-        "Çeviri servisi ve diller", "Masaüstü köprüsünün ayar penceresini açar:", "hangi dilden hangi dile çevrileceği,",
-        "çeviri servisi (Google Translate ya da bir yapay zekâ) ve kendi API anahtarınız.",
+        T("Çeviri servisi ve diller"), T("Masaüstü köprüsünün ayar penceresini açar:"), T("hangi dilden hangi dile çevrileceği,"),
+        T("çeviri servisi (Google Translate ya da bir yapay zekâ) ve kendi API anahtarınız."),
     })
 
-    local header = ui.Label(panel, "Hazır mesajlar (çark)", 16)
+    local header = ui.Label(panel, T("Hazır mesajlar (çark)"), 16)
     header:SetPoint("TOPLEFT", LEFT, -192)
-    ui.Label(panel, "Yazıp Enter'a basın; hemen kaydedilir ve çarka yansır.", 12, GREY):SetPoint("LEFT", header, "RIGHT", 12, 0)
-    ui.Label(panel, "Simge", 12, GREY):SetPoint("TOPLEFT", ICON_X, -216)
-    ui.Label(panel, "Çarkta görünen yazı", 12, GREY):SetPoint("TOPLEFT", LABEL_X, -216)
-    ui.Label(panel, "Gönderilecek mesaj (oyun dilinde)", 12, GREY):SetPoint("TOPLEFT", TEXT_X, -216)
+    ui.Label(panel, T("Yazıp Enter'a basın; hemen kaydedilir ve çarka yansır."), 12, GREY):SetPoint("LEFT", header, "RIGHT", 12, 0)
+    ui.Label(panel, T("Simge"), 12, GREY):SetPoint("TOPLEFT", ICON_X, -216)
+    ui.Label(panel, T("Çarkta görünen yazı"), 12, GREY):SetPoint("TOPLEFT", LABEL_X, -216)
+    ui.Label(panel, T("Gönderilecek mesaj (oyun dilinde)"), 12, GREY):SetPoint("TOPLEFT", TEXT_X, -216)
 
     for i = 1, TF.MAX_REPLIES do
         local y = -234 - (i - 1) * ROW_HEIGHT
         rows[i] = Row(i, y)
         rows[i].y = y
     end
-    addButton = ui.Button(panel, "+ Yeni mesaj", 120, function()
-        if TF.AddReply("Yeni mesaj", "New message") then
+    addButton = ui.Button(panel, T("+ Yeni mesaj"), 120, function()
+        if TF.AddReply(T("Yeni mesaj"), "New message") then
             local row = rows[#TF.GetReplies()]
             row.label:SetFocus()
             row.label:HighlightText()
         end
     end)
-    ui.AddTip(addButton, { "Yeni mesaj", "Yazıyı kendi dilinizde girin, sonra satırdaki Çevir ile oyun dilindeki karşılığını doldurun.", "En fazla " .. TF.MAX_REPLIES .. " mesaj." })
+    ui.AddTip(addButton, { T("Yeni mesaj"), T("Yazıyı kendi dilinizde girin, sonra satırdaki Çevir ile oyun dilindeki karşılığını doldurun."), T("En fazla ") .. TF.MAX_REPLIES .. T(" mesaj.") })
 end
 
 panel:SetScript("OnShow", TF.Safe(function()
@@ -229,6 +239,6 @@ function TF.OpenOptions()
     elseif InterfaceOptionsFrame_OpenToCategory then
         pcall(InterfaceOptionsFrame_OpenToCategory, panel)
     else
-        TF.Print("Ayar sayfası: Esc > Options > AddOns > TranslateForever")
+        TF.Print(T("Ayar sayfası: Esc > Options > AddOns > TranslateForever"))
     end
 end

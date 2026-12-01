@@ -12,6 +12,16 @@ local ADDON_NAME = ...
 local TF = {}
 _G.TranslateForever = TF
 
+local DB                                         -- kayıtlı ayarlar (ADDON_LOADED ile gelir)
+
+-- Arayüz yazıları kaynakta Türkçedir; dil İngilizce seçiliyse Locale.lua'daki karşılığı gösterilir.
+local EN = (TranslateForeverLocale and TranslateForeverLocale.en) or {}
+local function T(text)
+    if DB and DB.uiLanguage == "en" then return EN[text] or text end
+    return text
+end
+TF.T = T
+
 --------------------------------------------------------------------------------------------
 -- Piksel protokolü (app/bridge.py ile birebir aynı olmalı)
 --------------------------------------------------------------------------------------------
@@ -186,7 +196,6 @@ end
 --------------------------------------------------------------------------------------------
 -- Yardımcılar
 --------------------------------------------------------------------------------------------
-local DB
 local playerGUID
 
 -- Arayüz (UI.lua) bu olayları dinler: "original", "translation", "bridge", "settings", "replies", "notify".
@@ -222,7 +231,7 @@ local function Safe(fn, fallback)
             table.insert(DB.errors, 1, (date and date("%H:%M:%S ") or "") .. message)
             DB.errors[21] = nil
         end
-        Print("|cffdd6666Hata:|r " .. message:gsub("|", "||"))
+        Print(T("|cffdd6666Hata:|r ") .. message:gsub("|", "||"))
         return fallback
     end
 end
@@ -304,11 +313,11 @@ end)
 -- Çeviriyi oyuna geri almak şu an mümkün mü? (Klavye odağını kısa süre alıcı kutusu tutar.)
 -- Olmuyorsa ikinci değer nedenini söyler.
 local function CanReturn()
-    if not (DB and DB.autosend) then return false, "tuş gönderimi kapalı" end
-    if InCombatLockdown and InCombatLockdown() then return false, "savaştasınız" end   -- savaşta tuşları kilitleme
-    if appDownAt and GetTime() - appDownAt < APP_RETRY then return false, "köprü az önce yanıt vermedi" end
+    if not (DB and DB.autosend) then return false, T("tuş gönderimi kapalı") end
+    if InCombatLockdown and InCombatLockdown() then return false, T("savaştasınız") end   -- savaşta tuşları kilitleme
+    if appDownAt and GetTime() - appDownAt < APP_RETRY then return false, T("köprü az önce yanıt vermedi") end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, "bir yazı kutusu açık" end
+    if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, T("bir yazı kutusu açık") end
     return true
 end
 
@@ -329,8 +338,8 @@ function TF.Request(target, meta, text, callback)
         if pending[id] then
             -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
             local text = receiver:GetText()
-            TF.returnDiag = "alıcı odakta: " .. (receiver:HasFocus() and "evet" or "hayır")
-                .. ", alıcıdaki metin: " .. (type(text) == "string" and #text or "?") .. " bayt"
+            TF.returnDiag = T("alıcı odakta: ") .. (receiver:HasFocus() and T("evet") or T("hayır"))
+                .. T(", alıcıdaki metin: ") .. (type(text) == "string" and #text or "?") .. T(" bayt")
             appDownAt = GetTime()
             Fire("bridge", false)
             Resolve(id, nil)
@@ -379,14 +388,14 @@ local function OnLinkClicked(link, chatFrame)
     if not lineID then return false end
     local m = store[lineID]
     if not m then
-        Print("Bu mesaj artık bellekte değil.")
+        Print(T("Bu mesaj artık bellekte değil."))
         return true
     end
     Fire("original", m)
 
     local sent, reason = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result)
         if not result then
-            Print("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)")
+            Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
             return
         end
         result = Escape(result)
@@ -397,7 +406,7 @@ local function OnLinkClicked(link, chatFrame)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
         SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
-        Print("Çeviri masaüstü penceresinde (" .. reason .. ").")
+        Print(T("Çeviri masaüstü penceresinde (") .. reason .. ").")
     end
     return true
 end
@@ -525,7 +534,7 @@ local function OnPreSendText(_, box)
         passUntil = GetTime() + PASTE_WAIT
         if not hintShown then
             hintShown = true
-            Print("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r.")
+            Print(T("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."))
         end
     end
 end
@@ -536,7 +545,7 @@ end
 
 local function SetupOutgoing()
     if not (EventRegistry and EventRegistry.RegisterCallback) then
-        Print("Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu kullanın.")
+        Print(T("Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu kullanın."))
         return
     end
     EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", Safe(OnPreSendText), TF)
@@ -644,7 +653,7 @@ end
 
 -- Pencereden yazılan metni oyun diline çevirir. Geri dönüş kanalı yoksa çeviri panoya gelir.
 function TF.TranslateOutgoing(text, callback)
-    if TF.Request("game", "[pencere] sen", text, callback) then return "request" end
+    if TF.Request("game", T("[pencere] sen"), text, callback) then return "request" end
     SendToApp(KIND_OUTGOING, "Pencere\n" .. Clean(text))
     return "clipboard"
 end
@@ -675,9 +684,9 @@ end
 --------------------------------------------------------------------------------------------
 local MAX_REPLIES = 10
 local DEFAULT_REPLIES = {       -- Türkçe etiket · gönderilecek İngilizce
-    { "Selam", "Hello!" }, { "Hazırım", "Ready!" }, { "Bir saniye", "One sec, brb" },
-    { "Mana bekleyin", "Wait for mana please" }, { "Summon lütfen", "Summon please" },
-    { "Teşekkürler", "Thanks!" }, { "Özür dilerim", "My bad, sorry" }, { "İyi oyundu", "Thanks, GG!" },
+    { T("Selam"), "Hello!" }, { T("Hazırım"), "Ready!" }, { T("Bir saniye"), "One sec, brb" },
+    { T("Mana bekleyin"), "Wait for mana please" }, { T("Summon lütfen"), "Summon please" },
+    { T("Teşekkürler"), "Thanks!" }, { T("Özür dilerim"), "My bad, sorry" }, { T("İyi oyundu"), "Thanks, GG!" },
 }
 TF.MAX_REPLIES = MAX_REPLIES
 
@@ -708,12 +717,12 @@ function TF.GetReplies() return DB and DB.replies or {} end
 
 function TF.AddReply(label, text)
     if #DB.replies >= MAX_REPLIES then
-        Print("En fazla " .. MAX_REPLIES .. " hazır mesaj olabilir; önce birini silin (Shift+sağ tık).")
+        Print(T("En fazla ") .. MAX_REPLIES .. T(" hazır mesaj olabilir; önce birini silin (Shift+sağ tık)."))
         return false
     end
     DB.replies[#DB.replies + 1] = { label = Utf8Cut(label, 60), text = Utf8Cut(text, 255), icon = TF.ICONS[#DB.replies % 10 + 1] }
     Fire("replies")
-    Print("Hazır mesaj eklendi: " .. Escape(label) .. " |cff999999->|r " .. Escape(text))
+    Print(T("Hazır mesaj eklendi: ") .. Escape(label) .. " |cff999999->|r " .. Escape(text))
     return true
 end
 
@@ -738,7 +747,7 @@ function TF.RemoveReply(index)
     local removed = table.remove(DB.replies, index)
     if removed then
         Fire("replies")
-        Print("Hazır mesaj silindi: " .. Escape(removed.label))
+        Print(T("Hazır mesaj silindi: ") .. Escape(removed.label))
     end
 end
 
@@ -760,10 +769,10 @@ function TF.SendNow(text)
 
     local now = GetTime()
     if text == lastReadyText and now - lastReadyAt < READY_REPEAT_GAP then
-        Print("Bu mesajı az önce gönderdiniz. Aynı mesajı art arda göndermek oyunun spam korumasını tetikler.")
+        Print(T("Bu mesajı az önce gönderdiniz. Aynı mesajı art arda göndermek oyunun spam korumasını tetikler."))
         return false
     elseif now - lastReadyAt < READY_GAP then
-        Print("Çok hızlı: hazır mesajlar arasında birkaç saniye bekleyin.")
+        Print(T("Çok hızlı: hazır mesajlar arasında birkaç saniye bekleyin."))
         return false
     end
     lastReadyAt, lastReadyText = now, text
@@ -789,18 +798,38 @@ function TF.Test()
     appDownAt = nil
     local sent = TF.Request("my", "[test]", "The connection works.", function(result)
         if result then
-            Print("|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: " .. Escape(result))
+            Print(T("|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: ") .. Escape(result))
         else
-            Print("|cffdd6666Köprü yanıt vermedi|r (" .. (TF.returnDiag or "?") .. "). Baslat.bat çalışıyor mu?")
+            Print(T("|cffdd6666Köprü yanıt vermedi|r (") .. (TF.returnDiag or "?") .. T("). Baslat.bat çalışıyor mu?"))
         end
     end)
     if not sent then
         SendToApp(KIND_PING, "ping", 5)
-        Print("Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı.")
+        Print(T("Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı."))
     end
 end
 
 function TF.GetSetting(key) return DB and DB[key] end
+
+-- Arayüz dilini değiştirir ("tr" ya da "en"). Hazır gelen mesajların hâlâ değiştirilmemiş
+-- etiketleri de yeni dile çevrilir. Yazılar kurulurken okunduğu için arayüz yeniden yüklenir.
+function TF.SetLanguage(language)
+    DB.askLanguage = nil
+    if language ~= "tr" and language ~= "en" or language == DB.uiLanguage then
+        Fire("settings")
+        return
+    end
+    for _, reply in ipairs(DB.replies or {}) do
+        for _, default in ipairs(DEFAULT_REPLIES) do
+            local turkish, english = default[1], EN[default[1]]
+            if language == "en" and reply.label == turkish and english then reply.label = english end
+            if language == "tr" and reply.label == english then reply.label = turkish end
+        end
+    end
+    DB.uiLanguage = language
+    Print(T("Arayüz dili değişiyor; arayüz yeniden yükleniyor."))
+    if ReloadUI then ReloadUI() end
+end
 
 function TF.SetSetting(key, value)
     DB[key] = value
@@ -812,7 +841,7 @@ end
 --------------------------------------------------------------------------------------------
 -- Komutlar ve başlangıç
 --------------------------------------------------------------------------------------------
-local function OnOff(v) return v and "|cff66dd66açık|r" or "|cffdd6666kapalı|r" end
+local function OnOff(v) return v and T("|cff66dd66açık|r") or T("|cffdd6666kapalı|r") end
 
 local function Toggle(key, label)
     TF.SetSetting(key, not DB[key])
@@ -823,47 +852,53 @@ SLASH_TRANSLATEFOREVER1 = "/tf"
 SLASH_TRANSLATEFOREVER2 = "/translateforever"
 SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     local cmd = (msg or ""):lower():match("^%s*(%S*)")
-    if cmd == "hata" then
+    if cmd == "lang" or cmd == "dil" or cmd == "language" then
+        local language = (msg or ""):lower():match("^%s*%S+%s+(%a+)")
+        language = ({ tr = "tr", turkce = "tr", ["türkçe"] = "tr", en = "en", english = "en", ingilizce = "en" })[language]
+        if language then TF.SetLanguage(language) else Print(T("Kullanım: |cffffffff/tf lang tr|r ya da |cffffffff/tf lang en|r")) end
+        return
+    end
+    if cmd == "hata" or cmd == "errors" then
         local errors = DB.errors or {}
-        PrintChat(#errors == 0 and "Kayıtlı hata yok." or (#errors .. " hata kayıtlı; en yenisi: " .. errors[1]:gsub("|", "||")))
+        PrintChat(#errors == 0 and T("Kayıtlı hata yok.") or (#errors .. T(" hata kayıtlı; en yenisi: ") .. errors[1]:gsub("|", "||")))
         return
     end
     if cmd == "" and TF.ToggleWindow then
         TF.ToggleWindow()
     elseif cmd == "auto" or cmd == "oto" then
-        Toggle("auto", "Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)")
-    elseif cmd == "gonder" or cmd == "gönder" then
-        Toggle("autosend", "Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)")
-    elseif cmd == "etiket" or cmd == "tr" then
-        Toggle("marker", "Mesajlardaki [TR] bağlantısı")
+        Toggle("auto", T("Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)"))
+    elseif cmd == "gonder" or cmd == "gönder" or cmd == "keys" then
+        Toggle("autosend", T("Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"))
+    elseif cmd == "etiket" or cmd == "tr" or cmd == "marker" then
+        Toggle("marker", T("Mesajlardaki [TR] bağlantısı"))
     elseif cmd == "test" then
         TF.Test()
-    elseif cmd == "kare" then
+    elseif cmd == "kare" or cmd == "frame" then
         SendToApp(KIND_PING, "ping", 5)
-        Print("Tanılama karesi 5 saniye sol üst köşede.")
+        Print(T("Tanılama karesi 5 saniye sol üst köşede."))
     elseif cmd == "uygulama" or cmd == "app" then
         TF.ToggleApp()
-    elseif cmd == "servis" or cmd == "dil" then
+    elseif cmd == "servis" or cmd == "service" then
         TF.ToggleApp("settings")
-        Print("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar.")
-    elseif cmd == "kilit" then
-        Toggle("chatBarLocked", "Sohbet düğmeleri kilidi")
-    elseif cmd == "ayar" or cmd == "ayarlar" then
+        Print(T("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."))
+    elseif cmd == "kilit" or cmd == "lock" then
+        Toggle("chatBarLocked", T("Sohbet düğmeleri kilidi"))
+    elseif cmd == "ayar" or cmd == "ayarlar" or cmd == "settings" or cmd == "options" then
         if TF.OpenOptions then TF.OpenOptions() end
-    elseif cmd == "cark" or cmd == "çark" then
+    elseif cmd == "cark" or cmd == "çark" or cmd == "wheel" then
         if TranslateForever_Wheel then TranslateForever_Wheel("down") end
-    elseif cmd == "ekle" then
+    elseif cmd == "ekle" or cmd == "add" then
         local label = (msg or ""):match("^%s*%S+%s+(.-)%s*$") or ""
         if label == "" then
-            Print("Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline otomatik çevrilir)")
-        elseif not TF.Request("game", "[hazır mesaj]", label, function(result)
-            if result then TF.AddReply(label, result) else Print("Çeviri gelmedi; hazır mesaj eklenmedi.") end
+            Print(T("Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline otomatik çevrilir)"))
+        elseif not TF.Request("game", T("[hazır mesaj]"), label, function(result)
+            if result then TF.AddReply(label, result) else Print(T("Çeviri gelmedi; hazır mesaj eklenmedi.")) end
         end) then
-            Print("Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı).")
+            Print(T("Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı)."))
         end
     else
-        PrintChat("Her mesajı çevir " .. OnOff(DB.auto) .. " (kapalıyken Shift+Enter çevirir), tuş gönderimi " .. OnOff(DB.autosend) .. ", [TR] bağlantısı " .. OnOff(DB.marker))
-        PrintChat("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi")
+        PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", [TR] bağlantısı ") .. OnOff(DB.marker))
+        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
     end
 end)
 
@@ -878,6 +913,11 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if arg1 ~= ADDON_NAME then return end
         TranslateForeverDB = TranslateForeverDB or {}
         DB = TranslateForeverDB
+        if DB.uiLanguage ~= "tr" and DB.uiLanguage ~= "en" then
+            local fresh = next(DB) == nil
+            DB.uiLanguage = fresh and "en" or "tr"       -- önceki sürümden gelenler Türkçe kalır
+            DB.askLanguage = fresh or nil                -- yeni kurulumda ilk girişte dil sorulur
+        end
         if not DB.shiftEnterTranslates then           -- Enter olduğu gibi, Shift+Enter çevirerek gönderir
             DB.shiftEnterTranslates = true
             DB.auto = false
@@ -889,7 +929,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.fixFont == nil then DB.fixFont = true end
         if type(DB.replies) ~= "table" then
             DB.replies = {}
-            for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = reply[1], text = reply[2] } end
+            for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = T(reply[1]), text = reply[2] } end
         end
         for i, reply in ipairs(DB.replies) do            -- simgesi olmayan eski kayıtlara sırasına göre simge
             if not reply.icon then reply.icon = TF.ICONS[(i - 1) % 10 + 1] end

@@ -1,13 +1,14 @@
 ## Interface: 16001
 ## Title: TranslateForever
 ## Notes: Sohbet çevirisi (masaüstü uygulamasıyla birlikte çalışır). Komut: /tf
-## Version: 1.3.1
+## Version: 1.4.0
 ## Author: PlusWorks Studio
 ## X-Website: https://github.com/aktalaybilisim/TranslateForever
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## AddonCompartmentFunc: TranslateForever_OnAddonCompartmentClick
 ## SavedVariables: TranslateForeverDB
+Locale.lua
 Core.lua
 UI.lua
 Options.lua

@@ -1,0 +1,121 @@
+"""Köprünün arayüz dili.
+
+Arayüz yazıları kaynak kodda Türkçedir. Dil İngilizce seçildiğinde tr() bu sözlükteki karşılığı
+döndürür; sözlükte olmayan yazı olduğu gibi kalır. Günlük (log) satırları çevrilmez.
+"""
+from __future__ import annotations
+
+import ctypes
+
+LANGUAGES = (("tr", "Türkçe"), ("en", "English"))
+_language = "tr"
+
+EN = {
+    # ana pencere
+    "Ayarlar": "Settings",
+    "● oyun aranıyor": "● looking for the game",
+    "● oyun bağlı": "● game connected",
+    "Yazmak için tıkla · kendi dilinde yaz, Enter → oyuna gönderilir (/1, /p, /w İsim)":
+        "Click to type · write in your language, Enter → sent to the game (/1, /p, /w Name)",
+    "Ayarlar (diller, çeviri servisi, anahtar)...": "Settings (languages, translation service, key)...",
+    "Temizle": "Clear",
+    "Tanılama görüntüsü kaydet": "Save diagnostic image",
+    "Ayar dosyasını aç": "Open the settings file",
+    "Gizle (arka planda çalışır)": "Hide (keeps running in the background)",
+    "Tamamen kapat": "Quit",
+    "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
+    "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
+    "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer.":
+        "This window has to stay open in the background; translations show up inside the game.\n"
+        "✕ hides it, — collapses it. The Desktop button in chat or a right-click on the minimap button "
+        "brings it back. Click the box below to type; Enter sends, Esc cancels.",
+    "Oyun penceresi bulunamadı.": "Game window not found.",
+    "Ekran görüntüsü alınamadı.": "Could not capture the screen.",
+    "Kaydedildi: {}": "Saved: {}",
+    "Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.": "Translation ({}): AI ({}); Google if it does not answer.",
+    "Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.":
+        "Translation ({}): Google Translate. Enter a key in Settings to use an AI service.",
+    "Çeviri ({}): Google Translate.": "Translation ({}): Google Translate.",
+    "Ayarlar kaydedildi.": "Settings saved.",
+    "Ayarlar kaydedilemedi (config.json yazılamadı).": "Could not save the settings (config.json is not writable).",
+    "config.json okunamadı (yazım hatası olabilir); eski ayarlar kullanılıyor.":
+        "Could not read config.json (it may contain a typo); keeping the previous settings.",
+    "Ayarlar yeniden yüklendi.": "Settings reloaded.",
+    "✔ Oyun bağlantısı çalışıyor.": "✔ Game connection works.",
+    "Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ": "The AI service did not answer, Google was used: ",
+    "(çeviri yapılamadı: {})": "(translation failed: {})",
+    "Köprü hatası: ": "Bridge error: ",
+    "✔ gönderildi": "✔ sent",
+    "Oyuna yazılamadı; panoda — oyunda Enter, Ctrl+V, Enter": "Could not type into the game; on the clipboard — Enter, Ctrl+V, Enter in game",
+    "[hazır mesaj]": "[ready message]",
+    "Çeviri yapılamadı: ": "Translation failed: ",
+    "✔ oyuna yazıldı": "✔ written into the game",
+    "✔ panoda — oyunda Enter, Ctrl+V, Enter": "✔ on the clipboard — Enter, Ctrl+V, Enter in game",
+    "  (uyarı: sohbet sınırı olan 255 karakterden uzun)": "  (warning: longer than the 255 character chat limit)",
+    "Panoya kopyalanamadı; elle kopyalayın.": "Could not copy to the clipboard; copy it by hand.",
+    "sen": "you",
+    "[elle] sen": "[typed] you",
+    "[elle {}] sen": "[typed {}] you",
+    # ayar penceresi
+    "TranslateForever ayarları": "TranslateForever settings",
+    "Arayüz dili": "Interface language",
+    "Diller": "Languages",
+    "Benim dilim (gelen mesajlar buna çevrilir)": "My language (incoming messages are translated into it)",
+    "Oyunda yazılan dil (yazdıklarım buna çevrilir)": "Language used in game (what I type is translated into it)",
+    "Çeviri servisi": "Translation service",
+    "Servis": "Service",
+    "Model": "Model",
+    "Adres": "Address",
+    "göster": "show",
+    "API anahtarı (kendi anahtarınız)": "API key (your own key)",
+    "Anahtar al: ": "Get a key: ",
+    "Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
+    "bir yapay zekâ servisi seçin.":
+        "Google Translate needs no key. It translates word for word; pick an AI service for casual chat language.",
+    "Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın.":
+        "A model running on your computer (such as Ollama). No key needed; type the model name yourself.",
+    "Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır. Anahtar boşsa ya da "
+    "servis yanıt vermezse çeviriyi Google Translate yapar.":
+        "The key is stored only in config.json on this computer. If the key is empty or the service does not "
+        "answer, Google Translate does the translation.",
+    "Deneme cümlesi": "Test sentence",
+    "Dene": "Test",
+    "deneniyor...": "testing...",
+    " (anahtar girilmedi)": " (no key entered)",
+    "Hata: ": "Error: ",
+    "Kaydet": "Save",
+    "Vazgeç": "Cancel",
+    "Arayüz dili değişti.": "Interface language changed.",
+    # çeviri servisleri
+    "Google Translate (anahtarsız)": "Google Translate (no key)",
+    "Bilgisayarımdaki model (Ollama)": "A model on my computer (Ollama)",
+    "Başka bir servis (OpenAI uyumlu)": "Another service (OpenAI compatible)",
+    "Google beklenmeyen bir yanıt döndürdü": "Google returned an unexpected response",
+    "Ayarlar'da adres ve model doldurulmalı": "The address and the model must be filled in under Settings",
+    "API beklenmeyen bir yanıt döndürdü": "The API returned an unexpected response",
+    "Boş çeviri döndü": "The translation came back empty",
+}
+
+
+def system_language() -> str:
+    """Windows arayüz dili Türkçeyse "tr", değilse "en"."""
+    try:
+        primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+    except (AttributeError, OSError):
+        return "en"
+    return "tr" if primary == 0x1F else "en"
+
+
+def set_language(code: str | None) -> str:
+    """Arayüz dilini ayarlar; tanınmayan ya da boş değer için sistem dili kullanılır."""
+    global _language
+    _language = code if code in ("tr", "en") else system_language()
+    return _language
+
+
+def language() -> str:
+    return _language
+
+
+def tr(text: str) -> str:
+    return EN.get(text, text) if _language == "en" else text

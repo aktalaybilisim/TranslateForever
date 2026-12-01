@@ -6,7 +6,7 @@ diline çevrilip gönderilsin; gelen mesajlara tıklayın, çevirisi sohbete yaz
 *In-game chat translation for World of Warcraft Forever. Type in your own language and send it
 translated; click any incoming message to read it in your language. 35 languages, Google Translate
 out of the box, optional AI services (Groq, Gemini, Grok, local models) with your own API key.
-The addon's interface is currently in Turkish.*
+The interface is available in English and Turkish.*
 
 Sahibi ve geliştiren: **PlusWorks Studio**
 
@@ -35,6 +35,7 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
   hareketle "Hazırım", "Mana bekleyin", "Teşekkürler" gibi mesajlar gönderilir. Mesajların simgesi,
   yazısı ve metni düzenlenebilir.
 - **35 dil.** Hangi dilden hangi dile çevrileceğini siz seçersiniz.
+- **Türkçe ve İngilizce arayüz.** Eklentinin ve köprünün arayüz dili ayarlardan seçilir.
 - **Çeviri servisi seçimi.** Anahtar gerektirmeyen Google Translate ile hemen çalışır. Günlük oyun
   konuşması gibi çeviri için kendi anahtarınızla Groq, Google Gemini, xAI Grok, bilgisayarınızdaki
   bir model (Ollama) ya da OpenAI uyumlu başka bir servis kullanılabilir.
@@ -121,6 +122,12 @@ tıklayıp kilitleyin. Sohbet sekmelerine yaklaştırıp bırakırsanız oraya y
 
 **Pencere:** minimap düğmesi, minimap eklenti listesi ya da `/tf`.
 
+**Arayüz dili:** eklenti ilk kurulumda dili sorar (English / Türkçe). Sonradan Options > AddOns >
+TranslateForever sayfasından ya da `/tf lang en`, `/tf lang tr` ile değiştirilir; arayüz yeniden
+yüklenir. İngilizce arayüzde komutların İngilizce adları da çalışır (`/tf settings`, `/tf wheel`,
+`/tf add`, `/tf keys`, `/tf marker`, `/tf lock`, `/tf service`). Köprünün dili kendi **Ayarlar**
+penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
+
 ### Komutlar
 
 | Komut | Ne yapar |
@@ -136,6 +143,7 @@ tıklayıp kilitleyin. Sohbet sekmelerine yaklaştırıp bırakırsanız oraya y
 | `/tf kilit` | Sohbet düğmelerinin kilidi |
 | `/tf test` | Bağlantıyı uçtan uca dener |
 | `/tf hata` | Eklentinin kaydettiği son hata |
+| `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
 
 ## Çeviri ayarları: diller, servis, anahtar
 
@@ -163,7 +171,6 @@ Anahtar girilmezse ya da servis yanıt vermezse çeviriyi Google Translate yapar
 ## Bilinen sınırlar
 
 - Yalnızca World of Warcraft **Forever** istemcisi ve Windows için yazıldı.
-- Eklentinin arayüz yazıları şu an yalnızca Türkçedir (çeviri dilleri seçilebilir).
 - Oyun penceresinin sol üst köşesi başka bir pencereyle kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
 - Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli

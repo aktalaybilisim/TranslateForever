@@ -1,0 +1,210 @@
+-- TranslateForever arayüz dili.
+--
+-- Arayüz yazıları kaynak kodda Türkçedir. Dil İngilizce seçildiğinde (TranslateForeverDB.uiLanguage
+-- == "en") her yazı bu tablodaki karşılığıyla gösterilir; tabloda olmayan yazı olduğu gibi kalır.
+-- Anahtar, kaynaktaki Türkçe yazının birebir aynısı olmalıdır.
+
+TranslateForeverLocale = { en = {} }
+local EN = TranslateForeverLocale.en
+
+-- Genel
+EN["Çevir"] = "Translate"
+EN["Ayarlar"] = "Settings"
+EN["Sil"] = "Delete"
+EN["Simge"] = "Icon"
+EN["evet"] = "yes"
+EN["hayır"] = "no"
+EN[" bayt"] = " bytes"
+EN["|cff66dd66açık|r"] = "|cff66dd66on|r"
+EN["|cffdd6666kapalı|r"] = "|cffdd6666off|r"
+EN["|cffdd6666Hata:|r "] = "|cffdd6666Error:|r "
+EN["Arayüz dili:"] = "Interface language:"
+EN["Arayüz dili değişiyor; arayüz yeniden yükleniyor."] = "Changing the interface language; reloading the interface."
+EN["Kullanım: |cffffffff/tf lang tr|r ya da |cffffffff/tf lang en|r"] = "Usage: |cffffffff/tf lang tr|r or |cffffffff/tf lang en|r"
+
+-- Çevirinin oyuna geri yazılması
+EN["tuş gönderimi kapalı"] = "key sending is off"
+EN["savaştasınız"] = "you are in combat"
+EN["köprü az önce yanıt vermedi"] = "the bridge did not answer a moment ago"
+EN["bir yazı kutusu açık"] = "a text box is open"
+EN["alıcı odakta: "] = "receiver focused: "
+EN[", alıcıdaki metin: "] = ", text in receiver: "
+EN["Bu mesaj artık bellekte değil."] = "This message is no longer in memory."
+EN["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"] =
+    "The translation did not reach the game. Is the desktop bridge running? (It may be showing there.)"
+EN["Çeviri masaüstü penceresinde ("] = "The translation is in the desktop window ("
+EN["Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."] =
+    "The translation is coming to the clipboard: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."
+EN["Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu kullanın."] =
+    "This client does not support catching outgoing messages; use the text box in the window."
+EN["[pencere] sen"] = "[window] you"
+EN["[hazır mesaj]"] = "[ready message]"
+
+-- Hazır mesajlar
+EN["Selam"] = "Hello"
+EN["Hazırım"] = "Ready"
+EN["Bir saniye"] = "One sec"
+EN["Mana bekleyin"] = "Wait for mana"
+EN["Summon lütfen"] = "Summon please"
+EN["Teşekkürler"] = "Thanks"
+EN["Özür dilerim"] = "Sorry"
+EN["İyi oyundu"] = "GG"
+EN["Yeni mesaj"] = "New message"
+EN["En fazla "] = "At most "
+EN[" hazır mesaj olabilir; önce birini silin (Shift+sağ tık)."] = " ready messages are allowed; delete one first (Shift+right-click)."
+EN[" mesaj."] = " messages."
+EN["Hazır mesaj eklendi: "] = "Ready message added: "
+EN["Hazır mesaj silindi: "] = "Ready message deleted: "
+EN["Bu mesajı az önce gönderdiniz. Aynı mesajı art arda göndermek oyunun spam korumasını tetikler."] =
+    "You just sent this message. Repeating the same message triggers the game's spam protection."
+EN["Çok hızlı: hazır mesajlar arasında birkaç saniye bekleyin."] = "Too fast: wait a few seconds between ready messages."
+EN["Çeviri gelmedi; hazır mesaj eklenmedi."] = "No translation arrived; the ready message was not added."
+EN["Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı)."] =
+    "Translation is unavailable right now (combat, an open text box, or key sending is off)."
+EN["Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline otomatik çevrilir)"] =
+    "Usage: |cffffffff/tf add message|r  (write in your language; it is translated into the game language)"
+
+-- Bağlantı testi ve komutlar
+EN["|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: "] = "|cff66dd66The connection works.|r Translation received: "
+EN["|cffdd6666Köprü yanıt vermedi|r ("] = "|cffdd6666The bridge did not answer|r ("
+EN["). Baslat.bat çalışıyor mu?"] = "). Is TranslateForever.exe running?"
+EN["Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı."] =
+    "One-way test: the frame stays in the top-left corner for 5 seconds; the desktop window should say \"Game connection works\"."
+EN["Kayıtlı hata yok."] = "No errors recorded."
+EN[" hata kayıtlı; en yenisi: "] = " errors recorded; latest: "
+EN["Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)"] = "Translate every message (when off, only Shift+Enter translates)"
+EN["Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"] = "Key sending (type translations into the game / send automatically)"
+EN["Mesajlardaki [TR] bağlantısı"] = "[TR] link on messages"
+EN["Tanılama karesi 5 saniye sol üst köşede."] = "The diagnostic frame is in the top-left corner for 5 seconds."
+EN["Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."] =
+    "Translation settings opened on the desktop (Alt+Tab): languages, translation service and key."
+EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
+EN["Her mesajı çevir "] = "Translate every message "
+EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
+EN[", [TR] bağlantısı "] = ", [TR] link "
+EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
+    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
+
+-- Tuş atama adları
+EN["Hazır mesaj çarkı"] = "Ready-message wheel"
+EN["Pencereyi aç/kapat"] = "Toggle window"
+
+-- Çark
+EN["Hazır mesaj yok. /tf ayar ile ekleyin."] = "No ready messages. Add some with /tf settings."
+
+-- Pencere
+EN["Atanmadı"] = "Not bound"
+EN["Savaştayken tuş atanamaz."] = "Keys cannot be bound in combat."
+EN["Bir tuşa basın..."] = "Press a key..."
+EN["Pencereyi büyüt"] = "Make the window bigger"
+EN["Pencereyi küçült"] = "Make the window smaller"
+EN["Ayarlar ve çark düzeni"] = "Settings and wheel editor"
+EN["Hazır mesajların simgesini, yazısını ve mesajını düzenleyin."] = "Edit the icon, label and text of your ready messages."
+EN["Gelen mesaj"] = "Incoming message"
+EN["Sohbette bir mesajın sonundaki [TR] bağlantısına tıklayın."] = "Click the [TR] link at the end of a chat message."
+EN["Çevirisi"] = "Translation"
+EN["Yaz, oyun diline çevir  |cffaaaaaa(/1, /p, /w İsim öneki yazılabilir)|r"] =
+    "Type, translate into the game language  |cffaaaaaa(a /1, /p or /w Name prefix works)|r"
+EN["|cffaaaaaaçevriliyor...|r"] = "|cffaaaaaatranslating...|r"
+EN["|cff999999çevriliyor...|r"] = "|cff999999translating...|r"
+EN["|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r"] = "|cffdd6666No translation arrived. Is the desktop bridge running?|r"
+EN["|cffaaaaaaÇeviri panoya geliyor: sohbette Ctrl+V.|r"] = "|cffaaaaaaThe translation is coming to the clipboard: Ctrl+V in chat.|r"
+EN["Hazır mesajlar"] = "Ready messages"
+EN["Sohbete yaz"] = "Put in chat"
+EN["Çeviriyi sohbet kutusuna koyar; Enter ile gönderirsiniz."] = "Puts the translation into the chat box; you send it with Enter."
+EN["Hazır mesaja ekle"] = "Add to ready messages"
+EN["Bu çeviriyi hazır mesajlara kaydeder (en fazla "] = "Saves this translation as a ready message (at most "
+EN["Tık: sohbetin şu anki kanalına gönder"] = "Click: send to the current chat channel"
+EN["Shift+tık: sohbet kutusuna yaz"] = "Shift+click: put in the chat box"
+EN["Shift+sağ tık: sil"] = "Shift+right-click: delete"
+EN["Çark tuşu:"] = "Wheel key:"
+EN["Hazır mesaj çarkı tuşu"] = "Ready-message wheel key"
+EN["Tık: yeni tuş ata, sonra tuşa basın (Esc: vazgeç)"] = "Click: bind a new key, then press it (Esc: cancel)"
+EN["Sağ tık: atamayı kaldır"] = "Right-click: remove the binding"
+EN["Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın"] = "In game: hold the key, move the mouse to a message, release"
+EN["ya da tuşa basıp mesaja tıklayın."] = "or press the key and click a message."
+EN["Çarkı aç"] = "Open wheel"
+EN["Her mesajı çevir"] = "Translate every message"
+EN["Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."] = "Off: Enter sends as typed, Shift+Enter translates and sends."
+EN["Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir."] = "On: Enter translates, Shift+Enter sends as typed."
+EN["[TR] bağlantısı"] = "[TR] link"
+EN["Gelen mesajların sonuna tıklanabilir [TR] ekler."] = "Adds a clickable [TR] to the end of incoming messages."
+EN["Tuş gönderimi"] = "Key sending"
+EN["Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."] = "The bridge types translations into the game by sending Ctrl+V and Enter."
+EN["Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır."] = "When off, translations stay on the clipboard and in the desktop window."
+EN["Sohbet düğmeleri"] = "Chat buttons"
+EN["Sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri."] = "The Translate, Desktop and Ready buttons next to the chat tabs."
+EN["Bağlantıyı dene"] = "Test connection"
+EN["Masaüstü penceresi"] = "Desktop window"
+EN["Köprü: henüz denenmedi"] = "Bridge: not tested yet"
+EN["Köprü: bağlı"] = "Bridge: connected"
+EN["Köprü: uygulama yanıt vermiyor"] = "Bridge: the app is not answering"
+EN["Gelen mesaj  |cff999999["] = "Incoming message  |cff999999["
+
+-- Sohbet düğmeleri
+EN["Düğmeler kilitli. Taşımak için soldaki kilit simgesine tıklayın."] = "The buttons are locked. Click the lock icon on the left to move them."
+EN["Düğmeler sohbet sekmelerine yapıştı."] = "The buttons snapped to the chat tabs."
+EN["Düğmeler |cffdd6666kilitlendi|r."] = "Buttons |cffdd6666locked|r."
+EN["Düğmeler |cff66dd66kilitli değil|r: herhangi birinden tutup sürükleyin, sonra kilide tıklayıp sabitleyin."] =
+    "Buttons |cff66dd66unlocked|r: drag any of them, then click the lock to fix them in place."
+EN["Düğmeler kilitli"] = "Buttons locked"
+EN["Tık: kilidi aç, sonra düğmeleri sürükleyip taşıyın"] = "Click: unlock, then drag the buttons to move them"
+EN["Sağ tık: sohbet sekmelerinin yanına geri al"] = "Right-click: put back next to the chat tabs"
+EN["Düğmeler kilitli değil"] = "Buttons unlocked"
+EN["Düğmelerden birini tutup istediğiniz yere sürükleyin."] = "Drag any button to where you want it."
+EN["Sohbet sekmelerine yaklaştırıp bırakırsanız oraya yapışır."] = "Drop them near the chat tabs and they snap there."
+EN["Tık: kilitle"] = "Click: lock"
+EN["Çevir |cff66dd66açık|r: Enter çevirip gönderir, Shift+Enter olduğu gibi gönderir."] =
+    "Translate |cff66dd66on|r: Enter translates and sends, Shift+Enter sends as typed."
+EN["Çevir |cffdd6666kapalı|r: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."] =
+    "Translate |cffdd6666off|r: Enter sends as typed, Shift+Enter translates and sends."
+EN["Sağ tık: TranslateForever penceresi"] = "Right-click: TranslateForever window"
+EN["Masaüstü"] = "Desktop"
+EN["Seçiliyken masaüstü çeviri penceresi görünür;"] = "While selected, the desktop translation window is shown;"
+EN["başka bir sohbet sekmesine geçince gizlenir."] = "it hides when you switch to another chat tab."
+EN["Hazır"] = "Ready"
+EN["Tık: mesaj çarkını aç, seçtiğiniz mesaj gönderilir."] = "Click: open the message wheel; the message you pick is sent."
+EN["Sağ tık: mesaj ekle / sil (pencere)"] = "Right-click: add / delete messages (window)"
+EN["Çevir: açık"] = "Translate: on"
+EN["Çevir: kapalı"] = "Translate: off"
+
+-- Minimap düğmesi
+EN["Sol tık: pencere"] = "Left-click: window"
+EN["Sağ tık: masaüstü penceresi"] = "Right-click: desktop window"
+EN["Sürükle: düğmeyi taşı"] = "Drag: move the button"
+
+-- Ayar sayfası
+EN["Simge seçin"] = "Pick an icon"
+EN["Tıklayıp çarkta görünecek simgeyi seçin."] = "Click to pick the icon shown on the wheel."
+EN["Çeviri gelmedi; masaüstü köprüsü açık mı?"] = "No translation arrived; is the desktop bridge running?"
+EN["Şu an çeviri alınamıyor ("] = "Translation is unavailable right now ("
+EN["Soldaki yazıyı oyun diline çevirip mesaj kutusuna yazar."] = "Translates the label on the left into the game language and fills the message box."
+EN["Yukarı taşı"] = "Move up"
+EN["Aşağı taşı"] = "Move down"
+EN["Sohbet çevirisi. Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"] =
+    "Chat translation. Window: /tf  ·  Wheel: /tf wheel  ·  This page: /tf settings"
+EN["Her mesajı çevir (kapalıyken Shift+Enter çevirir)"] = "Translate every message (when off, Shift+Enter translates)"
+EN["Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi."] = "Off: Enter sends as typed, Shift+Enter translates. On: the other way round."
+EN["Gelen mesajlara [TR] bağlantısı ekle"] = "Add a [TR] link to incoming messages"
+EN["Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır."] = "Clicking the link writes the message's translation into chat."
+EN["Tuş gönderimi (köprü çeviriyi oyuna yazar)"] = "Key sending (the bridge types translations into the game)"
+EN["Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"] = "Chat buttons (Translate, Desktop, Ready)"
+EN["Sohbet sekmelerinin yanındaki düğmeleri gösterir."] = "Shows the buttons next to the chat tabs."
+EN["Sohbet düğmelerini kilitle"] = "Lock the chat buttons"
+EN["Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır."] = "While unlocked, the buttons can be dragged to a new place."
+EN["Türkçe harfleri düzelt (yazma kutusu, balonlar)"] = "Fix missing letters (edit box, chat bubbles)"
+EN["Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır."] =
+    "If the chat edit box or the chat bubbles use a font that lacks some letters (they show as boxes), the chat font is used instead."
+EN["Pencereyi aç"] = "Open window"
+EN["Çeviri servisi ve diller"] = "Translation service and languages"
+EN["Masaüstü köprüsünün ayar penceresini açar:"] = "Opens the desktop bridge's settings window:"
+EN["hangi dilden hangi dile çevrileceği,"] = "which language is translated into which,"
+EN["çeviri servisi (Google Translate ya da bir yapay zekâ) ve kendi API anahtarınız."] = "the translation service (Google Translate or an AI) and your own API key."
+EN["Hazır mesajlar (çark)"] = "Ready messages (wheel)"
+EN["Yazıp Enter'a basın; hemen kaydedilir ve çarka yansır."] = "Type and press Enter; it is saved at once and shows on the wheel."
+EN["Çarkta görünen yazı"] = "Label on the wheel"
+EN["Gönderilecek mesaj (oyun dilinde)"] = "Message to send (in the game language)"
+EN["+ Yeni mesaj"] = "+ New message"
+EN["Yazıyı kendi dilinizde girin, sonra satırdaki Çevir ile oyun dilindeki karşılığını doldurun."] =
+    "Write the label in your language, then use Translate on the row to fill in the game-language text."
+EN["Ayar sayfası: Esc > Options > AddOns > TranslateForever"] = "Settings page: Esc > Options > AddOns > TranslateForever"

@@ -24,8 +24,10 @@ else:
 sys.path.insert(0, APP_DIR)
 
 import bridge  # noqa: E402
+import i18n  # noqa: E402
 import settings  # noqa: E402
 import translator  # noqa: E402
+from i18n import tr  # noqa: E402
 from translator import TranslationError, Translator  # noqa: E402
 
 CONFIG_PATH = os.path.join(ROOT_DIR, "config.json")
@@ -36,6 +38,7 @@ MUTEX_NAME = "TranslateForeverBridgeSingleInstance"
 DEFAULT_CONFIG = {
     "my_language": "tr",
     "game_language": "en",
+    "ui_language": "",                               # "tr" / "en"; boşsa Windows'un diline göre
     "provider": "google",
     "service": "google",
     "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
@@ -54,7 +57,17 @@ RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3   # eklenti geri dönüşü 4
 BORDER, BG, PANEL = "#7a6a45", "#0e0c0a", "#1d1712"
 GOLD, FG, DIM, NOTE, GREEN, RED, CLOSE_BG = "#ffd100", "#f1e7d0", "#9a8c74", "#e0c070", "#7fe07f", "#ff5a4a", "#7a1010"
 TITLE_FONT, BODY_FONT = "Palatino Linotype", "Segoe UI"
-PLACEHOLDER = "Yazmak için tıkla · Türkçe yaz, Enter → oyuna gönderilir (/1, /p, /w İsim)"
+
+
+# Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
+MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
+               "Ayar dosyasını aç", None, "Gizle (arka planda çalışır)", "Tamamen kapat")
+
+
+def placeholder() -> str:
+    return tr("Yazmak için tıkla · kendi dilinde yaz, Enter → oyuna gönderilir (/1, /p, /w İsim)")
+
+
 RAW_MARK = "[[TF>]]"                                 # eklenti bu işareti silip metni çevirmeden gönderir
 WHISPER_NAME_WORDS = {"/w": 1, "/whisper": 1, "/t": 1, "/tell": 1, "/cw": 2}
 GWL_EXSTYLE, WS_EX_NOACTIVATE, GA_ROOT, SW_HIDE, SW_SHOWNOACTIVATE = -20, 0x08000000, 2, 0, 4
@@ -187,7 +200,9 @@ def get_clipboard() -> str | None:
 class App:
     def __init__(self):
         self.config = load_config()
+        i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)
+        self.game_found = False
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.events: queue.Queue = queue.Queue()
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
@@ -219,7 +234,7 @@ class App:
         header.pack(fill="x")
         title = tk.Label(header, text="TranslateForever", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
         title.pack(side="left", padx=(8, 8), pady=2)
-        self.status = tk.Label(header, text="● oyun aranıyor", bg=PANEL, fg=DIM, font=small)
+        self.status = tk.Label(header, text=tr("● oyun aranıyor"), bg=PANEL, fg=DIM, font=small)
         self.status.pack(side="left")
         close = tk.Label(header, text="✕", bg=CLOSE_BG, fg=GOLD, font=(BODY_FONT, size, "bold"), width=3, cursor="hand2")
         close.pack(side="right", padx=(2, 4), pady=3)
@@ -228,7 +243,7 @@ class App:
                                         width=3, cursor="hand2")
         self.collapse_button.pack(side="right", pady=3)
         self.collapse_button.bind("<Button-1>", lambda _e: self.toggle_collapse())
-        gear = tk.Label(header, text="Ayarlar", bg=PANEL, fg=GOLD, font=small, cursor="hand2")
+        self.gear = gear = tk.Label(header, text=tr("Ayarlar"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
         gear.pack(side="right", padx=(0, 6), pady=3)
         gear.bind("<Button-1>", lambda _e: self.open_settings())
         for widget in (header, title, self.status):
@@ -244,7 +259,7 @@ class App:
         grip.bind("<B1-Motion>", self._resize)
         self.entry = tk.Entry(bottom, bg=PANEL, fg=DIM, insertbackground=FG, bd=0, font=font)
         self.entry.pack(fill="x", padx=8, pady=6)
-        self.entry.insert(0, PLACEHOLDER)
+        self.entry.insert(0, placeholder())
         self.entry.bind("<Button-1>", self._start_typing)
         self.entry.bind("<FocusOut>", self._stop_typing)
         self.entry.bind("<Escape>", lambda _e: self._leave_typing())
@@ -261,20 +276,20 @@ class App:
         self.log.tag_configure("error", foreground=RED, lmargin1=12, lmargin2=12)
 
         self.menu = tk.Menu(root, tearoff=0)
-        self.menu.add_command(label="Ayarlar (diller, çeviri servisi, anahtar)...", command=self.open_settings)
+        self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
         self.menu.add_separator()
-        self.menu.add_command(label="Temizle", command=self._clear)
-        self.menu.add_command(label="Tanılama görüntüsü kaydet", command=self._save_diagnostic)
-        self.menu.add_command(label="Ayar dosyasını aç", command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_command(label=tr(MENU_LABELS[2]), command=self._clear)
+        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._save_diagnostic)
+        self.menu.add_command(label=tr(MENU_LABELS[4]), command=lambda: os.startfile(CONFIG_PATH))
         self.menu.add_separator()
-        self.menu.add_command(label="Gizle (arka planda çalışır)", command=self.hide)
-        self.menu.add_command(label="Tamamen kapat", command=self.quit)
+        self.menu.add_command(label=tr(MENU_LABELS[6]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self.quit)
         for widget in (self.log, header, title, self.status):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
-        self._write([("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
-                      "✕ gizler, — küçültür. Oyunda sohbetteki Çeviri sekmesi ya da minimap düğmesine sağ "
-                      "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer.", "note")])
+        self._write([(tr("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
+                         "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
+                         "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
         self.reader = bridge.BridgeReader(
@@ -334,7 +349,7 @@ class App:
         self.reader.stop()
         fresh = read_config()                            # elle yapılan son düzenlemeyi ezme
         if fresh is not None:
-            for key in ("my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
+            for key in ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
                 self.config[key] = fresh[key]
         self.config["window"] = {"x": self.root.winfo_x(), "y": self.root.winfo_y(),
                                  "w": self.root.winfo_width(),
@@ -364,15 +379,15 @@ class App:
     def _save_diagnostic(self):
         hwnd = bridge.find_game_window(self.config["game_window_title"])
         if not hwnd:
-            self._write([("Oyun penceresi bulunamadı.", "error")])
+            self._write([(tr("Oyun penceresi bulunamadı."), "error")])
             return
         pixels = bridge.Capture().grab(*bridge.client_origin(hwnd))
         if pixels is None:
-            self._write([("Ekran görüntüsü alınamadı.", "error")])
+            self._write([(tr("Ekran görüntüsü alınamadı."), "error")])
             return
         path = os.path.join(ROOT_DIR, "tanilama.bmp")
         bridge.save_bmp(path, pixels)
-        self._write([(f"Kaydedildi: {path}", "note")])
+        self._write([(tr("Kaydedildi: {}").format(path), "note")])
 
     # ---- olaylar -------------------------------------------------------------------
     def _drain(self):
@@ -380,7 +395,8 @@ class App:
             while True:
                 kind, data = self.events.get_nowait()
                 if kind == "status":
-                    self.status.configure(text="● oyun bağlı" if data else "● oyun aranıyor",
+                    self.game_found = bool(data)
+                    self.status.configure(text=tr("● oyun bağlı" if data else "● oyun aranıyor"),
                                           fg=GREEN if data else DIM)
                 elif kind == "frame":
                     self._on_frame(data)
@@ -402,10 +418,24 @@ class App:
     def _provider_note(self) -> tuple[str, str]:
         pair = f"{self.config['my_language']} ↔ {self.config['game_language']}"
         if self.translator.uses_llm():
-            return f"Çeviri ({pair}): yapay zekâ ({self.config['openai'].get('model')}); yanıt vermezse Google.", "note"
+            model = self.config["openai"].get("model")
+            return tr("Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.").format(pair, model), "note"
         if self.config.get("provider") == "openai":
-            return f"Çeviri ({pair}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.", "note"
-        return f"Çeviri ({pair}): Google Translate.", "note"
+            return tr("Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.").format(pair), "note"
+        return tr("Çeviri ({}): Google Translate.").format(pair), "note"
+
+    def _apply_language(self):
+        """Arayüz dili değişince sabit yazıları (başlık, menü, yazı kutusu) yeniler."""
+        old_placeholder = placeholder()
+        i18n.set_language(self.config.get("ui_language"))
+        self.gear.configure(text=tr("Ayarlar"))
+        self.status.configure(text=tr("● oyun bağlı" if self.game_found else "● oyun aranıyor"))
+        for index, label in enumerate(MENU_LABELS):
+            if label:
+                self.menu.entryconfigure(index, label=tr(label))
+        if self.entry.get() == old_placeholder:
+            self.entry.delete(0, "end")
+            self.entry.insert(0, placeholder())
 
     def open_settings(self):
         settings.open_settings(self)
@@ -416,29 +446,31 @@ class App:
             save_config(self.config)
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
-            self._write([("Ayarlar kaydedilemedi (config.json yazılamadı).", "error")])
+            self._write([(tr("Ayarlar kaydedilemedi (config.json yazılamadı)."), "error")])
             return
         self._config_mtime = config_mtime()
         self.translator.clear_cache()
-        self._write([("Ayarlar kaydedildi.", "note"), self._provider_note()])
+        self._apply_language()
+        self._write([(tr("Ayarlar kaydedildi."), "note"), self._provider_note()])
 
     def _reload_config(self):
         """config.json elle düzenlenince köprüyü yeniden başlatmaya gerek kalmadan yeni ayarları alır."""
         self._config_mtime = config_mtime()
         fresh = read_config()
         if fresh is None:
-            self._write([("config.json okunamadı (yazım hatası olabilir); eski ayarlar kullanılıyor.", "error")])
+            self._write([(tr("config.json okunamadı (yazım hatası olabilir); eski ayarlar kullanılıyor."), "error")])
             return
-        for key in ("my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
+        for key in ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
             self.config[key] = fresh[key]
         self.translator.clear_cache()
-        self._write([("Ayarlar yeniden yüklendi.", "note"), self._provider_note()])
+        self._apply_language()
+        self._write([(tr("Ayarlar yeniden yüklendi."), "note"), self._provider_note()])
 
     def _on_frame(self, frame: bridge.Frame):
         my, game = self.config["my_language"], self.config["game_language"]
         trace.info("kare tür=%d sıra=%d uzunluk=%d", frame.kind, frame.seq, len(frame.text))
         if frame.kind == bridge.KIND_PING:
-            self._write([("✔ Oyun bağlantısı çalışıyor.", "note")])
+            self._write([(tr("✔ Oyun bağlantısı çalışıyor."), "note")])
         elif frame.kind == bridge.KIND_APP_TOGGLE:
             command = frame.text.strip()
             if command == "settings":                    # oyundaki "Çeviri servisi ve diller" düğmesi
@@ -452,10 +484,10 @@ class App:
             self._translate(text, my, f"[{label}] {author}".strip(), "incoming")
         elif frame.kind == bridge.KIND_OUTGOING:
             label, text = (frame.text.split("\n", 1) + [""])[:2]
-            self._translate(text, game, f"[{label}] sen", "clipboard")
+            self._translate(text, game, f"[{label}] " + tr("sen"), "clipboard")
         elif frame.kind == bridge.KIND_OUTGOING_AUTO:
             label, prefix, text = (frame.text.split("\n", 2) + ["", ""])[:3]
-            self._translate(text, game, f"[{label}] sen", "auto", prefix=prefix)
+            self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_REQUEST:
@@ -487,9 +519,9 @@ class App:
                 self.translator.last_fallback = ""
                 trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", reason)
                 self.events.put(("done", lambda: self._write(
-                    [("Yapay zekâ servisi yanıt vermedi, Google kullanıldı: " + reason, "error")])))
+                    [(tr("Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ") + reason, "error")])))
             if mode == "return":
-                answer = result if result else f"(çeviri yapılamadı: {error[:120]})"
+                answer = result if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started)
             elif result and mode != "incoming":
                 delivery = self._deliver(result, mode, started, prefix)
@@ -505,7 +537,7 @@ class App:
             except Exception as exc:
                 logging.exception("Arka plan işi başarısız")
                 trace.info("HATA: %r", exc)
-                self.events.put(("done", lambda: self._write([("Köprü hatası: " + repr(exc), "error")])))
+                self.events.put(("done", lambda: self._write([(tr("Köprü hatası: ") + repr(exc), "error")])))
 
         self.pool.submit(guarded)
 
@@ -552,8 +584,8 @@ class App:
                 sent = self._type_line(line, started)
                 if sent and previous is not None:
                     set_clipboard(previous)              # başarısızsa satır panoda kalır
-            note = "✔ gönderildi" if sent else "Oyuna yazılamadı; panoda — oyunda Enter, Ctrl+V, Enter"
-            self.events.put(("done", lambda: self._write([("[hazır mesaj]", "meta"), (line, "outgoing"),
+            note = tr("✔ gönderildi" if sent else "Oyuna yazılamadı; panoda — oyunda Enter, Ctrl+V, Enter")
+            self.events.put(("done", lambda: self._write([(tr("[hazır mesaj]"), "meta"), (line, "outgoing"),
                                                           (note, "note" if sent else "error")])))
 
         self._submit(work)
@@ -578,20 +610,20 @@ class App:
     def _show(self, text, result, error, meta, outgoing, delivery):
         parts = [(meta, "meta"), (text, "original")]
         if error:
-            parts.append(("Çeviri yapılamadı: " + error, "error"))
+            parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
         else:
             parts.append((result, "outgoing" if outgoing else "incoming"))
         if delivery == "sent":
-            parts.append(("✔ gönderildi", "note"))
+            parts.append((tr("✔ gönderildi"), "note"))
         elif delivery == "returned":
-            parts.append(("✔ oyuna yazıldı", "note"))
+            parts.append((tr("✔ oyuna yazıldı"), "note"))
         elif delivery == "clipboard":
-            note = "✔ panoda — oyunda Enter, Ctrl+V, Enter"
+            note = tr("✔ panoda — oyunda Enter, Ctrl+V, Enter")
             if len(result.encode("utf-8")) > CHAT_BYTE_LIMIT:
-                note += "  (uyarı: sohbet sınırı olan 255 karakterden uzun)"
+                note += tr("  (uyarı: sohbet sınırı olan 255 karakterden uzun)")
             parts.append((note, "note"))
         elif delivery == "failed":
-            parts.append(("Panoya kopyalanamadı; elle kopyalayın.", "error"))
+            parts.append((tr("Panoya kopyalanamadı; elle kopyalayın."), "error"))
         self._write(parts)
         if delivery in (None, "overlay", "clipboard", "failed") and self.hidden:
             self.show()                                  # sonuç yalnızca burada görünüyor
@@ -602,14 +634,14 @@ class App:
         self._set_activatable(True)
         _user32.SetForegroundWindow(self.hwnd)
         self.entry.focus_force()
-        if self.entry.get() == PLACEHOLDER:
+        if self.entry.get() == placeholder():
             self.entry.delete(0, "end")
             self.entry.configure(fg=FG)
 
     def _stop_typing(self, _event=None):
         self._set_activatable(False)
         if not self.entry.get():
-            self.entry.insert(0, PLACEHOLDER)
+            self.entry.insert(0, placeholder())
             self.entry.configure(fg=DIM)
 
     def _leave_typing(self):
@@ -620,10 +652,10 @@ class App:
 
     def _entry_submit(self, _event):
         text = self.entry.get().strip()
-        if text and text != PLACEHOLDER:
+        if text and text != placeholder():
             self.entry.delete(0, "end")
             prefix, message = split_command(text)
-            meta = f"[elle {prefix}] sen" if prefix else "[elle] sen"
+            meta = tr("[elle {}] sen").format(prefix) if prefix else tr("[elle] sen")
             self._translate(message, self.config["game_language"], meta, "manual", prefix=prefix)
         self._leave_typing()
 

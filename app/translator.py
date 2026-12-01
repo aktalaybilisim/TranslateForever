@@ -6,6 +6,8 @@ import os
 import urllib.parse
 import urllib.request
 
+from i18n import tr
+
 TIMEOUT = 8
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
@@ -75,7 +77,7 @@ def google(text: str, target: str) -> str:
     try:
         return "".join(part[0] for part in result[0] if part[0]).strip()
     except (TypeError, IndexError) as exc:
-        raise TranslationError("Google beklenmeyen bir yanıt döndürdü") from exc
+        raise TranslationError(tr("Google beklenmeyen bir yanıt döndürdü")) from exc
 
 
 def llm_ready(settings: dict) -> bool:
@@ -93,7 +95,7 @@ def openai_compatible(text: str, target: str, settings: dict) -> str:
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
     if not base_url or not model:
-        raise TranslationError("config.json içinde openai.base_url ve openai.model doldurulmalı")
+        raise TranslationError(tr("Ayarlar'da adres ve model doldurulmalı"))
     body = {
         "model": model,
         "messages": [
@@ -109,7 +111,7 @@ def openai_compatible(text: str, target: str, settings: dict) -> str:
     try:
         return result["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
-        raise TranslationError("API beklenmeyen bir yanıt döndürdü") from exc
+        raise TranslationError(tr("API beklenmeyen bir yanıt döndürdü")) from exc
 
 
 class Translator:
@@ -136,7 +138,7 @@ class Translator:
             else:
                 result = google(text, target)
             if not result:
-                raise TranslationError("Boş çeviri döndü")
+                raise TranslationError(tr("Boş çeviri döndü"))
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result

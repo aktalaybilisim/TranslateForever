@@ -8,6 +8,7 @@ import sys
 from lupa import lua51
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADDON_FILES = ("Locale.lua", "Core.lua", "UI.lua", "Options.lua")      # TOC'taki yükleme sırası
 sys.path.insert(0, os.path.join(ROOT, "app"))
 import bridge  # noqa: E402
 
@@ -33,7 +34,9 @@ function bit.rshift(a, n) return math.floor(norm(a) / 2 ^ n) end
 local Mock
 Mock = function(t) return setmetatable(t, { __index = function() return function() return Mock({}) end end }) end
 
-FRAMES, TEXTURES, PRINTS, TIMERS, CHATLINES = {}, {}, {}, {}, {}
+FRAMES, TEXTURES, PRINTS, TIMERS, CHATLINES, FONTSTRINGS = {}, {}, {}, {}, {}, {}
+RELOADS = 0
+function ReloadUI() RELOADS = RELOADS + 1 end
 NOW, COMBAT, FOCUS = 1000, false, nil
 
 function CreateFrame(_, name)
@@ -66,6 +69,7 @@ function CreateFrame(_, name)
         function fs:GetText() return self.text end
         function fs:GetStringWidth() return 40 end
         function fs:GetStringHeight() return 14 end
+        FONTSTRINGS[#FONTSTRINGS + 1] = fs
         return fs
     end
     function f:CreateTexture()
@@ -194,11 +198,14 @@ function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
 """
 
 
-def boot(toast=False, translate_all=True):
+def boot(toast=False, translate_all=True, language="tr"):
+    """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
+    if language:
+        lua.execute('TranslateForeverDB = { uiLanguage = "%s" }' % language)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
-    for name in ("Core.lua", "UI.lua", "Options.lua"):
+    for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
             load(f.read(), "@" + name)("TranslateForever", lua.table())
     g = lua.globals()
@@ -836,7 +843,7 @@ def test_upgrade_turns_translate_all_off_once():
     lua.execute(WOW_STUBS)
     lua.execute("TranslateForeverDB = { auto = true, marker = true, autosend = true }")   # önceki sürümün kaydı
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
-    for name in ("Core.lua", "UI.lua", "Options.lua"):
+    for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
             load(f.read(), "@" + name)("TranslateForever", lua.table())
     g = lua.globals()
@@ -917,12 +924,13 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     lua.execute(WOW_STUBS)
     # gerçek bir sohbet sekmesi: sağ alt köşesi (400, 300), sohbet penceresi %80 ölçekte
     lua.execute("""
+        TranslateForeverDB = { uiLanguage = "tr" }
         ChatFrame1 = { isDocked = true }
         local tab = CreateFrame("Button", "ChatFrame1Tab")
         tab.cx, tab.cy, tab.w, tab.scale = 380, 300, 20, 0.8
     """)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
-    for name in ("Core.lua", "UI.lua", "Options.lua"):
+    for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
             load(f.read(), "@" + name)("TranslateForever", lua.table())
     g = lua.globals()
@@ -947,6 +955,82 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     tab.scripts.OnDragStop(tab)
     assert not tf.GetSetting("chatBarPos") and abs(bar.scale - 0.8) < 1e-9
     assert any("yapıştı" in n for n in g.NOTES.values())
+
+
+TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
+
+
+def test_english_interface_has_no_untranslated_text():
+    lua, g = boot(language="en", translate_all=False)
+    tf = g.TranslateForever
+
+    # arayüzün her parçasını kur ve her ipucunu aç
+    slash(g, "")                                     # pencere
+    panel = g.TranslateForeverOptions
+    panel.scripts.OnShow(panel)                      # ayar sayfası
+    g.TranslateForever_Wheel("down", "click")        # çark
+    g.TranslateForeverWheel.scripts.OnMouseUp(g.TranslateForeverWheel, "RightButton")
+    for frame in list(g.FRAMES.values()):
+        hook = lua.eval("function(f) return rawget(f.hooks, 'OnEnter') end")(frame)
+        if hook:
+            hook(frame)
+
+    # bildirim ve sohbet çıktısı veren yollar
+    bar = g.TranslateForeverChatBar
+    for command in ("yardim", "kare", "errors", "add", "lang", "service", "keys", "keys", "marker", "marker",
+                    "auto", "auto", "lock", "lock"):
+        slash(g, command)
+        drain(g)
+    bar.autoToggle.scripts.OnDragStart(bar.autoToggle)               # kilitliyken sürükleme uyarısı
+    bar.lock.scripts.OnClick(bar.lock, "LeftButton")
+    bar.lock.scripts.OnClick(bar.lock, "LeftButton")
+    slash(g, "test")
+    g.RunTimers()                                    # köprü yanıt vermedi
+    lua.execute("NOW = NOW + 100; COMBAT = true")
+    g.Filter("CHAT_MSG_SAY", "hello", "Bob", 3, "Player-1-OTHER")
+    g.Click(3)                                       # savaşta: çeviri masaüstü penceresinde
+    lua.execute("COMBAT = false")
+    drain(g)
+    tf.AddReply("One", "one")
+    tf.AddReply("Two", "two")
+    tf.AddReply("Three", "three")                    # sınır aşıldı uyarısı
+    tf.RemoveReply(1)
+    send = tf.SendNow
+    send("Thanks!"); send("Thanks!")                 # spam uyarısı
+    slash(g, "add hello")                            # savaşta değil ama bekleyen çeviri: zaman aşımı
+    g.RunTimers()
+
+    shown = [fs.text for fs in g.FONTSTRINGS.values()]
+    shown += [lua.eval("function(f) return rawget(f, 'text') end")(f) or "" for f in g.FRAMES.values()]
+    shown += lines(g.NOTES) + lines(g.PRINTS)
+    leftovers = sorted({str(text) for text in shown
+                        if isinstance(text, str) and TURKISH_LETTERS & set(text.replace("Türkçe", ""))})
+    assert not leftovers, leftovers
+    assert len([s for s in shown if isinstance(s, str) and s.strip()]) > 120, "yeterince yazı toplanmadı"
+    assert bar.autoToggle.label.text == "Translate: off" and tf.GetReplies()[1].label == "Ready"
+
+
+def test_language_default_and_switch():
+    lua, g = boot(language=None, translate_all=False)                # yeni kurulum
+    tf = g.TranslateForever
+    assert tf.GetSetting("uiLanguage") == "en" and tf.GetSetting("askLanguage") is True
+    assert tf.GetReplies()[1].label == "Hello" and tf.GetReplies()[1].text == "Hello!"
+
+    tf.UpdateReply(2, "label", "My own label")
+    tf.SetLanguage("tr")                             # dil değişir, arayüz yeniden yüklenir
+    assert tf.GetSetting("uiLanguage") == "tr" and not tf.GetSetting("askLanguage") and g.RELOADS == 1
+    assert tf.GetReplies()[1].label == "Selam", "hazır gelen etiket yeni dile çevrilir"
+    assert tf.GetReplies()[2].label == "My own label", "kullanıcının değiştirdiği etikete dokunulmaz"
+    tf.SetLanguage("tr")                             # aynı dil: yeniden yükleme yok
+    assert g.RELOADS == 1
+
+    slash(g, "lang en")
+    assert tf.GetSetting("uiLanguage") == "en" and g.RELOADS == 2 and tf.GetReplies()[1].label == "Hello"
+
+    _, old = boot(language=None, translate_all=False)                 # (karşılaştırma için ikinci yeni kurulum)
+    assert old.TranslateForever.T("Çevir") == "Translate"
+    _, turkish = boot()                              # önceki sürümden gelen kayıt: Türkçe kalır
+    assert turkish.TranslateForever.GetSetting("uiLanguage") == "tr" and turkish.TranslateForever.T("Çevir") == "Çevir"
 
 
 def test_errors_are_caught_and_recorded():
