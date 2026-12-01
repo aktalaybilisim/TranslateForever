@@ -1,0 +1,26 @@
+# GitHub'da bir sürüm (release) yayınlanınca eklentiyi paketleyip CurseForge'a yükler.
+#
+# Gerekenler:
+#   - Depo ayarlarında "CF_API_TOKEN" adlı gizli değer (CurseForge > hesap > API tokens).
+#   - addon/TranslateForever/TranslateForever.toc içinde "## X-Curse-Project-ID: <numara>".
+# İkisinden biri yoksa paket yine oluşturulur ama CurseForge'a yükleme atlanır.
+#
+# GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve
+# TranslateForever-addon.zip orada elle yüklenmeye devam eder.
+name: CurseForge
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  curseforge:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # değişiklik notu için önceki sürüm etiketi gerekiyor
+
+      - uses: BigWigsMods/packager@v2

@@ -1,0 +1,14 @@
+# BigWigs packager ayarı (CurseForge yüklemesi için).
+# Depoda eklenti addon/TranslateForever altında; pakete yalnızca o klasör ve LICENSE girer.
+package-as: TranslateForever
+
+move-folders:
+  TranslateForever/addon/TranslateForever: TranslateForever
+
+ignore:
+  - app
+  - tests
+  - docs
+  - README.md
+  - Baslat.bat
+  - Derle.bat

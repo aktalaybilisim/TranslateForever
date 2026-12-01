@@ -1,0 +1,114 @@
+<!--
+CurseForge proje sayfası için metinler. CurseForge'da yeni proje oluştururken:
+  - Name:        TranslateForever
+  - Summary:     aşağıdaki "Summary" satırı (CurseForge sınırı: kısa bir cümle)
+  - Description: "Description" başlığının altındaki her şey (editörü Markdown kipine alıp yapıştırın)
+  - Category:    Chat & Communication
+  - License:     MIT
+  - Source:      https://github.com/aktalaybilisim/TranslateForever
+Kurallar gereği İngilizce metin önce gelir; Türkçe bölüm sondadır. Dış indirme bağlantısı yoktur;
+GitHub deposu yalnızca en altta, kaynak kodu bağlantısı olarak durur.
+-->
+
+# Summary
+
+Translate World of Warcraft Forever chat in both directions: 35 languages, Google Translate or your own AI service.
+
+# Description
+
+**TranslateForever** translates chat in World of Warcraft Forever. Type in your own language and
+send it in the language of your group; click any incoming message to read it in yours.
+
+> **A companion desktop program is required.** WoW addons cannot reach the internet, so the
+> translation itself is done by a small open-source Windows program, the *TranslateForever bridge*.
+> The addon alone shows the windows and buttons but cannot translate. See **How it works** below.
+
+## Features
+
+- **Incoming messages:** every chat line gets a clickable `[TR]` tag. Click it and the translation is
+  written into your chat.
+- **Outgoing messages:** **Enter** sends what you typed as it is, **Shift+Enter** translates it and
+  sends it to the same channel. `/1`, `/p`, `/g`, whispers and other channels are kept.
+- **Ready-message wheel:** bind a key, hold it, flick toward a message and release: "Ready",
+  "Wait for mana", "Thanks" and your own messages. Icons, labels and texts are editable in
+  Options > AddOns. Up to eight messages use the game's own radial wheel art.
+- **35 languages**, chosen separately for "my language" and "the language used in game".
+- **Translation service of your choice:** Google Translate works without any key. For natural,
+  casual gamer-style translations you can use your own key for Groq, Google Gemini, xAI Grok, a
+  local model (Ollama) or any OpenAI-compatible service.
+- **English and Turkish interface** (`/tf lang en`, `/tf lang tr`).
+- **Native look:** uses the game's own window, button, chat tab and wheel art. Chat buttons can be
+  unlocked, dragged, and snap to the chat tabs.
+
+## How it works
+
+The addon cannot send chat or access the internet by itself, so TranslateForever has two parts:
+
+| Part | What it does |
+|---|---|
+| **Addon** (this project) | In-game window, `[TR]` tags, wheel and chat buttons. When you ask for a translation it shows the text for about 0.3 seconds as a small block of colored pixels in the top-left corner of the game window. |
+| **Desktop bridge** (Windows) | Reads that pixel block, translates the text, and types the result back into the chat box using the clipboard (`Ctrl+V`, `Enter`). |
+
+The bridge **does not read game memory, does not modify game files, and never plays the game.** It
+only types a chat line that **you** asked for (a `[TR]` click, Shift+Enter or a ready message), and
+only while the game window is in front. Key sending can be turned off with
+`/tf keys`; translations then stay on the clipboard and in the bridge window for you to paste.
+
+## Setup
+
+1. Install this addon.
+2. Run the TranslateForever bridge on Windows 10/11 (see the source repository linked at the
+   bottom of this page).
+3. Play in windowed or fullscreen (windowed) mode and type `/tf test` in game. You should see
+   "The connection works".
+
+## Commands
+
+| Command | Action |
+|---|---|
+| `/tf` | Open/close the window |
+| `/tf settings` | Options page and wheel editor |
+| `/tf service` | Translation settings of the bridge (languages, service, key) |
+| `/tf wheel` | Ready-message wheel |
+| `/tf add <message>` | Translate a message and add it to the ready messages |
+| `/tf auto` | Translate every message (Translate button) |
+| `/tf keys` | Turn key sending on/off |
+| `/tf marker` | Turn the `[TR]` tag on/off |
+| `/tf lock` | Lock/unlock the chat buttons |
+| `/tf test` | End-to-end connection test |
+| `/tf lang en` / `/tf lang tr` | Interface language |
+
+## Privacy
+
+- Translated chat text is sent only to the translation service you choose (default: Google
+  Translate). Nothing else leaves your computer.
+- Your API key is stored only in `config.json` next to the bridge on your computer.
+- The bridge log records frame types and results, never chat text.
+
+## Known limits
+
+- Made for the **World of Warcraft Forever** client on **Windows**.
+- The top-left corner of the game window must not be covered. HDR may distort the colors.
+- The bridge assumes Enter opens the chat box.
+- Repeated identical messages are throttled (same message at most every 15 s, 2 s between ready
+  messages) so the chat server does not treat them as spam.
+
+---
+
+## Türkçe
+
+**TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın,
+**Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın,
+çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi
+anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
+
+Çeviriyi yapan **masaüstü köprüsü** (Windows) gereklidir; kaynak kodu ve kurulum anlatımı aşağıdaki
+GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin
+istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
+
+---
+
+TranslateForever is an independent fan project by **PlusWorks Studio**, not affiliated with or
+endorsed by Blizzard Entertainment. Licensed under MIT.
+
+Source code and the desktop bridge: [github.com/aktalaybilisim/TranslateForever](https://github.com/aktalaybilisim/TranslateForever)
