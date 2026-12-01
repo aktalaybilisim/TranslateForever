@@ -214,6 +214,11 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
 Sohbeti piksellerle oyunun dışına taşıma fikri [BianLingo](https://github.com/erensm1th/BianLingo)
 projesinden esinlenmiştir. TranslateForever'ın kodu bağımsız olarak yazılmıştır.
 
+## Destek
+
+TranslateForever ücretsizdir. İşinize yaradıysa geliştirmeye
+[Buy Me a Coffee](https://buymeacoffee.com/plusworks) üzerinden destek olabilirsiniz.
+
 ## Lisans
 
 [MIT](LICENSE) © 2026 PlusWorks Studio
