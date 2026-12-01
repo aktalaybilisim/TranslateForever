@@ -38,6 +38,15 @@ EN["Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnt
 EN["Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu kullanın."] =
     "This client does not support catching outgoing messages; use the text box in the window."
 EN["[pencere] sen"] = "[window] you"
+
+-- Masaüstü programı çalışmıyorsa
+EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı. İndirme: "] =
+    "|cffdd6666The desktop program is not answering.|r TranslateForever.exe must be running on your computer for translations and ready messages. Download: "
+EN["Masaüstü programı yanıt vermiyor; çeviri yapılamadı."] = "The desktop program is not answering; nothing was translated."
+EN["Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."] =
+    "The desktop program is not answering; your message was put back in the chat box untranslated."
+EN["Masaüstü programı yanıt vermiyor; mesaj sohbet kutusuna kondu, Enter ile gönderin."] =
+    "The desktop program is not answering; the message is in the chat box, press Enter to send it."
 EN["[hazır mesaj]"] = "[ready message]"
 
 -- Hazır mesajlar
@@ -67,7 +76,7 @@ EN["Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline 
 -- Bağlantı testi ve komutlar
 EN["|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: "] = "|cff66dd66The connection works.|r Translation received: "
 EN["|cffdd6666Köprü yanıt vermedi|r ("] = "|cffdd6666The bridge did not answer|r ("
-EN["). Baslat.bat çalışıyor mu?"] = "). Is TranslateForever.exe running?"
+EN["). TranslateForever.exe çalışıyor mu?"] = "). Is TranslateForever.exe running?"
 EN["Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı."] =
     "One-way test: the frame stays in the top-left corner for 5 seconds; the desktop window should say \"Game connection works\"."
 EN["Kayıtlı hata yok."] = "No errors recorded."

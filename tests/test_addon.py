@@ -375,18 +375,91 @@ def test_unanswered_request_times_out_and_app_is_not_retried_for_a_while():
     g.Click(1)
     g.RunTimers()                                    # 4 sn doldu, yanıt yok
     assert not g.ReceiverFocused(), "zaman aşımında klavye geri verilmeli"
-    assert any("ulaşmadı" in p for p in lines(g.NOTES))
+    notes = lines(g.NOTES)
+    assert len(notes) == 1 and "Masaüstü programı yanıt vermiyor" in notes[0], notes
+    assert "github.com/aktalaybilisim/TranslateForever" in notes[0], "nereden indirileceği yazmalı"
     assert lines(g.PRINTS) == [], "bilgi mesajları sohbete yazılmamalı"
 
     drain(g)
     g.Click(2)                                       # uygulama kapalı sayılır: odak alınmaz
     assert bridge.decode(screen(g)).kind == bridge.KIND_INCOMING
     assert not g.ReceiverFocused()
+    assert lines(g.NOTES)[-1] == "Masaüstü programı yanıt vermiyor; çeviri yapılamadı.", "uzun uyarı tekrarlanmaz"
 
     drain(g)
     lua.execute("NOW = NOW + 61")
     g.Click(2)
     assert bridge.decode(screen(g)).kind == bridge.KIND_REQUEST
+
+
+def test_return_that_lost_focus_is_not_blamed_on_a_missing_bridge():
+    lua, g = boot()
+    g.Filter("CHAT_MSG_SAY", "one", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    lua.execute("FOCUS = NewEditBox('SAY')")         # kullanıcı başka bir kutuya tıkladı
+    g.RunTimers()
+    assert lines(g.NOTES) == ["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"]
+
+
+def test_missing_bridge_puts_ready_messages_in_the_chat_box():
+    lua, g = boot()
+    tf = g.TranslateForever
+    assert tf.SendNow("Ready!") is True
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_TYPE, 1, "/s Ready!")
+    g.RunTimers()                                    # 6 sn geçti, köprü satırı yazmadı
+    assert g.OPENED.text == "Ready!", "mesaj kaybolmamalı: sohbet kutusuna konmalı"
+    notes = lines(g.NOTES)
+    assert len(notes) == 1 and "Masaüstü programı yanıt vermiyor" in notes[0] and "github.com" in notes[0], notes
+    assert tf.BridgeKnownDown()
+    assert len(g.SENT) == 0, "eklenti sohbete kendisi mesaj göndermemeli"
+
+    drain(g)
+    lua.execute("NOW = NOW + 3")
+    assert tf.SendNow("Thanks!") is False            # köprü az önce yanıt vermedi: hiç kare gönderilmez
+    assert bridge.decode(screen(g)) is None and g.OPENED.text == "Thanks!"
+    assert lines(g.NOTES)[-1] == "Masaüstü programı yanıt vermiyor; mesaj sohbet kutusuna kondu, Enter ile gönderin."
+    g.PreSend(g.OPENED)                              # Enter: olduğu gibi gider, çevrilmez
+    assert g.OPENED.text == "Thanks!" and bridge.decode(screen(g)) is None
+
+    lua.execute("NOW = NOW + 61")                    # bir dakika sonra köprü yeniden denenir
+    assert tf.SendNow("Ready!") is True
+    assert bridge.decode(screen(g)).kind == bridge.KIND_TYPE
+    box = g.NewEditBox("SAY")
+    box.text = "Ready!"                              # bu kez köprü yazdı
+    g.PreSend(box)
+    assert box.text == "Ready!" and not tf.BridgeKnownDown()
+    g.RunTimers()
+    assert g.OPENED.text == "Thanks!", "köprü yazdıysa mesaj ikinci kez kutuya konmamalı"
+
+
+def test_missing_bridge_gives_back_the_outgoing_message():
+    lua, g = boot()
+    box = g.NewEditBox("PARTY")
+    box.text = "merhaba"
+    g.PreSend(box)
+    assert box.text == ""
+    g.RunTimers()                                    # köprü çeviriyi yazmadı
+    assert g.OPENED.text == "merhaba", "yazılan mesaj kaybolmamalı"
+    assert "github.com" in lines(g.NOTES)[-1]
+    g.PreSend(g.OPENED)                              # Enter: çevrilmeden gider
+    assert g.OPENED.text == "merhaba"
+
+    drain(g)
+    box.text = "tekrar"                              # köprü az önce yanıt vermedi: beklemeden geri konur
+    g.PreSend(box)
+    assert box.text == "" and bridge.decode(screen(g)) is None
+    g.RunTimers()
+    assert g.OPENED.text == "tekrar"
+    assert lines(g.NOTES)[-1] == "Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."
+
+    _, ok = boot()                                   # köprü zamanında yazdıysa geri konmaz
+    box = ok.NewEditBox("SAY")
+    box.text = "merhaba"
+    ok.PreSend(box)
+    box.text = "hello"
+    ok.PreSend(box)
+    ok.RunTimers()
+    assert ok.OPENED is None and lines(ok.NOTES) == []
 
 
 def test_receiver_swallows_typing_and_enter_cancels():

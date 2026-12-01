@@ -188,6 +188,10 @@ Anahtar girilmezse ya da servis yanıt vermezse çeviriyi Google Translate yapar
 
 - `/tf test` "Köprü yanıt vermedi" diyorsa: `TranslateForever.exe` çalışıyor mu, oyun penceresi
   önde ve sol üst köşesi açık mı?
+- "Masaüstü programı yanıt vermiyor" uyarısı: eklenti, köprünün çeviriyi ya da hazır mesajı
+  yazmadığını fark etti. Bu sırada hazır mesajlar ve çevrilemeyen mesajlar kaybolmaz, sohbet
+  kutusuna konur; Enter ile olduğu gibi gönderebilirsiniz. Eklenti köprüyü bir dakika sonra yeniden
+  dener.
 - Köprü, gelen her kareyi ve sonucunu `bridge.log`, beklenmeyen hataları `app.log` dosyasına yazar.
 - `/tf kare` yazıp 5 saniye içinde köprünün penceresine sağ tıklayın ve "Tanılama görüntüsü
   kaydet"i seçin; `tanilama.bmp` köprünün gördüğü köşeyi gösterir.

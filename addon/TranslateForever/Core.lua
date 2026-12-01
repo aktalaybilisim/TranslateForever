@@ -268,6 +268,39 @@ receiver:Hide()
 local pending, pendingCount, lastRequest = {}, 0, 0
 local appDownAt             -- uygulamanın yanıt vermediği an; APP_RETRY boyunca yeniden denenmez
 
+-- Masaüstü köprüsü (TranslateForever.exe) çalışmıyorsa eklenti çeviri yapamaz ve sohbete yazamaz.
+-- Bunu kullanıcıya açıkça söyleriz: ilk seferde (ve NOTICE_GAP'te bir) indirme adresiyle birlikte.
+local DOWNLOAD_URL = "github.com/aktalaybilisim/TranslateForever"
+local NOTICE_GAP = 300
+local noticeAt
+
+local function BridgeKnownDown()
+    return appDownAt ~= nil and GetTime() - appDownAt < APP_RETRY
+end
+TF.BridgeKnownDown = function() return BridgeKnownDown() end
+
+local function BridgeDown()
+    appDownAt = GetTime()
+    Fire("bridge", false)
+end
+
+local function BridgeUp()
+    appDownAt = nil
+    Fire("bridge", true)
+end
+
+-- short: uzun uyarı yakın zamanda gösterildiyse onun yerine verilecek kısa bildirim.
+local function BridgeNotice(short)
+    local now = GetTime()
+    if not noticeAt or now - noticeAt > NOTICE_GAP then
+        noticeAt = now
+        Print(T("|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı. İndirme: ")
+            .. DOWNLOAD_URL)
+    elseif short then
+        Print(short)
+    end
+end
+
 local function ReleaseReceiver()
     if pendingCount > 0 then return end
     receiver:SetText("")
@@ -275,13 +308,14 @@ local function ReleaseReceiver()
     receiver:Hide()
 end
 
-local function Resolve(id, result)
+-- why: yanıt gelmediyse nedeni; "nobridge" = köprü hiç yanıt vermedi (kullanıcıya zaten söylendi).
+local function Resolve(id, result, why)
     local callback = pending[id]
     if not callback then return false end
     pending[id] = nil
     pendingCount = pendingCount - 1
     ReleaseReceiver()
-    callback(result)
+    if why then callback(result, why) else callback(result) end
     return true
 end
 
@@ -289,8 +323,7 @@ end
 local function HandleReturn(text)
     local id, result = text:match("%[%[TF:(%d+)%]%](.*)$")
     if not id then return false end
-    appDownAt = nil
-    Fire("bridge", true)
+    BridgeUp()
     return Resolve(tonumber(id), result)
 end
 
@@ -311,21 +344,22 @@ receiver:SetScript("OnTextChanged", function(self, userInput)
 end)
 
 -- Çeviriyi oyuna geri almak şu an mümkün mü? (Klavye odağını kısa süre alıcı kutusu tutar.)
--- Olmuyorsa ikinci değer nedenini söyler.
+-- Olmuyorsa ikinci değer nedenini söyler; köprü az önce yanıt vermediyse üçüncü değer "down" olur.
 local function CanReturn()
     if not (DB and DB.autosend) then return false, T("tuş gönderimi kapalı") end
     if InCombatLockdown and InCombatLockdown() then return false, T("savaştasınız") end   -- savaşta tuşları kilitleme
-    if appDownAt and GetTime() - appDownAt < APP_RETRY then return false, T("köprü az önce yanıt vermedi") end
+    if BridgeKnownDown() then return false, T("köprü az önce yanıt vermedi"), "down" end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, T("bir yazı kutusu açık") end
     return true
 end
 
 -- Metni uygulamaya çevirtir; callback(çeviri) ya da zaman aşımında callback(nil) çağrılır.
--- target: "my" (kendi dilim) ya da "game" (oyun dili). Kanal kullanılamıyorsa false döner.
+-- target: "my" (kendi dilim) ya da "game" (oyun dili). Kanal kullanılamıyorsa false, neden ve
+-- (köprü az önce yanıt vermediyse) "down" döner.
 function TF.Request(target, meta, text, callback)
-    local ok, reason = CanReturn()
-    if not ok then return false, reason end
+    local ok, reason, code = CanReturn()
+    if not ok then return false, reason, code end
     lastRequest = lastRequest % 9999 + 1
     local id = lastRequest
     pending[id] = callback
@@ -338,11 +372,14 @@ function TF.Request(target, meta, text, callback)
         if pending[id] then
             -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
             local text = receiver:GetText()
-            TF.returnDiag = T("alıcı odakta: ") .. (receiver:HasFocus() and T("evet") or T("hayır"))
+            local focused = receiver:HasFocus()
+            TF.returnDiag = T("alıcı odakta: ") .. (focused and T("evet") or T("hayır"))
                 .. T(", alıcıdaki metin: ") .. (type(text) == "string" and #text or "?") .. T(" bayt")
-            appDownAt = GetTime()
-            Fire("bridge", false)
-            Resolve(id, nil)
+            BridgeDown()
+            -- Alıcı kutusu odaktaydı ve boş kaldıysa köprü hiç yapıştırmadı: büyük olasılıkla çalışmıyor.
+            local nobridge = focused and text == ""
+            if nobridge then BridgeNotice() end
+            Resolve(id, nil, nobridge and "nobridge" or nil)
         end
     end)
     return true
@@ -393,9 +430,11 @@ local function OnLinkClicked(link, chatFrame)
     end
     Fire("original", m)
 
-    local sent, reason = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result)
+    local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
         if not result then
-            Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
+            if why ~= "nobridge" then        -- köprü hiç yoksa bu zaten söylendi
+                Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
+            end
             return
         end
         result = Escape(result)
@@ -406,7 +445,11 @@ local function OnLinkClicked(link, chatFrame)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
         SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
-        Print(T("Çeviri masaüstü penceresinde (") .. reason .. ").")
+        if code == "down" then
+            BridgeNotice(T("Masaüstü programı yanıt vermiyor; çeviri yapılamadı."))
+        else
+            Print(T("Çeviri masaüstü penceresinde (") .. reason .. ").")
+        end
     end
     return true
 end
@@ -492,12 +535,16 @@ local function OnPreSendText(_, box)
     if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
         box:SetText(text:sub(#RAW_MARK + 1))
         passUntil, pasteBox = nil, nil
+        BridgeUp()
         return
     end
     if passText and text == passText then             -- köprünün yazdığı hazır mesaj
         local onTime = GetTime() < passTextUntil
         passText = nil
-        if onTime then return end
+        if onTime then
+            BridgeUp()
+            return
+        end
     end
 
     -- Zaten çevrilmiş mesajlar (Shift hâlâ basılı olsa bile yeniden çevrilmez):
@@ -508,7 +555,10 @@ local function OnPreSendText(_, box)
     if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
         local onTime = GetTime() < passUntil
         passUntil = nil
-        if onTime then return end
+        if onTime then
+            BridgeUp()
+            return
+        end
     end
 
     -- Çevrilsin mi? "Çevir" kapalıyken (varsayılan) Enter olduğu gibi gönderir, Shift+Enter çevirir.
@@ -527,8 +577,22 @@ local function OnPreSendText(_, box)
 
     box:SetText("")
     if DB.autosend and prefix then
+        local lost = T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu.")
+        if BridgeKnownDown() then                     -- köprü yok: mesaj kaybolmasın, kutuya geri konur
+            C_Timer.After(0, function() TF.PutInChat(text) end)
+            BridgeNotice(lost)
+            return
+        end
         SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. Utf8Cut(prefix, 60) .. "\n" .. Clean(text))
-        passUntil = GetTime() + TYPE_WAIT
+        local deadline = GetTime() + TYPE_WAIT
+        passUntil = deadline
+        C_Timer.After(TYPE_WAIT, function()
+            if passUntil ~= deadline then return end  -- çeviri geldi ya da yeni bir mesaj yazıldı
+            passUntil = nil
+            BridgeDown()
+            TF.PutInChat(text)
+            BridgeNotice(lost)
+        end)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
         passUntil = GetTime() + PASTE_WAIT
@@ -653,7 +717,9 @@ end
 
 -- Pencereden yazılan metni oyun diline çevirir. Geri dönüş kanalı yoksa çeviri panoya gelir.
 function TF.TranslateOutgoing(text, callback)
-    if TF.Request("game", T("[pencere] sen"), text, callback) then return "request" end
+    local sent, _, code = TF.Request("game", T("[pencere] sen"), text, callback)
+    if sent then return "request" end
+    if code == "down" then BridgeNotice(T("Masaüstü programı yanıt vermiyor; çeviri yapılamadı.")) end
     SendToApp(KIND_OUTGOING, "Pencere\n" .. Clean(text))
     return "clipboard"
 end
@@ -766,6 +832,12 @@ function TF.SendNow(text)
         TF.PutInChat(text)
         return false
     end
+    local typeIt = T("Masaüstü programı yanıt vermiyor; mesaj sohbet kutusuna kondu, Enter ile gönderin.")
+    if BridgeKnownDown() then                         -- köprü yok: satırı yazacak kimse yok, Enter size kalır
+        TF.PutInChat(text)
+        BridgeNotice(typeIt)
+        return false
+    end
 
     local now = GetTime()
     if text == lastReadyText and now - lastReadyAt < READY_REPEAT_GAP then
@@ -788,8 +860,16 @@ function TF.SendNow(text)
     if chatType == "INSTANCE_CHAT" and not IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then chatType = "SAY" end
 
     local prefix = box and ChannelPrefix(box, chatType)        -- nil ise oyundaki son kanala gider
-    passText, passTextUntil = text, GetTime() + TYPE_WAIT
+    local deadline = GetTime() + TYPE_WAIT
+    passText, passTextUntil = text, deadline
     SendToApp(KIND_TYPE, (prefix and prefix .. " " or "") .. text)
+    C_Timer.After(TYPE_WAIT, function()               -- köprü yazmadıysa mesaj sohbet kutusuna konur
+        if passText ~= text or passTextUntil ~= deadline then return end
+        passText = nil
+        BridgeDown()
+        TF.PutInChat(text)
+        BridgeNotice(typeIt)
+    end)
     return true
 end
 
@@ -800,7 +880,7 @@ function TF.Test()
         if result then
             Print(T("|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: ") .. Escape(result))
         else
-            Print(T("|cffdd6666Köprü yanıt vermedi|r (") .. (TF.returnDiag or "?") .. T("). Baslat.bat çalışıyor mu?"))
+            Print(T("|cffdd6666Köprü yanıt vermedi|r (") .. (TF.returnDiag or "?") .. T("). TranslateForever.exe çalışıyor mu?"))
         end
     end)
     if not sent then
