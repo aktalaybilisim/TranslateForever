@@ -15,7 +15,10 @@ TARGET = os.path.join(ROOT, "dist", "TranslateForever-addon.zip")
 
 def main() -> int:
     os.makedirs(os.path.dirname(TARGET), exist_ok=True)
-    names = sorted(n for n in os.listdir(SOURCE) if os.path.isfile(os.path.join(SOURCE, n)))
+    names = sorted(
+        os.path.relpath(os.path.join(folder, n), SOURCE).replace(os.sep, "/")
+        for folder, _dirs, files in os.walk(SOURCE) for n in files
+    )                                                    # alt klasörler de (Icons/*.tga)
     with zipfile.ZipFile(TARGET, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in names:
             archive.write(os.path.join(SOURCE, name), "TranslateForever/" + name)

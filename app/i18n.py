@@ -23,6 +23,11 @@ EN = {
     "Ayar dosyasını aç": "Open the settings file",
     "Gizle (arka planda çalışır)": "Hide (keeps running in the background)",
     "Tamamen kapat": "Quit",
+    "Windows açılınca başlat (oyun açılınca görünür)": "Start with Windows (shows up when the game starts)",
+    "Windows açılınca başlayacak; oyun açılınca pencere görünür.":
+        "It will start with Windows; the window shows up when the game starts.",
+    "Windows açılışından kaldırıldı.": "Removed from Windows startup.",
+    "Windows başlangıç ayarı değiştirilemedi.": "Could not change the Windows startup setting.",
     "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
     "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
     "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer.":

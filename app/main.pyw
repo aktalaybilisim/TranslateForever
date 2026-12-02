@@ -10,6 +10,7 @@ import os
 import queue
 import sys
 import threading
+import winreg
 import time
 import tkinter as tk
 import winsound
@@ -60,8 +61,47 @@ TITLE_FONT, BODY_FONT = "Palatino Linotype", "Segoe UI"
 
 
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
+STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
 MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
-               "Ayar dosyasını aç", None, "Gizle (arka planda çalışır)", "Tamamen kapat")
+               "Ayar dosyasını aç", None, STARTUP_LABEL, "Gizle (arka planda çalışır)", "Tamamen kapat")
+
+# Windows açılışında başlatma: kullanıcının "Run" kaydı (yönetici izni gerekmez). Bu yolla başlayan
+# köprü gizli bekler; oyun penceresi bulununca görünür, oyun kapanınca yine gizlenir.
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "TranslateForever"
+WITH_GAME_ARG = "--with-game"
+
+
+def startup_command() -> str:
+    """Windows açılışında çalışacak komut: exe ya da (kaynaktan çalışırken) pythonw ile main.pyw."""
+    if getattr(sys, "frozen", False):
+        return f'"{os.path.abspath(sys.executable)}" {WITH_GAME_ARG}'
+    python = sys.executable
+    pythonw = os.path.join(os.path.dirname(python), "pythonw.exe")
+    if os.path.exists(pythonw):
+        python = pythonw
+    return f'"{python}" "{os.path.abspath(__file__)}" {WITH_GAME_ARG}'
+
+
+def startup_enabled() -> bool:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            winreg.QueryValueEx(key, RUN_NAME)
+        return True
+    except OSError:
+        return False
+
+
+def set_startup(on: bool) -> None:
+    """Windows açılışında başlatmayı açar/kapatır. Hata olursa OSError fırlatır."""
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        if on:
+            winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, startup_command())
+        else:
+            try:
+                winreg.DeleteValue(key, RUN_NAME)
+            except FileNotFoundError:
+                pass
 
 
 def placeholder() -> str:
@@ -198,7 +238,9 @@ def get_clipboard() -> str | None:
 
 
 class App:
-    def __init__(self):
+    def __init__(self, with_game: bool = False):
+        self.with_game = with_game                       # Windows açılışından: oyunla birlikte görün/gizlen
+        self._shown_for_game = False
         self.config = load_config()
         i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)
@@ -219,6 +261,7 @@ class App:
         root.configure(bg=BORDER)
         w = self.config["window"]
         self.expanded_height = max(MIN_HEIGHT, int(w["h"]))
+        self.expanded_width = max(MIN_WIDTH, int(w["w"]))
         root.geometry(f"{max(MIN_WIDTH, int(w['w']))}x{self.expanded_height}+{w['x']}+{w['y']}")
         root.update_idletasks()
         self.hwnd = _user32.GetAncestor(root.winfo_id(), GA_ROOT)
@@ -251,6 +294,17 @@ class App:
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<Double-Button-1>", lambda _e: self.toggle_collapse())
 
+        # Küçültülmüş hâl: yalnızca "TF ●" yazan küçük bir düğme. Tıklayınca açılır, sürükleyince taşınır.
+        self.mini = mini = tk.Frame(body, bg=PANEL, cursor="hand2")
+        mini_title = tk.Label(mini, text="TF", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
+        mini_title.pack(side="left", padx=(8, 2), pady=3)
+        self.mini_dot = tk.Label(mini, text="●", bg=PANEL, fg=DIM, font=small)
+        self.mini_dot.pack(side="left", padx=(0, 8), pady=3)
+        for widget in (mini, mini_title, self.mini_dot):
+            widget.bind("<ButtonPress-1>", self._drag_start)
+            widget.bind("<B1-Motion>", self._drag_move)
+            widget.bind("<ButtonRelease-1>", self._mini_release)
+
         self.bottom = bottom = tk.Frame(body, bg=PANEL)
         bottom.pack(fill="x", side="bottom")
         grip = tk.Label(bottom, text="◢", bg=PANEL, fg=DIM, font=small, cursor="size_nw_se")
@@ -282,9 +336,11 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._save_diagnostic)
         self.menu.add_command(label=tr(MENU_LABELS[4]), command=lambda: os.startfile(CONFIG_PATH))
         self.menu.add_separator()
-        self.menu.add_command(label=tr(MENU_LABELS[6]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self.quit)
-        for widget in (self.log, header, title, self.status):
+        self.startup_var = tk.BooleanVar(value=startup_enabled())
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[6]), variable=self.startup_var, command=self._toggle_startup)
+        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self.quit)
+        for widget in (self.log, header, title, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
         self._write([(tr("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
@@ -298,6 +354,8 @@ class App:
             title=self.config["game_window_title"],
         )
         self.reader.start()
+        if self.with_game:                               # oyun açılana kadar gizli bekler
+            self.hide()
         root.after(40, self._drain)
 
     # ---- pencere -------------------------------------------------------------------
@@ -314,27 +372,65 @@ class App:
         self.expanded_height = max(MIN_HEIGHT, h + event.y_root - y0)
         self.root.geometry(f"{max(MIN_WIDTH, w + event.x_root - x0)}x{self.expanded_height}")
 
+    def _mini_release(self, event):
+        """Küçük düğmeye tıklandıysa (sürüklenmediyse) pencereyi açar."""
+        x0, y0 = self._drag[0], self._drag[1]
+        if abs(event.x_root - x0) < 4 and abs(event.y_root - y0) < 4:
+            self.toggle_collapse()
+
     def toggle_collapse(self):
-        """Pencereyi yalnızca başlık çubuğuna küçültür ya da eski boyutuna getirir."""
-        width = self.root.winfo_width()
+        """Pencereyi küçük bir "TF ●" düğmesine küçültür ya da eski boyutuna getirir. Sağ üst köşe
+        yerinde kalır; düğme, — işaretinin olduğu yerde durur."""
+        x, y = self.root.winfo_x(), self.root.winfo_y()
         if self.collapsed:
+            right = x + self.root.winfo_width()
+            self.mini.pack_forget()
+            self.header.pack(fill="x")
             self.bottom.pack(fill="x", side="bottom")
             self.log.pack(fill="both", expand=True)
-            self.root.geometry(f"{width}x{self.expanded_height}")
+            self.root.geometry(f"{self.expanded_width}x{self.expanded_height}+{right - self.expanded_width}+{y}")
             self.log.see("end")
         else:
-            self.expanded_height = self.root.winfo_height()
+            self.expanded_width, self.expanded_height = self.root.winfo_width(), self.root.winfo_height()
+            right = x + self.expanded_width
             self.log.pack_forget()
             self.bottom.pack_forget()
-            self.root.geometry(f"{width}x{self.header.winfo_reqheight() + 2}")
+            self.header.pack_forget()
+            self.mini.pack(fill="both", expand=True)
+            self.root.update_idletasks()
+            w, h = self.mini.winfo_reqwidth() + 2, self.mini.winfo_reqheight() + 2
+            self.root.geometry(f"{w}x{h}+{right - w}+{y}")
         self.collapsed = not self.collapsed
-        self.collapse_button.configure(text="+" if self.collapsed else "—")
 
     def _set_activatable(self, on: bool):
         """Pencere normalde odak almaz; yalnızca yazı kutusuna tıklanınca klavyeyi alır."""
         style = _user32.GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE)
         style = style & ~WS_EX_NOACTIVATE if on else style | WS_EX_NOACTIVATE
         _user32.SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, style)
+
+    def _follow_game(self, found: bool):
+        """Windows açılışından başladıysa: oyun açılınca görün, kapanınca gizlen. Oyun açıkken ✕ ile
+        gizlenen pencereye dokunulmaz."""
+        if not self.with_game:
+            return
+        if found and not self._shown_for_game:
+            self._shown_for_game = True
+            self.show()
+        elif not found and self._shown_for_game:
+            self._shown_for_game = False
+            self.hide()
+
+    def _toggle_startup(self):
+        want = bool(self.startup_var.get())
+        try:
+            set_startup(want)
+        except OSError:
+            logging.exception("Windows başlangıç ayarı değiştirilemedi")
+            self.startup_var.set(startup_enabled())
+            self._write([(tr("Windows başlangıç ayarı değiştirilemedi."), "error")])
+            return
+        self._write([(tr("Windows açılınca başlayacak; oyun açılınca pencere görünür.") if want
+                      else tr("Windows açılışından kaldırıldı."), "note")])
 
     def hide(self):
         self.hidden = True
@@ -351,9 +447,10 @@ class App:
         if fresh is not None:
             for key in ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
                 self.config[key] = fresh[key]
-        self.config["window"] = {"x": self.root.winfo_x(), "y": self.root.winfo_y(),
-                                 "w": self.root.winfo_width(),
-                                 "h": self.expanded_height if self.collapsed else self.root.winfo_height()}
+        x, y, w, h = self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width(), self.root.winfo_height()
+        if self.collapsed:                               # açık hâlin yeri ve boyutu kaydedilir
+            x, w, h = x + w - self.expanded_width, self.expanded_width, self.expanded_height
+        self.config["window"] = {"x": x, "y": y, "w": w, "h": h}
         try:
             save_config(self.config)
         except OSError:
@@ -398,6 +495,8 @@ class App:
                     self.game_found = bool(data)
                     self.status.configure(text=tr("● oyun bağlı" if data else "● oyun aranıyor"),
                                           fg=GREEN if data else DIM)
+                    self.mini_dot.configure(fg=GREEN if data else DIM)
+                    self._follow_game(bool(data))
                 elif kind == "frame":
                     self._on_frame(data)
                 elif kind == "done":
@@ -492,6 +591,10 @@ class App:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
+            if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
+                started = time.monotonic()
+                self._submit(lambda: self._return_to_game(request_id, "ok", started))
+                return
             self._translate(text, game if target == "game" else my, meta, "return", request_id)
 
     def _translate(self, text: str, target: str, meta: str, mode: str, request_id: str = "", prefix: str = ""):
@@ -672,7 +775,7 @@ def main():
         setup_trace()
         trace.info("köprü başladı")
         bridge.enable_dpi_awareness()
-        App().root.mainloop()
+        App(with_game=WITH_GAME_ARG in sys.argv[1:]).root.mainloop()
     except Exception:
         logging.exception("Uygulama beklenmedik şekilde kapandı")
         raise

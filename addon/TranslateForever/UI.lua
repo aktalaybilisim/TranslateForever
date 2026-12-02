@@ -673,6 +673,8 @@ local function Build()
         end)
         if how == "clipboard" then
             frame.output.text:SetText(T("|cffaaaaaaÇeviri panoya geliyor: sohbette Ctrl+V.|r"))
+        elseif how == "offline" and not frame.result then
+            frame.output.text:SetText(T("|cffdd6666Çevrimdışı sözlükte karşılık bulunamadı.|r"))
         end
     end
     input:SetScript("OnEnterPressed", TF.Safe(Translate))
@@ -822,23 +824,19 @@ end
 --------------------------------------------------------------------------------------------
 local chatBar
 
--- Düğmeler oyunun kendi sohbet sekmesi çizimini kullanır (ChatTabArtTemplate): boşta soluk,
--- seçiliyken sekme çerçevesi yanar. Yazı tipi ve boyutu gerçek sohbet sekmesinden alınır.
-local ACTIVE_ART = { "ActiveLeft", "ActiveMiddle", "ActiveRight" }
+-- Düğmeler, sohbet sekmelerinin satırında küçük altın madalyon simgelerdir (Icons/*.tga, çizimi
+-- docs/logo/make_icons.py). Açık/seçili olan renkli, kapalı olan gri ve soluktur; ne oldukları
+-- üzerine gelince yazar. label metni görünmez ama durumu tutar ("Çevir: açık").
+local BAR_ICON = 22
+local ICON_DIR = "Interface\\AddOns\\TranslateForever\\Icons\\"
+local BAR_ICONS = { translate = ICON_DIR .. "translate", app = ICON_DIR .. "desktop", quick = ICON_DIR .. "quick" }
 
 local function TabLook(tab, selected, hover)
     tab.selected = selected
-    if tab.art then
-        for _, key in ipairs(ACTIVE_ART) do
-            if type(tab[key]) == "table" then tab[key]:SetShown(selected) end
-        end
-        tab:SetAlpha((selected or hover) and 1 or 0.75)
-    else
-        tab:SetBackdropColor(0, 0, 0, (selected or hover) and 0.7 or 0.35)
-        tab:SetBackdropBorderColor(1, 0.82, 0, (selected or hover) and 1 or 0)
-    end
-    local color = tab.textColor or (selected and WHITE or GOLD)
-    tab.label:SetTextColor(color[1], color[2], color[3])
+    local lit = selected or tab.alwaysLit
+    tab.icon:SetDesaturated(not (lit or hover))
+    tab.icon:SetAlpha((lit or hover) and 1 or 0.6)
+    if tab.mark then tab.mark:SetShown(selected and true or false) end
 end
 
 -- Kilit açıkken düğmeler herhangi birinden (ya da kilit simgesinden) tutulup sürüklenir.
@@ -888,37 +886,33 @@ local function StopBarDrag()
     TF.SetSetting("chatBarPos", { point, relativePoint, x, y })
 end
 
-local function ChatTabFont()
-    local tab = _G.ChatFrame1Tab
-    local text = tab and (tab.Text or (tab.GetFontString and tab:GetFontString()))
-    if type(text) == "table" and text.GetFont then
-        local file, size, flags = text:GetFont()
-        if type(file) == "string" and type(size) == "number" then return file, math.max(size, 12), flags or "" end
-    end
+-- Kilit simgesi yalnızca kilit açıkken ya da fare düğmelerin üzerindeyken görünür.
+local function ShowLock(hover)
+    if not (chatBar and chatBar.lock) then return end
+    local locked = TF.GetSetting("chatBarLocked")
+    chatBar.lock:SetAlpha((not locked) and 1 or (hover and 0.8 or 0))
 end
 
-local function TabButton(text, width)
-    local ok, tab = pcall(CreateFrame, "Button", nil, chatBar, "ChatTabArtTemplate")
-    if ok and tab then
-        tab.art = true
-        tab:SetSize(width, 32)
-    else                                                 -- şablon yoksa: basit kutu
-        tab = CreateFrame("Button", nil, chatBar, "BackdropTemplate")
-        tab.art = false
-        tab:SetSize(width, 24)
-        tab:SetBackdrop(PANEL)
-    end
-    tab.selected, tab.textColor = false, false
-    tab.label = Label(tab, text, FONT_SMALL)
-    tab.label:SetPoint("CENTER", 0, tab.art and -5 or 0)
-    local file, size, flags = ChatTabFont()
-    if file then tab.label:SetFont(file, size, flags) end
+local function TabButton(text, texture)
+    local tab = CreateFrame("Button", nil, chatBar)
+    tab:SetSize(BAR_ICON, BAR_ICON)
+    tab.icon = tab:CreateTexture(nil, "ARTWORK")
+    tab.icon:SetAllPoints()
+    tab.icon:SetTexture(texture)
+    tab:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")  -- yuvarlak parıltı
+    tab.mark = tab:CreateTexture(nil, "OVERLAY")         -- seçiliyken altında altın çizgi
+    tab.mark:SetColorTexture(1, 0.82, 0, 0.9)
+    tab.mark:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 1, -1)
+    tab.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -1, -3)
+    tab.selected, tab.alwaysLit = false, false
+    tab.label = Label(tab, text, FONT_SMALL)             -- görünmez; durumu ve ipucu adını tutar
+    tab.label:Hide()
     tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     tab:RegisterForDrag("LeftButton")
     tab:SetScript("OnDragStart", TF.Safe(StartBarDrag))
     tab:SetScript("OnDragStop", TF.Safe(StopBarDrag))
-    tab:SetScript("OnEnter", function(self) TabLook(self, self.selected, true) end)
-    tab:SetScript("OnLeave", function(self) TabLook(self, self.selected, false) end)
+    tab:HookScript("OnEnter", function(self) TabLook(self, self.selected, true) ShowLock(true) end)
+    tab:HookScript("OnLeave", function(self) TabLook(self, self.selected, false) ShowLock(false) end)
     TabLook(tab, false)
     return tab
 end
@@ -945,21 +939,18 @@ function RightmostChatTab()
     return best
 end
 
--- Düğmelerin yazı tipini ve genişliğini ayarlar: yapışıkken gerçek sohbet sekmesinin yazı tipi,
--- genişlik de gerçek sekmelerdeki gibi yazının genişliğine göre.
+-- Simgeleri yan yana dizer; kilit en sağdadır. Simgeler sekme yazısının hizasında durur.
+local BAR_GAP, BAR_BASE = 4, 4
 local function FitTabs()
-    local file, size, flags = ChatTabFont()
-    local x = 28
+    local x = 4
     for _, tab in ipairs(chatBar.tabs) do
-        if file then tab.label:SetFont(file, size, flags) end
-        local textWidth = tab.label:GetStringWidth()
-        local width = math.max(54, (type(textWidth) == "number" and textWidth or 40) + 34)
-        tab:SetWidth(width)
         tab:ClearAllPoints()
-        tab:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, 0)
-        x = x + width
+        tab:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
+        x = x + BAR_ICON + BAR_GAP
     end
-    chatBar:SetWidth(x)
+    chatBar.lock:ClearAllPoints()
+    chatBar.lock:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE + 2)
+    chatBar:SetWidth(x + 16)
 end
 
 -- Kullanıcı düğmeleri taşıdıysa oraya; taşımadıysa (ya da sekmelere yapıştırdıysa) sohbet
@@ -992,16 +983,16 @@ end
 
 local function BuildChatBar()
     chatBar = CreateFrame("Frame", "TranslateForeverChatBar", UIParent)
-    chatBar:SetSize(280, 32)
-    chatBar:SetFrameStrata("LOW")
+    chatBar:SetSize(100, 28)
+    -- Sohbet sekmelerinin (LOW) üstünde: sekmelerin görünmeyen üst kısmı simgeleri örtüp fareyi almasın.
+    chatBar:SetFrameStrata("MEDIUM")
     chatBar:SetMovable(true)
     chatBar:SetClampedToScreen(true)
     chatBar.selected, chatBar.moving, chatBar.tabs = false, false, {}
 
     -- Kilit: tıklayınca kilitler/açar. Kilit açıkken düğmeler sürüklenerek taşınır.
     local lock = CreateFrame("Button", nil, chatBar)
-    lock:SetSize(26, 26)
-    lock:SetPoint("BOTTOMLEFT", 0, 1)
+    lock:SetSize(16, 16)
     lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     lock.icon = lock:CreateTexture(nil, "ARTWORK")
     lock.icon:SetAllPoints()
@@ -1019,6 +1010,8 @@ local function BuildChatBar()
     end))
     lock:SetScript("OnDragStart", TF.Safe(StartBarDrag))
     lock:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    lock:HookScript("OnEnter", function() ShowLock(true) end)
+    lock:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(lock, function()
         if TF.GetSetting("chatBarLocked") then
             return { T("Düğmeler kilitli"), T("Tık: kilidi aç, sonra düğmeleri sürükleyip taşıyın"), T("Sağ tık: sohbet sekmelerinin yanına geri al") }
@@ -1028,7 +1021,7 @@ local function BuildChatBar()
     chatBar.lock = lock
 
     -- "Çevir" düğmesi: açıkken yazdıklarınız İngilizceye çevrilir, kapalıyken olduğu gibi gider.
-    chatBar.autoToggle = TabButton("", 104)
+    chatBar.autoToggle = TabButton("", BAR_ICONS.translate)
     chatBar.autoToggle:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then
             TF.ToggleWindow()
@@ -1039,12 +1032,14 @@ local function BuildChatBar()
         TF.Print(on and T("Çevir |cff66dd66açık|r: Enter çevirip gönderir, Shift+Enter olduğu gibi gönderir.")
             or T("Çevir |cffdd6666kapalı|r: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."))
     end))
-    AddTip(chatBar.autoToggle, {
-        T("Çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."),
-        T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir."), T("Sağ tık: TranslateForever penceresi"),
-    })
+    AddTip(chatBar.autoToggle, function(self)
+        return {
+            self.label:GetText(), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."),
+            T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir."), T("Sağ tık: TranslateForever penceresi"),
+        }
+    end)
 
-    chatBar.appTab = TabButton(T("Masaüstü"), 84)
+    chatBar.appTab = TabButton(T("Masaüstü"), BAR_ICONS.app)
     chatBar.appTab:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() else SelectAppTab(not chatBar.selected) end
     end))
@@ -1053,7 +1048,9 @@ local function BuildChatBar()
         T("Sağ tık: TranslateForever penceresi"),
     })
 
-    local quick = TabButton(T("Hazır"), 64)
+    local quick = TabButton(T("Hazır"), BAR_ICONS.quick)
+    quick.alwaysLit = true
+    TabLook(quick, false)
     chatBar.tabs = { chatBar.autoToggle, chatBar.appTab, quick }
     quick:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() else TranslateForever_Wheel("down", "click") end
@@ -1071,12 +1068,11 @@ local function RefreshChatBar()
     if TF.GetSetting("chatBar") then
         if not chatBar then BuildChatBar() end
         local on = TF.GetSetting("auto") and true or false
-        chatBar.autoToggle.textColor = on and GREEN or GREY
         chatBar.autoToggle.label:SetText(on and T("Çevir: açık") or T("Çevir: kapalı"))
         TabLook(chatBar.autoToggle, on)
         local locked = TF.GetSetting("chatBarLocked") and true or false
         chatBar.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
-        chatBar.lock:SetAlpha(locked and 0.8 or 1)
+        ShowLock(false)
         PlaceChatBar()
         chatBar:Show()
     elseif chatBar then

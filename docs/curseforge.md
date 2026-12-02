@@ -20,7 +20,7 @@ Translate World of Warcraft Forever chat in both directions: 35 languages, Googl
 
 **TranslateForever** translates chat in World of Warcraft Forever. Type in your own language and send it in the language of your group; click any incoming message to read it in yours.
 
-> **A companion desktop program is required.** WoW addons cannot reach the internet, so the translation itself is done by a small open-source Windows program, the *TranslateForever bridge*. The addon alone shows the windows and buttons but cannot translate. See **How it works** below.
+> **For full translations, run the companion desktop program.** WoW addons cannot reach the internet, so Google or AI translation is done by a small open-source Windows program, the *TranslateForever bridge*. Without it, the addon still translates common game phrases offline with its built-in dictionary. See **How it works** and **Offline translation** below.
 
 ## Features
 
@@ -30,7 +30,8 @@ Translate World of Warcraft Forever chat in both directions: 35 languages, Googl
 - **35 languages**, chosen separately for "my language" and "the language used in game".
 - **Translation service of your choice:** Google Translate works without any key. For natural, casual gamer-style translations you can use your own key for Groq, Google Gemini, xAI Grok, a local model (Ollama) or any OpenAI-compatible service.
 - **English and Turkish interface** (`/tf lang en`, `/tf lang tr`).
-- **Native look:** uses the game's own window, button, chat tab and wheel art. Chat buttons can be unlocked, dragged, and snap to the chat tabs.
+- **Offline translation:** if the desktop program is not running, a built-in game dictionary translates between English, Turkish, German, French, Spanish, Italian, Portuguese and Russian. No internet or key needed.
+- **Native look:** uses the game's own window, button, chat tab and wheel art. Translate, Desktop and Quick messages are three small icons next to the chat tabs (hover for what they do); they can be unlocked, dragged, and snap back to the chat tabs.
 
 ## How it works
 
@@ -44,6 +45,14 @@ The addon cannot send chat or access the internet by itself, so TranslateForever
 The bridge **does not read game memory, does not modify game files, and never plays the game.** It only types a chat line that **you** asked for (a `[TR]` click, Shift+Enter or a ready message), and only while the game window is in front. Key sending can be turned off with `/tf keys`; translations then stay on the clipboard and in the bridge window for you to paste.
 
 If the bridge is not running, the addon tells you so, and ready messages or untranslated messages are put in the chat box instead of being lost.
+
+## Offline translation
+
+The addon contains a game dictionary in 8 languages (greetings, group and LFG phrases, roles and classes, trading, city and dungeon names, common questions). It understands Turkish and Russian word endings, stretched spelling and abbreviations ("invvv", "lf2m", "sm", "zg"). It translates when the desktop program does not answer, or always if you tick **Always translate offline** in Options > AddOns (or type `/tf offline`). Choose the languages with the **My language** and **Game language** buttons on the same page, or with `/tf offline tr en`.
+
+- Click `[TR]` on an incoming message: its language is detected and the translation is written into chat, marked `(offline ES>EN)`. If less than 80% of the words are known, you get the meanings of the known words instead of a broken sentence (`dead = tot, quest = Quest`).
+- Shift+Enter: if at least 80% of the words are known, the message is sent translated. Otherwise it is sent as you typed it, so no half-translated mix goes out. Names do not count.
+- The dictionary knows phrases, not every word, and fixes word order with patterns ("need tank" <-> "tank lazım"). For free conversation the desktop program (Google or AI) translates much better.
 
 ## Setup
 
@@ -77,6 +86,8 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 | `/tf lock` | Lock/unlock the chat buttons |
 | `/tf test` | End-to-end connection test |
 | `/tf lang en` / `/tf lang tr` | Interface language |
+| `/tf offline` | Always translate offline (on/off) |
+| `/tf offline tr en` | Offline languages: my language, game language |
 
 ## Privacy
 
@@ -97,7 +108,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 **TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın, çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
-Çeviriyi yapan **masaüstü köprüsü** (Windows) gereklidir; kaynak kodu ve kurulum anlatımı aşağıdaki GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
+Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`). Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı aşağıdaki GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 
 Günlük konuşma gibi çeviri için console.groq.com adresinden ücretsiz bir Groq anahtarı alıp köprünün **Ayarlar** penceresinde **Groq** servisine yapıştırabilirsiniz; adım adım anlatım GitHub deposundaki README'de.
 

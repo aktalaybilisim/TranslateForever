@@ -19,7 +19,8 @@ Sahibi ve geliştiren: **PlusWorks Studio**
 | **[TranslateForever.exe](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever.exe)** | Masaüstü köprüsü (Windows). Çeviriyi bu program yapar. |
 | **[TranslateForever-addon.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-addon.zip)** | Oyun eklentisi. |
 
-İkisi de gerekir. Bu bağlantılar her zaman son sürümü indirir; eski sürümler ve sürüm notları
+İyi çeviri için ikisi de gerekir; masaüstü programı olmadan eklenti yalnızca sık geçen oyun
+ifadelerini [çevrimdışı](#çevrimdışı-çeviri) çevirir. Bu bağlantılar her zaman son sürümü indirir; eski sürümler ve sürüm notları
 [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) sayfasındadır. Exe, yukarıdaki
 dosya listesinde görünmez; derlenmiş program olduğu için kaynak kodun yanında değil, sürüm dosyası
 olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
@@ -38,6 +39,8 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
   yazısı ve metni düzenlenebilir.
 - **35 dil.** Hangi dilden hangi dile çevrileceğini siz seçersiniz.
 - **Türkçe ve İngilizce arayüz.** Eklentinin ve köprünün arayüz dili ayarlardan seçilir.
+- **Çevrimdışı çeviri.** Masaüstü programı çalışmıyorsa eklenti, içindeki oyun sözlüğüyle 8 dilde
+  (Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Portekizce, Rusça) çeviri yapar.
 - **Çeviri servisi seçimi.** Anahtar gerektirmeyen Google Translate ile hemen çalışır. Günlük oyun
   konuşması gibi çeviri için kendi anahtarınızla Groq, Google Gemini, xAI Grok, bilgisayarınızdaki
   bir model (Ollama) ya da OpenAI uyumlu başka bir servis kullanılabilir.
@@ -118,9 +121,12 @@ bırakın; ya da tuşa basıp bırakın, sonra tıklayın. Sağ tık ya da Esc v
 Options > AddOns > TranslateForever sayfasından düzenleyin: simge, çarkta görünen yazı, gönderilecek
 mesaj ve sıra. Sekiz mesaja kadar oyunun kendi çark görünümü kullanılır.
 
-**Sohbet düğmeleri:** `Çevir`, `Masaüstü` ve `Hazır` düğmeleri sohbet sekmelerinin yanında durur.
-Başlarındaki kilit simgesine tıklayıp kilidi açın, düğmelerden birini tutup sürükleyin, yeniden
-tıklayıp kilitleyin. Sohbet sekmelerine yaklaştırıp bırakırsanız oraya yapışır.
+**Sohbet düğmeleri:** `Çevir` (A/文), `Masaüstü` (monitör) ve `Hazır` (şimşekli balon) sohbet
+sekmelerinin yanında üç küçük altın madalyon simgedir; ne oldukları üzerine gelince yazar. Açık
+olan renkli, kapalı olan gridir.
+Taşımak için: fareyi simgelerin üzerine getirince sağda kilit görünür; kilide tıklayıp açın, bir
+simgeden tutup sürükleyin, yeniden tıklayıp kilitleyin (ya da `/tf kilit`). Sohbet sekmelerine
+yaklaştırıp bırakırsanız oraya yapışır.
 
 **Pencere:** minimap düğmesi, minimap eklenti listesi ya da `/tf`.
 
@@ -146,6 +152,34 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf test` | Bağlantıyı uçtan uca dener |
 | `/tf hata` | Eklentinin kaydettiği son hata |
 | `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
+| `/tf offline` | Her zaman çevrimdışı çevir (açar/kapatır) |
+| `/tf offline tr en` | Çevrimdışı çeviri dilleri: benim dilim, oyun dili |
+
+## Çevrimdışı çeviri
+
+Eklentinin içinde 8 dilli bir oyun sözlüğü var: selamlaşma, grup ve LFG ifadeleri, roller ve
+sınıflar, alım satım, şehir ve zindan adları, sık sorular. Masaüstü programı çalışmıyorsa çeviriyi
+bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri tanır ("zindana",
+"gruba"), uzatılmış yazımı ve kısaltmaları anlar ("invvv", "lf2m", "sm", "zg").
+
+- **Ne zaman:** masaüstü programı yanıt vermediğinde kendiliğinden. Options > AddOns >
+  TranslateForever sayfasında **Her zaman çevrimdışı çevir** işaretlenirse (ya da `/tf offline`)
+  masaüstü programı hiç kullanılmaz.
+- **Diller:** aynı sayfadaki **Benim dilim** ve **Oyun dili** düğmeleri (tıkladıkça sıradaki dile
+  geçer) ya da `/tf offline tr en`. Bu diller yalnızca çevrimdışı çeviri içindir; masaüstü
+  programının dilleri kendi Ayarlar penceresindedir.
+- **Gelen mesaj:** `[TR]` bağlantısına tıklayınca mesajın dili tahmin edilir ve çevirisi sohbete
+  `(çevrimdışı ES>TR)` notuyla yazılır. Sözcüklerin en az %80'i sözlükteyse cümle çevrilir;
+  değilse yanlış bir cümle yerine yalnızca tanınan sözcüklerin anlamları yazılır
+  (`dead = ölü, quest = görev`).
+- **Giden mesaj (Shift+Enter):** sözcüklerin en az %80'i sözlükteyse mesaj çevirisiyle gider;
+  değilse yazdığınız gibi gider (yarım yamalak bir karışım gönderilmez). Adlar sayılmaz.
+- **Hazır mesajlar:** çevrimdışıyken sohbet kutusuna konur; Enter size kalır (eklentiler sohbete
+  kendi başına mesaj gönderemez).
+
+Sözlük kelime kelime değil ifade ifade çevirir ve "tank lazım" ↔ "need tank" gibi kalıplarla
+sözcük sırasını düzeltir. Yine de yalnızca oyunda sık geçen cümleleri bilir; serbest konuşmada
+masaüstü programı (Google ya da yapay zekâ) çok daha iyi çevirir.
 
 ## Çeviri ayarları: diller, servis, anahtar
 
@@ -192,8 +226,37 @@ Bilmeniz gerekenler:
 - API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
 - `bridge.log` yalnızca hangi tür karenin geldiğini ve sonucunu yazar; sohbet metnini yazmaz.
 
+## Exe'ye nasıl güvenebilirim?
+
+`TranslateForever.exe` imzasız bir programdır ve ekranı okuyup oyuna tuş gönderdiği için bazı
+antivirüsler onu şüpheli bulabilir. Exe'nin bu depodaki koddan başka bir şey olmadığını kendiniz
+doğrulayabilirsiniz:
+
+- **Herkesin gördüğü yerde derlenir.** Her sürümün exe'si, GitHub'ın Windows sunucusunda bu depodaki
+  koddan derlenir ([Build iş akışı](.github/workflows/build.yml)); kimsenin kendi bilgisayarında
+  derlenmez. Derleme kayıtları depo sayfasının **Actions** sekmesinde herkese açıktır.
+- **Derleme kanıtı.** Her exe için GitHub imzalı bir kanıt tutar: "bu dosya şu commit'ten, bu iş
+  akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
+
+  ```
+  gh attestation verify TranslateForever.exe -R aktalaybilisim/TranslateForever
+  ```
+
+- **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever.exe` ile görüp karşılaştırın.
+- **VirusTotal.** Sürüm notunun sonunda exe'nin VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
+  antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
+  tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
+- **Hiç exe kullanmadan.** Python 3.10+ kuruluysa `Baslat.bat` köprüyü doğrudan bu depodaki kaynak
+  koddan çalıştırır; ek paket gerekmez.
+
+Köprünün ne yaptığı ve ne yapmadığı [Nasıl çalışır](#nasıl-çalışır) bölümündedir: oyunun belleğini
+okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırını yazar.
+
 ## Bilinen sınırlar
 
+- Çevrimdışı çeviri yalnızca sözlükteki ifadeleri bilir; gelen mesajın dili kısa mesajlarda yanlış
+  tahmin edilebilir.
 - Yalnızca World of Warcraft **Forever** istemcisi ve Windows için yazıldı.
 - Oyun penceresinin sol üst köşesi başka bir pencereyle kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.

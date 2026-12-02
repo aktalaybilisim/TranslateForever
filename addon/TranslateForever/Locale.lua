@@ -39,7 +39,40 @@ EN["Bu istemci giden mesaj yakalamayı desteklemiyor; penceredeki yazı kutusunu
     "This client does not support catching outgoing messages; use the text box in the window."
 EN["[pencere] sen"] = "[window] you"
 
+-- Çevrimdışı çeviri (eklentinin sözlüğü)
+EN["çevrimdışı"] = "offline"
+EN["çevrimdışı, sözcükler"] = "offline, words"
+EN["Bu mesaj zaten sizin dilinizde görünüyor."] = "This message already seems to be in your language."
+EN["Çevrimdışı sözlükte bu mesajın karşılığı yok."] = "The offline dictionary has no translation for this message."
+EN["Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin."] =
+    "The desktop program is not answering; the message was translated offline and put in the chat box, check it and press Enter to send."
+EN["Çevrimdışı sözlükte karşılık bulunamadı; hazır mesaj eklenmedi."] = "No match in the offline dictionary; the ready message was not added."
+EN["Çevrimdışı sözlükte karşılık bulunamadı."] = "No match in the offline dictionary."
+EN["|cffdd6666Çevrimdışı sözlükte karşılık bulunamadı.|r"] = "|cffdd6666No match in the offline dictionary.|r"
+EN["Çevrimdışı çeviri: "] = "Offline translation: "
+EN["Kullanım: |cffffffff/tf offline tr en|r  (diller: en, tr, de, fr, es, it, pt, ru)"] =
+    "Usage: |cffffffff/tf offline tr en|r  (languages: en, tr, de, fr, es, it, pt, ru)"
+EN["Her zaman çevrimdışı çevir"] = "Always translate offline"
+EN["Her zaman çevrimdışı çevir (masaüstü programı olmadan)"] = "Always translate offline (without the desktop program)"
+EN["Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır."] =
+    "When on, the dictionary built into the addon translates (8 languages, game phrases). When off, it is used only if the desktop program does not answer."
+EN["Benim dilim: "] = "My language: "
+EN["Oyun dili: "] = "Game language: "
+EN["Çevrimdışı çeviri dilleri"] = "Offline translation languages"
+EN["Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir."] =
+    "Click to choose from the language list. The desktop program has its own languages in its Settings window."
+EN["İngilizce"] = "English"
+EN["Türkçe"] = "Turkish"
+EN["Almanca"] = "German"
+EN["Fransızca"] = "French"
+EN["İspanyolca"] = "Spanish"
+EN["İtalyanca"] = "Italian"
+EN["Portekizce"] = "Portuguese"
+EN["Rusça"] = "Russian"
+
 -- Masaüstü programı çalışmıyorsa
+EN["Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.exe'yi başlatın; programın sağ tık menüsünden \"Windows açılınca başlat\"ı işaretlerseniz oyunla birlikte açılır."] =
+    "The desktop program is not running, so its window could not be opened. Start TranslateForever.exe; tick \"Start with Windows\" in its right-click menu and it will open together with the game."
 EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı. İndirme: "] =
     "|cffdd6666The desktop program is not answering.|r TranslateForever.exe must be running on your computer for translations and ready messages. Download: "
 EN["Masaüstü programı yanıt vermiyor; çeviri yapılamadı."] = "The desktop program is not answering; nothing was translated."
@@ -91,8 +124,8 @@ EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
 EN["Her mesajı çevir "] = "Translate every message "
 EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
 EN[", [TR] bağlantısı "] = ", [TR] link "
-EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
-    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
+EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
+    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
 
 -- Tuş atama adları
 EN["Hazır mesaj çarkı"] = "Ready-message wheel"

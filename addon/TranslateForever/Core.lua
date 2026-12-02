@@ -284,8 +284,11 @@ local function BridgeDown()
     Fire("bridge", false)
 end
 
+local aliveAt                     -- köprünün en son yanıt verdiği an
+
 local function BridgeUp()
     appDownAt = nil
+    aliveAt = GetTime()
     Fire("bridge", true)
 end
 
@@ -299,6 +302,34 @@ local function BridgeNotice(short)
     elseif short then
         Print(short)
     end
+end
+
+-- Çevrimdışı çeviri (Offline.lua, eklentinin içindeki sözlük): "her zaman çevrimdışı" seçiliyse ya da
+-- köprü yanıt vermiyorsa kullanılır. Diller DB.offlineMy (benim dilim) ve DB.offlineGame (oyun dili).
+local function OfflineAlways() return DB and DB.offlineAlways and true or false end
+local function UseOffline() return OfflineAlways() or BridgeKnownDown() end
+TF.UseOffline = UseOffline
+
+-- Benim dilimden oyun diline: çeviri ve kapsama (0-1); sözlükte hiçbir şey yoksa nil.
+-- Çevrimdışı çevirinin cümle olarak kullanılması için tanınması gereken sözcük oranı. Altında kalırsa
+-- giden mesaj olduğu gibi gider, gelen mesajda yalnızca tanınan sözcüklerin anlamları gösterilir.
+local OFFLINE_FULL = 0.8
+
+local function OfflineToGame(text)
+    if not (TF.Offline and DB) then return nil, 0 end
+    return TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)
+end
+TF.OfflineToGame = OfflineToGame
+
+local LANGUAGE_NAMES = { en = "İngilizce", tr = "Türkçe", de = "Almanca", fr = "Fransızca", es = "İspanyolca",
+                         it = "İtalyanca", pt = "Portekizce", ru = "Rusça" }
+function TF.LanguageName(code) return T(LANGUAGE_NAMES[code] or tostring(code)) end
+
+local LOCALES = { trTR = "tr", deDE = "de", frFR = "fr", esES = "es", esMX = "es", itIT = "it", ptBR = "pt",
+                  ptPT = "pt", ruRU = "ru" }
+local function LocaleLanguage()
+    local locale = type(GetLocale) == "function" and GetLocale() or ""
+    return LOCALES[locale] or "en"
 end
 
 local function ReleaseReceiver()
@@ -420,6 +451,31 @@ local function MessageFilter(_, event, msg, author, ...)
     return false, msg .. MARKER:format(lineID), author, ...
 end
 
+-- Gelen mesajın çevrimdışı çevirisini sohbete yazar.
+local function ShowOffline(m, chatFrame)
+    if not TF.Offline then return end
+    local my = DB.offlineMy
+    local result, from, coverage, why, glosses = TF.Offline.Incoming(m.text, my)
+    local note = T("çevrimdışı")
+    if result and coverage < OFFLINE_FULL then
+        -- Yarım çeviri yanlış anlaşılır: cümle yerine tanınan sözcüklerin anlamları gösterilir.
+        local list = {}
+        for _, pair in ipairs(glosses or {}) do list[#list + 1] = pair[1] .. " = " .. pair[2] end
+        result = #list > 0 and table.concat(list, ", ") or nil
+        note = T("çevrimdışı, sözcükler")
+    end
+    if not result then
+        Print(why == "same" and T("Bu mesaj zaten sizin dilinizde görünüyor.")
+            or T("Çevrimdışı sözlükte bu mesajın karşılığı yok."))
+        return
+    end
+    result = Escape(result)
+    Fire("translation", m, result)
+    local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
+    target:AddMessage("|cff5fb4d6[TR]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
+        .. " |cff999999(" .. note .. " " .. from:upper() .. ">" .. my:upper() .. ")|r")
+end
+
 local function OnLinkClicked(link, chatFrame)
     local lineID = tonumber(tostring(link):match("^" .. LINK_TYPE .. ":(%d+)"))
     if not lineID then return false end
@@ -429,10 +485,16 @@ local function OnLinkClicked(link, chatFrame)
         return true
     end
     Fire("original", m)
+    if OfflineAlways() then
+        ShowOffline(m, chatFrame)
+        return true
+    end
 
     local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
         if not result then
-            if why ~= "nobridge" then        -- köprü hiç yoksa bu zaten söylendi
+            if why == "nobridge" then        -- köprü hiç yok (bu söylendi): sözlükle çevrilir
+                ShowOffline(m, chatFrame)
+            else
                 Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
             end
             return
@@ -445,8 +507,9 @@ local function OnLinkClicked(link, chatFrame)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
         SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
-        if code == "down" then
-            BridgeNotice(T("Masaüstü programı yanıt vermiyor; çeviri yapılamadı."))
+        if code == "down" then                   -- köprü az önce yanıt vermedi: sözlükle çevrilir
+            ShowOffline(m, chatFrame)
+            BridgeNotice()
         else
             Print(T("Çeviri masaüstü penceresinde (") .. reason .. ").")
         end
@@ -513,6 +576,19 @@ end
 
 -- Blizzard bu bildirimi, komutlar işlendikten sonra ve metin okunmadan hemen önce yollar;
 -- kutuyu boşaltmak gönderimi iptal eder.
+-- Çevrimdışı gönderim beklemesiz ve sessizdir: sözcüklerin çoğu (OFFLINE_FULL) çevrildiyse mesaj
+-- çevirisiyle, değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
+local function OfflineSendable(text)
+    local result, coverage = OfflineToGame(text)
+    if result and coverage >= OFFLINE_FULL then return result end
+    return nil
+end
+
+local function OfflineSend(box, text)
+    local result = OfflineSendable(text)
+    if result then box:SetText(result) end            -- oyun kutudakini gönderir
+end
+
 local function OnPreSendText(_, box)
     if not (DB and box) then return end
     local text = box:GetText()
@@ -575,14 +651,13 @@ local function OnPreSendText(_, box)
     local label = LABELS[chatType] or chatType
     if chatType == "WHISPER" and prefix then label = label .. " > " .. Clean(prefix:match("^%S+%s+(.*)$") or "") end
 
+    if UseOffline() then                              -- köprü yok ya da çevrimdışı seçili: sözlükle
+        if not OfflineAlways() then BridgeNotice() end
+        OfflineSend(box, text)
+        return
+    end
     box:SetText("")
     if DB.autosend and prefix then
-        local lost = T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu.")
-        if BridgeKnownDown() then                     -- köprü yok: mesaj kaybolmasın, kutuya geri konur
-            C_Timer.After(0, function() TF.PutInChat(text) end)
-            BridgeNotice(lost)
-            return
-        end
         SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. Utf8Cut(prefix, 60) .. "\n" .. Clean(text))
         local deadline = GetTime() + TYPE_WAIT
         passUntil = deadline
@@ -590,8 +665,11 @@ local function OnPreSendText(_, box)
             if passUntil ~= deadline then return end  -- çeviri geldi ya da yeni bir mesaj yazıldı
             passUntil = nil
             BridgeDown()
-            TF.PutInChat(text)
-            BridgeNotice(lost)
+            local result = OfflineSendable(text)      -- kaybolmasın: çevrimdışı çevrilip kutuya konur
+            TF.PutInChat(result or text)
+            BridgeNotice(result
+                and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
+                or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
         end)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
@@ -715,18 +793,60 @@ function TF.PutInChat(text, keepTranslating)
     if not keepTranslating then pasteBox = box end
 end
 
+-- Metni oyun diline çevirir: köprüyle; köprü yoksa ya da çevrimdışı seçiliyse eklentinin sözlüğüyle.
+-- callback(çeviri, nasıl): nasıl = "offline" ise sözlükle çevrildi (çeviri nil olabilir).
+-- Döner: "offline", true (köprüye gitti) ya da false ve neden.
+function TF.TranslateToGame(text, meta, callback)
+    if UseOffline() then
+        callback((OfflineToGame(text)), "offline")
+        return "offline"
+    end
+    return TF.Request("game", meta, text, function(result, why)
+        if not result and why == "nobridge" then
+            callback((OfflineToGame(text)), "offline")
+        elseif why then
+            callback(result, why)
+        else
+            callback(result)
+        end
+    end)
+end
+
 -- Pencereden yazılan metni oyun diline çevirir. Geri dönüş kanalı yoksa çeviri panoya gelir.
 function TF.TranslateOutgoing(text, callback)
-    local sent, _, code = TF.Request("game", T("[pencere] sen"), text, callback)
-    if sent then return "request" end
-    if code == "down" then BridgeNotice(T("Masaüstü programı yanıt vermiyor; çeviri yapılamadı.")) end
+    local how = TF.TranslateToGame(text, T("[pencere] sen"), callback)
+    if how == "offline" then return "offline" end
+    if how then return "request" end
     SendToApp(KIND_OUTGOING, "Pencere\n" .. Clean(text))
     return "clipboard"
 end
 
--- Masaüstü penceresini gösterir/gizler. state: "show" · "hide" · nil (değiştir)
+-- Masaüstü penceresi açılmak istendiğinde köprü çalışıyor mu? Yakın zamanda yanıt vermediyse kısa bir
+-- "[ping]" sorulur (köprü çevirmeden hemen yanıtlar). Yanıt yoksa programın kapalı olduğu söylenir.
+local ALIVE_FRESH, PING_GAP = 120, 30
+local pingAt
+
+local function AppNotRunning()
+    Print(T("Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.exe'yi başlatın; programın sağ tık menüsünden \"Windows açılınca başlat\"ı işaretlerseniz oyunla birlikte açılır."))
+end
+
+local function CheckAppRunning()
+    if BridgeKnownDown() then
+        AppNotRunning()
+        return
+    end
+    local now = GetTime()
+    if (aliveAt and now - aliveAt < ALIVE_FRESH) or (pingAt and now - pingAt < PING_GAP) then return end
+    pingAt = now
+    TF.Request("my", "[ping]", "ok", function(result, why)       -- savaşta ya da yazarken sorulmaz
+        if not result and why == "nobridge" then AppNotRunning() end
+    end)
+end
+
+-- Masaüstü penceresini gösterir/gizler. state: "show" · "hide" · "settings" · nil (değiştir)
 function TF.ToggleApp(state)
     SendToApp(KIND_APP_TOGGLE, state or "toggle")
+    if state ~= "hide" then CheckAppRunning() end
 end
 
 -- "/1 merhaba" -> "/1", "merhaba";  "/w Jaina selam" -> "/w Jaina", "selam";  önek yoksa nil, metin
@@ -829,6 +949,10 @@ local lastReadyAt, lastReadyText = -1000, nil
 function TF.SendNow(text)
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if not DB.autosend or IsSecret(focus) or focus ~= nil then
+        TF.PutInChat(text)
+        return false
+    end
+    if OfflineAlways() then                           -- çevrimdışı: satırı yazacak köprü yok, Enter size kalır
         TF.PutInChat(text)
         return false
     end
@@ -951,6 +1075,19 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         Toggle("autosend", T("Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"))
     elseif cmd == "etiket" or cmd == "tr" or cmd == "marker" then
         Toggle("marker", T("Mesajlardaki [TR] bağlantısı"))
+    elseif cmd == "offline" or cmd == "cevrimdisi" or cmd == "çevrimdışı" then
+        local my, game = (msg or ""):lower():match("^%s*%S+%s+(%a+)%s+(%a+)")
+        local valid = TF.Offline and TF.Offline.IS_LANG or {}
+        local extra = (msg or ""):match("^%s*%S+%s+(%S)")
+        if my and game and valid[my] and valid[game] then
+            TF.SetSetting("offlineMy", my)
+            TF.SetSetting("offlineGame", game)
+            Print(T("Çevrimdışı çeviri: ") .. TF.LanguageName(my) .. " > " .. TF.LanguageName(game))
+        elseif extra then
+            Print(T("Kullanım: |cffffffff/tf offline tr en|r  (diller: en, tr, de, fr, es, it, pt, ru)"))
+        else
+            Toggle("offlineAlways", T("Her zaman çevrimdışı çevir"))
+        end
     elseif cmd == "test" then
         TF.Test()
     elseif cmd == "kare" or cmd == "frame" then
@@ -971,14 +1108,20 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         local label = (msg or ""):match("^%s*%S+%s+(.-)%s*$") or ""
         if label == "" then
             Print(T("Kullanım: |cffffffff/tf ekle mesaj|r  (kendi dilinizde yazın; oyun diline otomatik çevrilir)"))
-        elseif not TF.Request("game", T("[hazır mesaj]"), label, function(result)
-            if result then TF.AddReply(label, result) else Print(T("Çeviri gelmedi; hazır mesaj eklenmedi.")) end
+        elseif not TF.TranslateToGame(label, T("[hazır mesaj]"), function(result, how)
+            if result then
+                TF.AddReply(label, result)
+            elseif how == "offline" then
+                Print(T("Çevrimdışı sözlükte karşılık bulunamadı; hazır mesaj eklenmedi."))
+            else
+                Print(T("Çeviri gelmedi; hazır mesaj eklenmedi."))
+            end
         end) then
             Print(T("Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı)."))
         end
     else
         PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", [TR] bağlantısı ") .. OnOff(DB.marker))
-        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
+        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
     end
 end)
 
@@ -1007,6 +1150,10 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.chatBar == nil then DB.chatBar = true end
         if DB.chatBarLocked == nil then DB.chatBarLocked = true end
         if DB.fixFont == nil then DB.fixFont = true end
+        if DB.offlineAlways == nil then DB.offlineAlways = false end
+        local offlineLanguages = TF.Offline and TF.Offline.IS_LANG or {}
+        if not offlineLanguages[DB.offlineMy] then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
+        if not offlineLanguages[DB.offlineGame] then DB.offlineGame = "en" end
         if type(DB.replies) ~= "table" then
             DB.replies = {}
             for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = T(reply[1]), text = reply[2] } end

@@ -351,4 +351,4 @@ class BridgeReader(threading.Thread):
                 if key != last_key:
                     last_key = key
                     self.on_frame(frame)
-            self._halt.wait(POLL_SECONDS)
+            self._halt.wait(POLL_SECONDS if self.hwnd else 1.0)

@@ -8,7 +8,13 @@ import sys
 from lupa import lua51
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDON_FILES = ("Locale.lua", "Core.lua", "UI.lua", "Options.lua")      # TOC'taki yükleme sırası
+def _toc_files():
+    """TOC'taki yükleme sırası (Bindings.xml oyun tarafından ayrıca yüklenir)."""
+    with open(os.path.join(ROOT, "addon", "TranslateForever", "TranslateForever.toc"), encoding="utf-8") as f:
+        return tuple(line.strip() for line in f if line.strip().endswith(".lua") and not line.startswith("#"))
+
+
+ADDON_FILES = _toc_files()
 sys.path.insert(0, os.path.join(ROOT, "app"))
 import bridge  # noqa: E402
 
@@ -376,15 +382,16 @@ def test_unanswered_request_times_out_and_app_is_not_retried_for_a_while():
     g.RunTimers()                                    # 4 sn doldu, yanıt yok
     assert not g.ReceiverFocused(), "zaman aşımında klavye geri verilmeli"
     notes = lines(g.NOTES)
-    assert len(notes) == 1 and "Masaüstü programı yanıt vermiyor" in notes[0], notes
+    assert "Masaüstü programı yanıt vermiyor" in notes[0], notes
     assert "github.com/aktalaybilisim/TranslateForever" in notes[0], "nereden indirileceği yazmalı"
+    assert notes[1:] == ["Çevrimdışı sözlükte bu mesajın karşılığı yok."], "sözlük denendi, karşılık yok"
     assert lines(g.PRINTS) == [], "bilgi mesajları sohbete yazılmamalı"
 
     drain(g)
     g.Click(2)                                       # uygulama kapalı sayılır: odak alınmaz
     assert bridge.decode(screen(g)).kind == bridge.KIND_INCOMING
     assert not g.ReceiverFocused()
-    assert lines(g.NOTES)[-1] == "Masaüstü programı yanıt vermiyor; çeviri yapılamadı.", "uzun uyarı tekrarlanmaz"
+    assert len(g.NOTES) == 3, "uzun uyarı tekrarlanmaz; yalnızca sözlüğün sonucu söylenir"
 
     drain(g)
     lua.execute("NOW = NOW + 61")
@@ -439,18 +446,33 @@ def test_missing_bridge_gives_back_the_outgoing_message():
     g.PreSend(box)
     assert box.text == ""
     g.RunTimers()                                    # köprü çeviriyi yazmadı
-    assert g.OPENED.text == "merhaba", "yazılan mesaj kaybolmamalı"
+    assert g.OPENED.text == "hello", "mesaj kaybolmamalı: sözlükle çevrilip kutuya konur"
     assert "github.com" in lines(g.NOTES)[-1]
-    g.PreSend(g.OPENED)                              # Enter: çevrilmeden gider
-    assert g.OPENED.text == "merhaba"
+    g.PreSend(g.OPENED)                              # Enter: kutudaki çeviri olduğu gibi gider
+    assert g.OPENED.text == "hello"
 
     drain(g)
-    box.text = "tekrar"                              # köprü az önce yanıt vermedi: beklemeden geri konur
+    box.text = "tekrar"                              # köprü az önce yanıt vermedi: beklemeden sözlükle
     g.PreSend(box)
-    assert box.text == "" and bridge.decode(screen(g)) is None
-    g.RunTimers()
-    assert g.OPENED.text == "tekrar"
-    assert lines(g.NOTES)[-1] == "Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."
+    assert box.text == "again" and bridge.decode(screen(g)) is None, "tamamı çevrildi: hemen gider"
+    notes = len(g.NOTES)
+    box.text = "Ahmet tekrar"                        # ad eksik sayılmaz: çevirisiyle hemen gider
+    g.PreSend(box)
+    assert box.text == "Ahmet again"
+    box.text = "qwzx abcd tekrar"                    # çoğu bilinmiyor: yazıldığı gibi, sessizce gider
+    g.PreSend(box)
+    assert box.text == "qwzx abcd tekrar" and len(g.NOTES) == notes, "uyarı ve ikinci Enter yok"
+    box.text = "qwzx"                                # hiç karşılık yok: yazıldığı gibi, sessizce
+    g.PreSend(box)
+    assert box.text == "qwzx" and len(g.NOTES) == notes
+
+    _, none = boot()                                 # sözlükte hiç karşılık yoksa yazılan geri konur
+    box = none.NewEditBox("PARTY")
+    box.text = "qwzx"
+    none.PreSend(box)
+    none.RunTimers()
+    assert none.OPENED.text == "qwzx"
+    assert "Masaüstü programı yanıt vermiyor" in lines(none.NOTES)[-1]
 
     _, ok = boot()                                   # köprü zamanında yazdıysa geri konmaz
     box = ok.NewEditBox("SAY")
@@ -460,6 +482,144 @@ def test_missing_bridge_gives_back_the_outgoing_message():
     ok.PreSend(box)
     ok.RunTimers()
     assert ok.OPENED is None and lines(ok.NOTES) == []
+
+
+# ---- çevrimdışı çeviri ------------------------------------------------------------------
+def test_offline_dictionary_translates_game_phrases():
+    _, g = boot()
+    offline = g.TranslateForever.Offline
+    tr = lambda text, a, b: offline.Translate(text, a, b)[:2]
+    assert tr("selam, tank lazım", "tr", "en") == ("hello, need tank", 1)
+    assert tr("tank ve healer lazım", "tr", "en") == ("need tank and healer", 1), "sözcük sırası kalıpla çevrilir"
+    assert tr("Hazırım", "tr", "en") == ("Ready", 1), "büyük harf korunur"
+    assert tr("hazirim", "tr", "en")[0] == "ready", "Türkçe harfsiz yazılan da tanınır"
+    assert tr("need healer", "en", "tr") == ("healer lazım", 1)
+    assert tr("where is the bank", "en", "tr") == ("banka nerede", 1), "tanım edatı atılır"
+    assert tr("нужен танк", "ru", "tr") == ("tank lazım", 1)
+    assert tr("hola, necesitamos tanque", "es", "tr") == ("selam, tank lazım", 1)
+    assert tr("danke für die gruppe", "de", "en") == ("thanks for the group", 1)
+    link = "|cff1eff00|Hitem:123::|h[Arcanite Bar]|h|r"
+    result, coverage = tr("WTS " + link + " {skull}", "en", "tr")
+    assert result == link + " {skull} satılık" and coverage == 1, "bağlantı ve işaret aynen kalır"
+    assert tr("qwzx 123", "en", "tr") == (None, 0), "sözlükte hiçbir şey yoksa çeviri yok"
+    result, coverage = tr("hello qwzx, need tank", "en", "tr")
+    assert result == "selam qwzx, tank lazım" and 0 < coverage < 1, "bilinmeyen sözcük olduğu gibi kalır"
+    assert tr("Adım Sabri", "tr", "en") == ("My name is Sabri", 1), "ad eksik sayılmaz"
+    assert tr("hello Ahmet", "en", "tr") == ("selam Ahmet", 1)
+    assert tr("isminiz nedir acaba", "tr", "en") == ("what's your name", 1)
+    assert tr("как тебя зовут", "ru", "tr") == ("adın ne", 1)
+
+    # Türkçe ekler, kısaltmalar, yer adları ve kalıplar
+    assert tr("zindana gidelim mi", "tr", "en") == ("let's go to dungeon", 1), "ek atılınca isim bulunur"
+    assert tr("bu görevi nerede bulabilirim", "tr", "en") == ("where can i find this quest", 1)
+    assert tr("beni gruba davet et", "tr", "en") == ("invite me", 1)
+    assert tr("нужно танков", "ru", "en") == ("need tank", 1), "Rusça ek de atılır"
+    assert tr("invvvv plsss", "en", "tr") == ("beni davet et", 1), "uzatılmış yazım sadeleşir (inv pls)"
+    assert tr("gg nooo", "en", "tr") == ("iyi oyundu hayır", 1), "iki harf (gg) olduğu gibi kalır"
+    assert tr("lf2m tank sm cath", "en", "tr") == ("tank sm cath lazım", 1), "kısaltmalar olduğu gibi kalır"
+    assert tr("кто идет в мертвые копи", "ru", "tr") == ("deadmines için gelen var mı", 1)
+    assert tr("how do i get to ironforge from here", "en", "de") == ("wie komme ich nach eisenschmiede von hier", 1)
+    result, coverage = tr("wts [Copper Bar] x20", "en", "tr")
+    assert (result, coverage) == ("[Copper Bar] x20 satılık", 1), "elle yazılmış eşya adı bölünmez"
+    assert tr("is this server dead", "en", "tr")[1] < 0.8, "bilinmeyen sözcükler kapsamayı düşürür"
+    assert tr("need qwzx", "en", "tr")[1] < 1, "kalıbın içindeki bilinmeyen küçük harfli sözcük de eksik sayılır"
+    assert tr("Ogrinmara portal up, tip or 50s", "en", "tr") == ("Orgrimmar portalı açık, bahşiş veya 50s", 1), \
+        "yanlış yazılmış ve ek almış yer adı da tanınır"
+    assert tr("hey selling [ogrinmar] portal 50s", "en", "tr") == ("selam [orgrimmar] portal 50s satılık", 1)
+    assert tr("orgrimmara gidelim", "tr", "en") == ("let's go to orgrimmar", 1)
+    assert tr("i'm fine", "en", "tr")[0] == "iyiyim" and tr("good", "en", "tr")[0] == "iyi"
+    _, _, glosses = offline.Translate("is this server dead lol", "en", "tr")
+    assert [tuple(glosses[i].values()) for i in range(1, len(glosses) + 1)] == [("this", "bu"), ("dead", "ölü")], \
+        "aynı yazılan (lol) anlam listesine girmez"
+
+    detect = offline.Detect
+    assert detect("merci beaucoup", "tr") == "fr" and detect("obrigado", "tr") == "pt"
+    assert detect("grazie mille", "tr") == "it" and detect("нужен танк", "tr") == "ru"
+    assert detect("gg", "tr") == "tr", "her dilde aynı sözcükte kullanıcının dili seçilir"
+    assert detect("qwzx", "tr") is None
+
+
+def test_offline_mode_translates_without_the_bridge():
+    lua, g = boot()
+    tf = g.TranslateForever
+    assert tf.GetSetting("offlineMy") == "tr" and tf.GetSetting("offlineGame") == "en"
+    assert tf.GetSetting("offlineAlways") is False
+    slash(g, "offline")
+    assert tf.GetSetting("offlineAlways") is True
+
+    box = g.NewEditBox("PARTY")
+    box.text = "selam, tank lazım"
+    g.PreSend(box)
+    assert box.text == "hello, need tank", "çeviri kutuya yazılır, oyun onu gönderir"
+    assert bridge.decode(screen(g)) is None, "köprüye hiçbir şey gitmez"
+
+    g.Filter("CHAT_MSG_SAY", "hola, necesitamos tanque", "Pepe", 9, "Player-1-OTHER")
+    g.Click(9)
+    assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[TR]|r |cffffd100Pepe:|r selam, tank lazım |cff999999(çevrimdışı ES>TR)|r"
+    assert bridge.decode(screen(g)) is None and not g.ReceiverFocused()
+    g.Filter("CHAT_MSG_SAY", "teşekkürler", "Ali", 10, "Player-1-OTHER")
+    g.Click(10)
+    assert lines(g.NOTES)[-1] == "Bu mesaj zaten sizin dilinizde görünüyor."
+    g.Filter("CHAT_MSG_SAY", "is this server dead lol", "Bob", 11, "Player-1-OTHER")
+    g.Click(11)
+    assert lines(g.CHATLINES)[-1] == ("|cff5fb4d6[TR]|r |cffffd100Bob:|r this = bu, dead = ölü "
+                                      "|cff999999(çevrimdışı, sözcükler EN>TR)|r"), "yarım çeviri yerine anlamlar"
+
+    box.text = "bu sunucu çok kötü qwzx"                 # yarısı bilinmiyor: yazıldığı gibi gider
+    g.PreSend(box)
+    assert box.text == "bu sunucu çok kötü qwzx"
+
+    assert tf.SendNow("Ready!") is False and g.OPENED.text == "Ready!", "hazır mesaj kutuya konur, Enter size kalır"
+    assert bridge.decode(screen(g)) is None
+
+    result = []
+    tf.TranslateOutgoing("bekleyin lütfen", lambda r, how=None: result.append((r, how)))
+    assert result == [("wait please", "offline")]
+
+    slash(g, "add hazırım")
+    replies = tf.GetReplies()
+    assert replies[len(replies)].text == "ready" and replies[len(replies)].label == "hazırım"
+
+    slash(g, "offline de en")
+    assert tf.GetSetting("offlineMy") == "de" and lines(g.NOTES)[-1] == "Çevrimdışı çeviri: Almanca > İngilizce"
+    slash(g, "offline xx en")
+    assert lines(g.NOTES)[-1].startswith("Kullanım: ") and tf.GetSetting("offlineMy") == "de"
+
+
+def test_offline_languages_can_be_changed_in_the_options():
+    _, g = boot()
+    panel = g.TranslateForeverOptions
+    panel.scripts.OnShow(panel)
+    buttons = [f for f in g.FRAMES.values() if isinstance(f.text, str) and f.text.startswith("Benim dilim: ")]
+    assert len(buttons) == 1 and buttons[0].text == "Benim dilim: Türkçe"
+    buttons[0].scripts.OnClick(buttons[0], "LeftButton")         # dil listesi açılır
+    items = {f.code: f for f in g.FRAMES.values() if isinstance(f.code, str)}
+    assert len(items) == 8 and items["tr"].label.text.endswith("Türkçe|r"), "seçili dil işaretli"
+    items["pt"].scripts.OnClick(items["pt"], "LeftButton")
+    assert g.TranslateForever.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
+
+
+def test_desktop_button_says_when_the_program_is_not_running():
+    lua, g = boot()
+    tf = g.TranslateForever
+    tf.ToggleApp()
+    drain(g)
+    g.RunTimers()                                    # köprü "[ping]"e yanıt vermedi
+    assert lines(g.NOTES)[-1].startswith("Masaüstü programı çalışmıyor, pencere açılamadı."), lines(g.NOTES)
+    count = len(g.NOTES)
+    tf.ToggleApp("show")                             # kapalı olduğu biliniyor: hemen söylenir, soru yok
+    assert len(g.NOTES) == count + 1 and not g.ReceiverFocused()
+    tf.ToggleApp("hide")                             # gizlerken sorulmaz
+    assert len(g.NOTES) == count + 1
+
+    _, ok = boot()                                   # köprü yakın zamanda yanıt verdiyse hiç sorulmaz
+    ok.Filter("CHAT_MSG_SAY", "hi", "Bob", 1, "Player-1-OTHER")
+    ok.Click(1)
+    ok.ReceiverPaste("[[TF:1]]selam")
+    drain(ok)
+    ok.TranslateForever.ToggleApp()
+    advance(ok, 0.35)
+    assert bridge.decode(screen(ok)) is None and lines(ok.NOTES) == []
 
 
 def test_receiver_swallows_typing_and_enter_cancels():
@@ -1051,7 +1211,7 @@ def test_english_interface_has_no_untranslated_text():
     # bildirim ve sohbet çıktısı veren yollar
     bar = g.TranslateForeverChatBar
     for command in ("yardim", "kare", "errors", "add", "lang", "service", "keys", "keys", "marker", "marker",
-                    "auto", "auto", "lock", "lock"):
+                    "auto", "auto", "lock", "lock", "offline", "offline", "offline xx yy", "offline tr en"):
         slash(g, command)
         drain(g)
     bar.autoToggle.scripts.OnDragStart(bar.autoToggle)               # kilitliyken sürükleme uyarısı
@@ -1137,9 +1297,13 @@ def test_chat_tab_shows_desktop_window_while_selected():
     tab = bar.appTab
     tab.scripts.OnClick(tab, "LeftButton")
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 1, "show")
+    advance(g, 0.35)
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy\n[ping]\nok"), "köprü soruluyor"
+    g.ReceiverPaste("[[TF:1]]ok")                    # köprü yanıt verdi: uyarı yok
+    assert lines(g.NOTES) == []
     drain(g)
     g.FCFDock_SelectWindow()                         # başka bir sohbet sekmesi seçildi
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 2, "hide")
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 3, "hide")
     drain(g)
     g.FCFDock_SelectWindow()                         # zaten seçili değilken yeniden kare yollanmaz
     assert bridge.decode(screen(g)) is None
