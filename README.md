@@ -163,6 +163,28 @@ Köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
 Anahtar girilmezse ya da servis yanıt vermezse çeviriyi Google Translate yapar. Google kelime kelime
 çevirir; yapay zekâ servisleri günlük oyun konuşması gibi çevirir.
 
+### Ücretsiz Groq anahtarı alma
+
+Groq'un ücretsiz kullanımı oyundaki sohbet için genelde yeter ve günlük konuşma gibi çevirir.
+
+1. [console.groq.com](https://console.groq.com) adresinde Google, GitHub ya da e-postayla hesap açın.
+2. Soldaki menüden **API Keys** sayfasına girin, **Create API Key** ile bir anahtar oluşturun
+   (adı önemli değil, örneğin `TranslateForever`) ve kopyalayın. Anahtar yalnızca bir kez gösterilir;
+   kaybederseniz yenisini oluşturursunuz.
+3. Köprünün penceresinde **Ayarlar**'a tıklayın (oyunda `/tf servis`). **Servis** olarak **Groq**'u
+   seçin; adres ve model kendiliğinden dolar. Anahtarı **API anahtarı** kutusuna yapıştırın.
+4. **Dene** ile bir cümleyi çevirtin; sonuç "Groq: ..." diye başlıyorsa anahtar çalışıyor.
+   **Kaydet**'e basın.
+
+Bilmeniz gerekenler:
+
+- Ücretsiz kullanımın dakika ve gün başına sınırları vardır; güncel sınırlar Groq hesabınızda
+  **Limits** sayfasında yazar. Sınır aşılırsa ücret alınmaz, istek reddedilir; köprü o zaman
+  çeviriyi Google Translate ile yapar.
+- Anahtarınızı kimseyle paylaşmayın. TranslateForever onu yalnızca bilgisayarınızdaki `config.json`
+  dosyasına yazar.
+- Groq kullanınca çevrilen sohbet metni Groq'a gönderilir.
+
 ## Gizlilik
 
 - Çevrilen sohbet metni seçtiğiniz çeviri servisine gönderilir (varsayılan: Google Translate).
