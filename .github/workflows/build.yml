@@ -1,11 +1,13 @@
 # GitHub'da bir sürüm (release) yayınlanınca:
 #   1. Masaüstü köprüsünü (TranslateForever.exe) bu depodaki koddan, GitHub'ın Windows sunucusunda
 #      derler. Exe'yi kimsenin kendi bilgisayarında derlemediği, herkesin görebildiği bir ortamdır.
+#      Tek dosya değil klasör olarak derlenir ve TranslateForever-windows.zip'e konur (tools/build_bridge.py):
+#      tek dosyalık exe'ler antivirüslerin yapay zekâ tahminlerinde sık yanlış alarm verir.
 #   2. Eklenti zip'ini oluşturur ve iki dosyanın SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
 #   3. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
-#      derlendi". Doğrulamak için: gh attestation verify TranslateForever.exe -R aktalaybilisim/TranslateForever
+#      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows.zip -R aktalaybilisim/TranslateForever
 #   4. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
-#   5. VT_API_KEY gizli değeri varsa exe'yi VirusTotal'da taratır ve sonuç bağlantısını sürüm
+#   5. VT_API_KEY gizli değeri varsa zip'i VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
 # Elle çalıştırılırsa (workflow_dispatch) sürüme dokunmaz; dosyalar iş akışının çıktısı olarak kalır.
 name: Build
@@ -35,8 +37,8 @@ jobs:
       - name: Exe'yi derle
         shell: pwsh
         run: |
-          python -m pip install pyinstaller==6.22.3
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name TranslateForever --paths app --distpath dist --workpath build --specpath build app/main.pyw
+          python -m pip install pyinstaller==6.22.3 pillow
+          python tools/build_bridge.py
 
       - name: Eklenti zip'i
         shell: pwsh
@@ -45,7 +47,7 @@ jobs:
       - name: SHA-256 parmak izleri
         shell: pwsh
         run: |
-          Get-FileHash dist/TranslateForever.exe, dist/TranslateForever-addon.zip -Algorithm SHA256 |
+          Get-FileHash dist/TranslateForever-windows.zip, dist/TranslateForever-addon.zip -Algorithm SHA256 |
             ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } |
             Set-Content dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
@@ -54,7 +56,8 @@ jobs:
         uses: actions/attest-build-provenance@v3
         with:
           subject-path: |
-            dist/TranslateForever.exe
+            dist/TranslateForever-windows.zip
+            dist/TranslateForever/TranslateForever.exe
             dist/TranslateForever-addon.zip
 
       - name: Dosyaları iş akışına ekle
@@ -62,7 +65,7 @@ jobs:
         with:
           name: TranslateForever
           path: |
-            dist/TranslateForever.exe
+            dist/TranslateForever-windows.zip
             dist/TranslateForever-addon.zip
             dist/SHA256SUMS.txt
 
@@ -71,7 +74,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/TranslateForever.exe dist/TranslateForever-addon.zip dist/SHA256SUMS.txt --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/TranslateForever-windows.zip dist/TranslateForever-addon.zip dist/SHA256SUMS.txt --clobber --repo "${{ github.repository }}"
 
       - name: VirusTotal taraması
         if: github.event_name == 'release' && env.VT_API_KEY != ''
@@ -79,6 +82,6 @@ jobs:
         with:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           files: |
-            ^TranslateForever\.exe$
+            ^TranslateForever-windows\.zip$
           update_release_body: true
           request_rate: 4

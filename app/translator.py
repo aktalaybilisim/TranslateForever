@@ -135,10 +135,13 @@ class Translator:
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
                     result = google(text, target)
+                if not result:                           # yapay zekâ anlamsız sözcüğe boş yanıt verebilir
+                    self.last_fallback = tr("Boş çeviri döndü")
+                    result = google(text, target)
             else:
                 result = google(text, target)
-            if not result:
-                raise TranslationError(tr("Boş çeviri döndü"))
+            if not result:                               # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
+                result = text
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result

@@ -16,12 +16,12 @@ Sahibi ve geliştiren: **PlusWorks Studio**
 
 | Dosya | Ne işe yarar |
 |---|---|
-| **[TranslateForever.exe](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever.exe)** | Masaüstü köprüsü (Windows). Çeviriyi bu program yapar. |
+| **[TranslateForever-windows.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-windows.zip)** | Masaüstü köprüsü (Windows). Çeviriyi bu program (`TranslateForever.exe`) yapar. |
 | **[TranslateForever-addon.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-addon.zip)** | Oyun eklentisi. |
 
 İyi çeviri için ikisi de gerekir; masaüstü programı olmadan eklenti yalnızca sık geçen oyun
 ifadelerini [çevrimdışı](#çevrimdışı-çeviri) çevirir. Bu bağlantılar her zaman son sürümü indirir; eski sürümler ve sürüm notları
-[Releases](https://github.com/aktalaybilisim/TranslateForever/releases) sayfasındadır. Exe, yukarıdaki
+[Releases](https://github.com/aktalaybilisim/TranslateForever/releases) sayfasındadır. Program, yukarıdaki
 dosya listesinde görünmez; derlenmiş program olduğu için kaynak kodun yanında değil, sürüm dosyası
 olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 
@@ -90,11 +90,13 @@ için yollar.
 ## Kurulum
 
 1. Sayfanın başındaki **İndir** bölümünden iki dosyayı indirin:
-   `TranslateForever-addon.zip` ve `TranslateForever.exe`.
+   `TranslateForever-addon.zip` ve `TranslateForever-windows.zip`.
 2. Zip'in içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
    `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/`
-3. `TranslateForever.exe` dosyasını istediğiniz bir klasöre koyup çalıştırın. Ayarlarını ve
-   günlüklerini kendi klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
+3. `TranslateForever-windows.zip`'in içindeki `TranslateForever` klasörünü istediğiniz bir yere
+   çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
+   dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
+   klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
    antivirüs ilk çalıştırmada uyarı verebilir.
 4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
    "Bağlantı çalışıyor" bildirimi çıkmalı.
@@ -121,9 +123,15 @@ bırakın; ya da tuşa basıp bırakın, sonra tıklayın. Sağ tık ya da Esc v
 Options > AddOns > TranslateForever sayfasından düzenleyin: simge, çarkta görünen yazı, gönderilecek
 mesaj ve sıra. Sekiz mesaja kadar oyunun kendi çark görünümü kullanılır.
 
-**Sohbet düğmeleri:** `Çevir` (A/文), `Masaüstü` (monitör) ve `Hazır` (şimşekli balon) sohbet
-sekmelerinin yanında üç küçük altın madalyon simgedir; ne oldukları üzerine gelince yazar. Açık
-olan renkli, kapalı olan gridir.
+**Sohbet düğmeleri:** sohbet sekmelerinin yanında üç küçük altın madalyon simge; ne oldukları
+üzerine gelince yazar. Açık olan renkli, kapalı olan gridir.
+
+| Simge | Düğme | Tık | Sağ tık |
+|:---:|---|---|---|
+| <img src="docs/logo/icon-translate.png" width="32" alt="Çevir simgesi: A ve 文"> | **Çevir** | Enter'ın çevirip çevirmeyeceğini açar/kapatır | Oyun içi pencere |
+| <img src="docs/logo/icon-desktop.png" width="32" alt="Masaüstü simgesi: monitör"> | **Masaüstü** | Masaüstü çeviri penceresini gösterir/gizler | Oyun içi pencere |
+| <img src="docs/logo/icon-quick.png" width="32" alt="Hazır simgesi: şimşekli konuşma balonu"> | **Hazır** | Hazır mesaj çarkını açar | Mesaj ekle / sil |
+
 Taşımak için: fareyi simgelerin üzerine getirince sağda kilit görünür; kilide tıklayıp açın, bir
 simgeden tutup sürükleyin, yeniden tıklayıp kilitleyin (ya da `/tf kilit`). Sohbet sekmelerine
 yaklaştırıp bırakırsanız oraya yapışır.
@@ -239,12 +247,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever.exe` ile görüp karşılaştırın.
-- **VirusTotal.** Sürüm notunun sonunda exe'nin VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows.zip` ile görüp karşılaştırın.
+- **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
 - **Hiç exe kullanmadan.** Python 3.10+ kuruluysa `Baslat.bat` köprüyü doğrudan bu depodaki kaynak
@@ -290,7 +298,7 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
 ```
 
 - Testler: `pip install lupa`, sonra `python tests/test_addon.py`.
-- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever.exe` üretir).
+- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever-windows.zip` üretir).
 - CurseForge: GitHub'da bir sürüm yayınlanınca `.github/workflows/curseforge.yml` eklentiyi
   [BigWigs packager](https://github.com/BigWigsMods/packager) ile paketleyip CurseForge'a yükler
   (`CF_API_TOKEN` gizli değeri ve TOC'taki `X-Curse-Project-ID` gerekir). Proje sayfasının metni

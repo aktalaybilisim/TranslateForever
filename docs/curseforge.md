@@ -6,8 +6,8 @@ CurseForge proje sayfası için metinler. CurseForge'da yeni proje oluştururken
   - Category:    Chat & Communication
   - License:     MIT
   - Source:      https://github.com/aktalaybilisim/TranslateForever
-Kurallar gereği İngilizce metin önce gelir; Türkçe bölüm sondadır. Dış indirme bağlantısı yoktur;
-GitHub deposu yalnızca en altta, kaynak kodu bağlantısı olarak durur.
+Kurallar gereği İngilizce metin önce gelir; Türkçe bölüm sondadır. Doğrudan dosya indirme bağlantısı
+yoktur; masaüstü programı için en başta ve en altta GitHub deposunun (kaynak kodu ve sürümler) bağlantısı durur.
 CurseForge'un önizlemesi tek satır sonlarını da satır sonu sayar; bu yüzden her paragraf ve madde
 tek satırdır.
 -->
@@ -20,7 +20,7 @@ Translate World of Warcraft Forever chat in both directions: 35 languages, Googl
 
 **TranslateForever** translates chat in World of Warcraft Forever. Type in your own language and send it in the language of your group; click any incoming message to read it in yours.
 
-> **For full translations, run the companion desktop program.** WoW addons cannot reach the internet, so Google or AI translation is done by a small open-source Windows program, the *TranslateForever bridge*. Without it, the addon still translates common game phrases offline with its built-in dictionary. See **How it works** and **Offline translation** below.
+> **For full translations, run the companion desktop program.** WoW addons cannot reach the internet, so Google or AI translation is done by a small open-source Windows program, the *TranslateForever bridge*. Without it, the addon still translates common game phrases offline with its built-in dictionary. Get it here: **[TranslateForever on GitHub](https://github.com/aktalaybilisim/TranslateForever)** (source code, download and setup). See **How it works** and **Offline translation** below.
 
 ## Features
 
@@ -57,7 +57,7 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 ## Setup
 
 1. Install this addon.
-2. Run the TranslateForever bridge on Windows 10/11 (see the source repository linked at the bottom of this page).
+2. Download the TranslateForever bridge from [GitHub](https://github.com/aktalaybilisim/TranslateForever) (`TranslateForever-windows.zip`), extract the folder and run `TranslateForever.exe` on Windows 10/11.
 3. Play in windowed or fullscreen (windowed) mode and type `/tf test` in game. You should see "The connection works".
 
 ## Free AI translation with Groq
@@ -106,9 +106,11 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 ## Türkçe
 
+> **Tam çeviri için masaüstü programı gerekir:** [GitHub'daki TranslateForever](https://github.com/aktalaybilisim/TranslateForever) sayfasından `TranslateForever-windows.zip`'i indirin, klasörü çıkarıp `TranslateForever.exe`'yi çalıştırın.
+
 **TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın, çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
-Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`). Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı aşağıdaki GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
+Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`). Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 
 Günlük konuşma gibi çeviri için console.groq.com adresinden ücretsiz bir Groq anahtarı alıp köprünün **Ayarlar** penceresinde **Groq** servisine yapıştırabilirsiniz; adım adım anlatım GitHub deposundaki README'de.
 
