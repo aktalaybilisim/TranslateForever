@@ -379,27 +379,29 @@ class App:
             self.toggle_collapse()
 
     def toggle_collapse(self):
-        """Pencereyi küçük bir "TF ●" düğmesine küçültür ya da eski boyutuna getirir. Sağ üst köşe
-        yerinde kalır; düğme, — işaretinin olduğu yerde durur."""
+        """Pencereyi küçük bir "TF ●" düğmesine küçültür ya da eski boyutuna getirir. Sol üst köşe
+        yerinde kalır: düğme başlığın ("TranslateForever") olduğu yerde durur. Açılırken pencere ekranın
+        sağından taşacaksa sola kaydırılır."""
         x, y = self.root.winfo_x(), self.root.winfo_y()
         if self.collapsed:
-            right = x + self.root.winfo_width()
             self.mini.pack_forget()
             self.header.pack(fill="x")
             self.bottom.pack(fill="x", side="bottom")
             self.log.pack(fill="both", expand=True)
-            self.root.geometry(f"{self.expanded_width}x{self.expanded_height}+{right - self.expanded_width}+{y}")
+            screen = self.root.winfo_screenwidth()
+            if x < screen:                               # ana ekrandaysa sağdan taşmasın
+                x = max(0, min(x, screen - self.expanded_width))
+            self.root.geometry(f"{self.expanded_width}x{self.expanded_height}+{x}+{y}")
             self.log.see("end")
         else:
             self.expanded_width, self.expanded_height = self.root.winfo_width(), self.root.winfo_height()
-            right = x + self.expanded_width
             self.log.pack_forget()
             self.bottom.pack_forget()
             self.header.pack_forget()
             self.mini.pack(fill="both", expand=True)
             self.root.update_idletasks()
             w, h = self.mini.winfo_reqwidth() + 2, self.mini.winfo_reqheight() + 2
-            self.root.geometry(f"{w}x{h}+{right - w}+{y}")
+            self.root.geometry(f"{w}x{h}+{x}+{y}")
         self.collapsed = not self.collapsed
 
     def _set_activatable(self, on: bool):
@@ -449,7 +451,7 @@ class App:
                 self.config[key] = fresh[key]
         x, y, w, h = self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width(), self.root.winfo_height()
         if self.collapsed:                               # açık hâlin yeri ve boyutu kaydedilir
-            x, w, h = x + w - self.expanded_width, self.expanded_width, self.expanded_height
+            w, h = self.expanded_width, self.expanded_height
         self.config["window"] = {"x": x, "y": y, "w": w, "h": h}
         try:
             save_config(self.config)
