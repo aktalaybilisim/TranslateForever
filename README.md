@@ -14,13 +14,14 @@ Sahibi ve geliştiren: **PlusWorks Studio**
 
 ## İndir
 
-| Dosya | Ne işe yarar |
-|---|---|
-| **[TranslateForever-windows.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-windows.zip)** | Masaüstü köprüsü (Windows). Çeviriyi bu program (`TranslateForever.exe`) yapar. |
-| **[TranslateForever-addon.zip](https://github.com/aktalaybilisim/TranslateForever/releases/latest/download/TranslateForever-addon.zip)** | Oyun eklentisi. |
+| Ne | Nereden | Ne işe yarar |
+|---|---|---|
+| **Masaüstü köprüsü** (Windows) | [Son sürüm](https://github.com/aktalaybilisim/TranslateForever/releases/latest) → `TranslateForever-windows-<sürüm>.zip` | Çeviriyi bu program (`TranslateForever.exe`) yapar. |
+| **Oyun eklentisi** | **[CurseForge](https://www.curseforge.com/wow/addons/translateforever)** (CurseForge uygulamasıyla kurulur ve kendiliğinden güncellenir) ya da [son sürüm](https://github.com/aktalaybilisim/TranslateForever/releases/latest) → `TranslateForever-addon-<sürüm>.zip` | Oyun içindeki pencere, `[TR]` bağlantıları, çark ve sohbet düğmeleri. |
 
 İyi çeviri için ikisi de gerekir; masaüstü programı olmadan eklenti yalnızca sık geçen oyun
-ifadelerini [çevrimdışı](#çevrimdışı-çeviri) çevirir. Bu bağlantılar her zaman son sürümü indirir; eski sürümler ve sürüm notları
+ifadelerini [çevrimdışı](#çevrimdışı-çeviri) çevirir. "Son sürüm" bağlantısı her zaman en yeni sürümün sayfasını açar; dosyalar
+sayfanın altındaki **Assets** bölümündedir ve adlarında sürüm numarası yazar. Eski sürümler ve sürüm notları
 [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) sayfasındadır. Program, yukarıdaki
 dosya listesinde görünmez; derlenmiş program olduğu için kaynak kodun yanında değil, sürüm dosyası
 olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
@@ -90,10 +91,11 @@ için yollar.
 ## Kurulum
 
 1. Sayfanın başındaki **İndir** bölümünden iki dosyayı indirin:
-   `TranslateForever-addon.zip` ve `TranslateForever-windows.zip`.
-2. Zip'in içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
+   `TranslateForever-addon-<sürüm>.zip` ve `TranslateForever-windows-<sürüm>.zip`.
+   Eklentiyi [CurseForge](https://www.curseforge.com/wow/addons/translateforever) uygulamasıyla kurarsanız 2. adımı atlayın.
+2. Eklenti zip'inin içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
    `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/`
-3. `TranslateForever-windows.zip`'in içindeki `TranslateForever` klasörünü istediğiniz bir yere
+3. `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever` klasörünü istediğiniz bir yere
    çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
    dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
    klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
@@ -247,11 +249,11 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-windows.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.5.3.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.3.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -298,7 +300,7 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
 ```
 
 - Testler: `pip install lupa`, sonra `python tests/test_addon.py`.
-- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever-windows.zip` üretir).
+- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever-windows-<sürüm>.zip` üretir).
 - CurseForge: GitHub'da bir sürüm yayınlanınca `.github/workflows/curseforge.yml` eklentiyi
   [BigWigs packager](https://github.com/BigWigsMods/packager) ile paketleyip CurseForge'a yükler
   (`CF_API_TOKEN` gizli değeri ve TOC'taki `X-Curse-Project-ID` gerekir). Proje sayfasının metni

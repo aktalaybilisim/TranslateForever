@@ -6,7 +6,7 @@
 # İkisinden biri yoksa paket yine oluşturulur ama CurseForge'a yükleme atlanır.
 #
 # GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve
-# TranslateForever-addon.zip orada elle yüklenmeye devam eder.
+# TranslateForever-addon-<sürüm>.zip orada elle yüklenmeye devam eder.
 name: CurseForge
 
 on:

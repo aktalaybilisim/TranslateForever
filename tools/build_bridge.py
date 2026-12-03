@@ -1,4 +1,4 @@
-"""Masaüstü köprüsünü derler ve dist/TranslateForever-windows.zip olarak paketler.
+"""Masaüstü köprüsünü derler ve dist/TranslateForever-windows-<sürüm>.zip olarak paketler.
 
 Tek dosyalık exe (--onefile) yerine klasör olarak derlenir: tek dosyalık exe açılırken kendini geçici bir
 klasöre çıkarır, antivirüslerin yapay zekâ tahminleri (Defender "Wacatac.B!ml" gibi) bunu zararlı
@@ -18,7 +18,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 BUILD = os.path.join(ROOT, "build")
 APP = os.path.join(DIST, "TranslateForever")
-TARGET = os.path.join(DIST, "TranslateForever-windows.zip")
 TOC = os.path.join(ROOT, "addon", "TranslateForever", "TranslateForever.toc")
 LOGO = os.path.join(ROOT, "docs", "logo", "translateforever-logo.png")
 
@@ -68,13 +67,17 @@ def main() -> int:
         os.path.join(ROOT, "app", "main.pyw"),
     ], check=True)
 
-    with zipfile.ZipFile(TARGET, "w", zipfile.ZIP_DEFLATED) as archive:
+    for old in os.listdir(DIST):                       # önceki sürümlerin zip'i karışmasın
+        if old.startswith("TranslateForever-windows") and old.endswith(".zip"):
+            os.remove(os.path.join(DIST, old))
+    target = os.path.join(DIST, f"TranslateForever-windows-{text}.zip")
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for folder, _dirs, files in os.walk(APP):
             for name in sorted(files):
                 path = os.path.join(folder, name)
                 archive.write(path, os.path.relpath(path, DIST).replace(os.sep, "/"))
         archive.write(os.path.join(ROOT, "LICENSE"), "TranslateForever/LICENSE")
-    print("->", TARGET, text)
+    print("->", target)
     return 0
 
 

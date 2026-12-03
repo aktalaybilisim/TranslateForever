@@ -57,7 +57,7 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 ## Setup
 
 1. Install this addon.
-2. Download the TranslateForever bridge from [GitHub](https://github.com/aktalaybilisim/TranslateForever) (`TranslateForever-windows.zip`), extract the folder and run `TranslateForever.exe` on Windows 10/11.
+2. Download the TranslateForever bridge from [GitHub](https://github.com/aktalaybilisim/TranslateForever) (`TranslateForever-windows-<version>.zip` under Assets), extract the folder and run `TranslateForever.exe` on Windows 10/11.
 3. Play in windowed or fullscreen (windowed) mode and type `/tf test` in game. You should see "The connection works".
 
 ## Free AI translation with Groq
@@ -106,7 +106,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 ## Türkçe
 
-> **Tam çeviri için masaüstü programı gerekir:** [GitHub'daki TranslateForever](https://github.com/aktalaybilisim/TranslateForever) sayfasından `TranslateForever-windows.zip`'i indirin, klasörü çıkarıp `TranslateForever.exe`'yi çalıştırın.
+> **Tam çeviri için masaüstü programı gerekir:** [GitHub'daki TranslateForever](https://github.com/aktalaybilisim/TranslateForever) sayfasından `TranslateForever-windows-<sürüm>.zip`'i indirin, klasörü çıkarıp `TranslateForever.exe`'yi çalıştırın.
 
 **TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın, çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
