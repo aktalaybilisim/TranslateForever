@@ -47,6 +47,7 @@ EN["Çevrimdışı sözlükte bu mesajın karşılığı yok."] = "The offline d
 EN["Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin."] =
     "The desktop program is not answering; the message was translated offline and put in the chat box, check it and press Enter to send."
 EN["Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi."] = "No match in the offline dictionary; your message was sent as typed."
+EN["\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"] = "\"Always translate offline\" is on, so the desktop program is not used. To turn it off: /tf offline"
 EN["Çevrimdışı sözlükte karşılık bulunamadı; hazır mesaj eklenmedi."] = "No match in the offline dictionary; the ready message was not added."
 EN["Çevrimdışı sözlükte karşılık bulunamadı."] = "No match in the offline dictionary."
 EN["|cffdd6666Çevrimdışı sözlükte karşılık bulunamadı.|r"] = "|cffdd6666No match in the offline dictionary.|r"

@@ -99,9 +99,10 @@ için yollar.
    çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
    dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
    klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
-   antivirüs ilk çalıştırmada uyarı verebilir. Programın penceresine sağ tıklayıp
-   **Masaüstüne ve Başlat menüsüne kısayol ekle** seçerseniz kapattıktan sonra oradan açarsınız;
-   **Windows açılınca başlat** seçeneği de onu her açılışta arka planda başlatır.
+   antivirüs ilk çalıştırmada uyarı verebilir. İlk açılışta masaüstüne ve Başlat menüsüne
+   **TranslateForever** kısayolu koyar; kapattıktan sonra oradan açarsınız. Kısayolu silerseniz
+   yeniden koymaz; gerekirse pencereye sağ tıklayıp **Masaüstüne ve Başlat menüsüne kısayol ekle**
+   seçin. Aynı menüdeki **Windows açılınca başlat** seçeneği onu her açılışta arka planda başlatır.
 4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
    "Bağlantı çalışıyor" bildirimi çıkmalı.
 
@@ -259,11 +260,11 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-windows-1.5.4.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.5.5.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.4.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.5.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.

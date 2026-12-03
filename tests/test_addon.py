@@ -627,9 +627,12 @@ def test_offline_mode_translates_without_the_bridge():
     box.text = "kılıç satan var mı"                   # kalıba girse de bilinmeyen Türkçe sözcük gönderilmez
     g.PreSend(box)
     assert box.text == "kılıç satan var mı"
+    always = "\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"
+    assert lines(g.NOTES)[-1] == always, "masaüstü programının neden kullanılmadığı söylenir"
     box.text = "bu yer çok kötü qwzx"                 # yarısı bilinmiyor: yazıldığı gibi gider
     g.PreSend(box)
     assert box.text == "bu yer çok kötü qwzx"
+    assert lines(g.NOTES).count(always) == 1, "hatırlatma oturumda bir kez"
     assert lines(g.NOTES)[-1] == "Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi.", \
         "çevrilmeden giden mesaj bildirilir"
     notes = len(g.NOTES)

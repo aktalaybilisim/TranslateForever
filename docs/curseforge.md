@@ -58,7 +58,7 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 ## Setup
 
 1. Install this addon.
-2. Download the TranslateForever bridge from [GitHub](https://github.com/aktalaybilisim/TranslateForever) (`TranslateForever-windows-<version>.zip` under Assets), extract the folder and run `TranslateForever.exe` on Windows 10/11. Right-click its window and choose **Add shortcuts to the desktop and Start menu** to reopen it easily later.
+2. Download the TranslateForever bridge from [GitHub](https://github.com/aktalaybilisim/TranslateForever) (`TranslateForever-windows-<version>.zip` under Assets), extract the folder and run `TranslateForever.exe` on Windows 10/11. On first start it puts a TranslateForever shortcut on the desktop and in the Start menu, so you can reopen it after closing.
 3. Play in windowed or fullscreen (windowed) mode and type `/tf test` in game. You should see "The connection works".
 
 ## Free AI translation with Groq

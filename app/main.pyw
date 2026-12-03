@@ -64,6 +64,7 @@ TITLE_FONT, BODY_FONT = "Palatino Linotype", "Segoe UI"
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
 STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
 SHORTCUT_LABEL = "Masaüstüne ve Başlat menüsüne kısayol ekle"
+SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
 MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
                "Ayar dosyasını aç", None, STARTUP_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
@@ -362,6 +363,7 @@ class App:
                          "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
+        self._auto_shortcuts()
         self.reader = bridge.BridgeReader(
             on_frame=lambda frame: self.events.put(("frame", frame)),
             on_status=lambda found: self.events.put(("status", found)),
@@ -448,18 +450,37 @@ class App:
         self._write([(tr("Windows açılınca başlayacak; oyun açılınca pencere görünür.") if want
                       else tr("Windows açılışından kaldırıldı."), "note")])
 
-    def _create_shortcuts(self):
+    def _create_shortcuts(self) -> bool:
         """Program kapatılınca yeniden açmak için masaüstüne ve Başlat menüsüne kısayol koyar.
         Klasör taşındıysa yeniden seçmek kısayolu yeni yere günceller."""
         target, arguments, icon = shortcut_target()
         try:
             shortcut.create(target, arguments, ROOT_DIR, icon, "TranslateForever")
-        except OSError:
+        except Exception:                                # pencereli exe'de yakalanmayan hata sessizce kaybolur
             logging.exception("Kısayol oluşturulamadı")
             self._write([(tr("Kısayol oluşturulamadı."), "error")])
-            return
+            return False
+        self._remember_shortcuts(target)
         self._write([(tr("Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. "
                          "Programı kapattıktan sonra oradan açabilirsiniz."), "note")])
+        return True
+
+    def _remember_shortcuts(self, target: str) -> None:
+        """Kısayolun hangi exe için yazıldığını saklar; aynı exe bir daha kendiliğinden yazmaz."""
+        self.config[SHORTCUT_KEY] = target
+        try:
+            save_config(self.config)
+            self._config_mtime = config_mtime()
+        except OSError:
+            logging.exception("Ayarlar kaydedilemedi")
+
+    def _auto_shortcuts(self):
+        """İlk açılışta (ya da klasör taşınınca) kısayolları kendiliğinden ekler. Kullanıcı sonra
+        silerse aynı exe yeniden eklemez; menüdeki seçenekle her zaman yeniden eklenebilir."""
+        if not getattr(sys, "frozen", False):            # kaynaktan çalışırken masaüstüne bir şey konmaz
+            return
+        if self.config.get(SHORTCUT_KEY) != shortcut_target()[0]:
+            self._create_shortcuts()
 
     def hide(self):
         self.hidden = True

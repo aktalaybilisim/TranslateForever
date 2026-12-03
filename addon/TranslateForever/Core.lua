@@ -588,12 +588,17 @@ end
 -- Çevrilemeyen mesaj yazıldığı gibi gider ve bildirilir ki kendi dilinizde gittiği fark edilsin.
 -- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
 -- mesaj bildirilmez.
+local alwaysHintShown              -- "her zaman çevrimdışı" hatırlatması oturumda bir kez
 local function OfflineSend(box, text)
     local result, coverage, _, unknown, loose = OfflineToGame(text)
     if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
         box:SetText(result)                           -- oyun kutudakini gönderir
     elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= DB.offlineGame then
         Print(T("Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi."))
+        if OfflineAlways() and not alwaysHintShown then  -- masaüstü programı açıkken neden kullanılmadığı
+            alwaysHintShown = true
+            Print(T("\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"))
+        end
     end
 end
 
