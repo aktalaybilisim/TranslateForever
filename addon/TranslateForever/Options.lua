@@ -187,60 +187,17 @@ local function Build()
         checks[i] = check
     end
 
-    -- Çevrimdışı çeviri dilleri: düğmeye tıklayınca dil listesi açılır, seçilen dil kaydedilir.
-    -- Liste dışında bir yere tıklamak, aynı düğmeye yeniden tıklamak ya da sayfayı kapatmak listeyi kapatır.
-    local languages = TF.Offline.LANGS
-    local ITEM = 20
-    local menu = ui.Panel(panel, 0.95)
-    menu:SetFrameStrata("DIALOG")
-    menu:SetSize(150, #languages * ITEM + 12)
-    menu:EnableMouse(true)
-    menu:Hide()
-    menu.items = {}
-    for i, code in ipairs(languages) do
-        local item = CreateFrame("Button", nil, menu)
-        item:SetSize(140, ITEM)
-        item:SetPoint("TOPLEFT", 5, -6 - (i - 1) * ITEM)
-        item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        item.label = ui.Label(item, "", 13)
-        item.label:SetPoint("LEFT", 8, 0)
-        item.code = code
-        item:SetScript("OnClick", TF.Safe(function(self)
-            menu:Hide()
-            TF.SetSetting(menu.setting, self.code)
-        end))
-        menu.items[i] = item
-    end
-    menu:SetScript("OnShow", function(self)                     -- dışarı tıklayınca kapanır
-        pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN")
-    end)
-    menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
-    menu:SetScript("OnEvent", function(self)
-        if not (self:IsMouseOver() or (self.owner and self.owner:IsMouseOver())) then self:Hide() end
-    end)
-    panel:HookScript("OnHide", function() menu:Hide() end)
-
-    local function OpenLanguages(button, setting)
-        if menu:IsShown() and menu.setting == setting then menu:Hide() return end
-        menu.setting, menu.owner = setting, button
-        local current = TF.GetSetting(setting)
-        for _, item in ipairs(menu.items) do
-            local name = TF.LanguageName(item.code)
-            item.label:SetText(item.code == current and ("|cffffd100> " .. name .. "|r") or ("   " .. name))
-        end
-        menu:ClearAllPoints()
-        menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
-        menu:Show()
-    end
+    -- Çevrimdışı çeviri dilleri: düğmeye tıklayınca dil listesi açılır (UI.lua), seçilen dil kaydedilir.
+    panel:HookScript("OnHide", ui.CloseLanguages)
 
     local languageTip = { T("Çevrimdışı çeviri dilleri"), T("Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir.") }
     myLanguageButton = ui.Button(panel, "", 150, function()
-        OpenLanguages(myLanguageButton, "offlineMy")
+        ui.OpenLanguages(myLanguageButton, "offlineMy")
     end)
     myLanguageButton:SetPoint("TOPLEFT", LEFT + 300, -144)
     ui.AddTip(myLanguageButton, languageTip)
     gameLanguageButton = ui.Button(panel, "", 150, function()
-        OpenLanguages(gameLanguageButton, "offlineGame")
+        ui.OpenLanguages(gameLanguageButton, "offlineGame")
     end)
     gameLanguageButton:SetPoint("TOPLEFT", LEFT + 454, -144)
     ui.AddTip(gameLanguageButton, languageTip)

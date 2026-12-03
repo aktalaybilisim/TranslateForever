@@ -528,7 +528,7 @@ def test_offline_dictionary_translates_game_phrases():
     assert tr("how do i get to ironforge from here", "en", "de") == ("wie komme ich nach eisenschmiede von hier", 1)
     result, coverage = tr("wts [Copper Bar] x20", "en", "tr")
     assert (result, coverage) == ("[Copper Bar] x20 satılık", 1), "elle yazılmış eşya adı bölünmez"
-    assert tr("is this place dead", "en", "tr")[1] < 0.8, "bilinmeyen sözcükler kapsamayı düşürür"
+    assert tr("is this zone dead", "en", "tr")[1] < 0.8, "bilinmeyen sözcükler kapsamayı düşürür"
     assert tr("need qwzx", "en", "tr")[1] < 1, "kalıbın içindeki bilinmeyen küçük harfli sözcük de eksik sayılır"
     assert tr("Ogrinmara portal up, tip or 50s", "en", "tr") == ("Orgrimmar portalı açık, bahşiş veya 50s", 1), \
         "yanlış yazılmış ve ek almış yer adı da tanınır"
@@ -550,7 +550,10 @@ def test_offline_dictionary_translates_game_phrases():
     for text, want in (("aggro bende", "i have aggro"), ("1 kişi daha lazım", "need 1 more"),   # günlük oyun dili
                        ("5 dakikaya dönerim", "back in 5 min"), ("çantam dolu", "my bags are full"),
                        ("stormwind portalı açar mısın", "portal to stormwind please"), ("tank yok", "no tank"),
-                       ("git başka yerde sat portalını", "go somewhere else sell portal")):
+                       ("git başka yerde sat portalını", "go somewhere else sell portal"),
+                       ("var mı portal isteyen", "anyone want portal"),             # soru eki önde de olur
+                       ("portal isteyen var mı", "anyone want portal"), ("var mı tank", "any tank"),
+                       ("var mı", "anyone"), ("su ister misin", "do you want water")):
         assert tr(text, "tr", "en") == (want, 1), (text, tr(text, "tr", "en"))
     assert tr("where can i buy food", "en", "tr") == ("yemek nereden alınır", 1)
     for text, frm, to, want in (                         # iki boşluklu kalıp: diller sözcük sırasını değiştirir
@@ -567,10 +570,26 @@ def test_offline_dictionary_translates_game_phrases():
     assert tr("üç healer lazım", "tr", "en") == ("need three healer", 1)
     assert tr("UC nerede", "tr", "en") == ("Where is Undercity", 1) and tr("uc portalı açık", "tr", "en")[0] == "undercity portal up"
     assert tr("dont pull", "en", "tr") == ("pull yapma", 1) and tr("skull first", "en", "de") == ("totenkopf zuerst", 1)
-    _, _, glosses, unknown = offline.Translate("is this place dead lol", "en", "tr")
-    assert unknown == 2, "tanınmayan sözcük sayısı da döner (is, place)"
+    _, _, glosses, unknown, _ = offline.Translate("this zone feels dead lol", "en", "tr")
+    assert unknown == 2, "tanınmayan sözcük sayısı da döner (zone, feels)"
     assert [tuple(glosses[i].values()) for i in range(1, len(glosses) + 1)] == [("this", "bu"), ("dead", "ölü")], \
         "aynı yazılan (lol) anlam listesine girmez"
+
+    # Kalıp boşluğu dışındaki bilinmeyen sözcük cümleyi bozar; boşluktaki çoğunlukla bir addır
+    whole = lambda text: offline.Whole(offline.Translate(text, "en", "tr")[4])
+    assert not whole("this mob hits hard lol"), "bu mob hits zor lol cümle olarak gösterilmez"
+    assert whole("you need to go to crossroads") and whole("anyone know where the hogger is")
+    assert whole("where are the gnoll camps"), "boşluktaki bilinmeyen sözcükler (gnoll) ad sayılır"
+    for text, want in (("my bag is full", "çantam dolu"), ("where is the auction house", "müzayede nerede"),
+                       ("this server is so laggy", "bu sunucu çok lag"), ("sorry i was afk", "özür dilerim afkydım"),
+                       ("LFM SM cath need heals", "SM cath için healer lazım"),
+                       ("need 1 more dps for wc then go", "wc için 1 dps daha lazım sonra başlıyoruz"),
+                       ("can someone help me with this quest", "bu görev için yardım edebilecek var mı"),
+                       ("where can i train first aid", "ilk yardım nereden öğrenilir"),
+                       ("who wants to group for quests", "görev için grup kurmak isteyen var mı"),
+                       ("WTS [Linen Cloth] 5s each", "[Linen Cloth] 5s satılık tanesi")):
+        assert tr(text, "en", "tr") == (want, 1), (text, tr(text, "en", "tr"))
+    assert tr("you need to go to crossroads", "en", "tr")[0] == "crossroads tarafına git"
 
     detect = offline.Detect
     assert detect("merci beaucoup", "tr") == "fr" and detect("obrigado", "tr") == "pt"
@@ -600,11 +619,14 @@ def test_offline_mode_translates_without_the_bridge():
     g.Filter("CHAT_MSG_SAY", "teşekkürler", "Ali", 10, "Player-1-OTHER")
     g.Click(10)
     assert lines(g.NOTES)[-1] == "Bu mesaj zaten sizin dilinizde görünüyor."
-    g.Filter("CHAT_MSG_SAY", "is this place dead lol", "Bob", 11, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_SAY", "this zone feels dead lol", "Bob", 11, "Player-1-OTHER")
     g.Click(11)
     assert lines(g.CHATLINES)[-1] == ("|cff5fb4d6[TR]|r |cffffd100Bob:|r this = bu, dead = ölü "
                                       "|cff999999(çevrimdışı, sözcükler EN>TR)|r"), "yarım çeviri yerine anlamlar"
 
+    box.text = "kılıç satan var mı"                   # kalıba girse de bilinmeyen Türkçe sözcük gönderilmez
+    g.PreSend(box)
+    assert box.text == "kılıç satan var mı"
     box.text = "bu yer çok kötü qwzx"                 # yarısı bilinmiyor: yazıldığı gibi gider
     g.PreSend(box)
     assert box.text == "bu yer çok kötü qwzx"
@@ -612,7 +634,8 @@ def test_offline_mode_translates_without_the_bridge():
         "çevrilmeden giden mesaj bildirilir"
     notes = len(g.NOTES)
     for typed, sent in (("Güle güle", "Bye"), ("merhaba dostlar", "hello guys"), ("Herkese selam", "Hello everyone"),
-                        ("grup kuralım", "let's group up"), ("tank var mı", "any tank"), ("hazır mısınız", "are you ready")):
+                        ("grup kuralım", "let's group up"), ("tank var mı", "any tank"), ("hazır mısınız", "are you ready"),
+                        ("var mı portal isteyen", "anyone want portal")):
         box.text = typed                                 # sözlükte var: çevrilir, bildirim yok
         g.PreSend(box)
         assert box.text == sent and len(g.NOTES) == notes, typed
@@ -628,27 +651,51 @@ def test_offline_mode_translates_without_the_bridge():
     replies = tf.GetReplies()
     assert replies[len(replies)].text == "ready" and replies[len(replies)].label == "hazırım"
 
-    prints = len(g.PRINTS)                               # /tf sözlük: sözlükte ne olduğu sohbete dökülür
+    prints = len(g.PRINTS)                               # /tf sözlük: sözlük kendi penceresinde açılır
     slash(g, "sözlük")
-    listed = lines(g.PRINTS)[prints:]
-    assert listed[0].startswith("|cff5fb4d6TranslateForever:|r Çevrimdışı sözlük (Türkçe > İngilizce): ")
-    assert listed[1].startswith("|cffffd100İfadeler:|r selam · günaydın · ")
-    assert listed[-1] == "Bir sözcüğün karşılığı için: |cffffffff/tf sözlük portal|r"
-    text = "\n".join(listed)
-    assert " · tank · " in text and "... lazım" in text and " · bfd · " in text and "%s" not in text
-    assert "... için ... lazım" in text and "%1" not in text and "%2" not in text
-    assert text.count(" ucuz") == 1, "aynı yazılış iki kez listelenmez"
-    assert max(len(line.encode("utf-8")) for line in listed) < 300 and 10 < len(listed) < 40
-    prints = len(g.PRINTS)
+    window = g.TranslateForeverDictionary
+    assert window.shown and len(g.PRINTS) == prints, "sohbete hiçbir şey yazılmaz"
+    rows = [window.rows[i] for i in range(1, len(window.rows) + 1)]
+    shown = lambda: [(r.left.text, r.right.text) for r in rows if r.shown]
+    assert shown()[0] == ("selam", "hello") and len(shown()) == 16
+    tabs = [window.tabs[i] for i in range(1, 5)]
+    assert tabs[0].text.startswith("İfadeler (") and tabs[1].text.startswith("İsimler (")
+    assert window.myLanguage.text == "Benim dilim: Türkçe" and window.gameLanguage.text == "Oyun dili: İngilizce"
+    assert window.position.text.startswith("1-16 / ") and not window.previous.on and window.next.on
+    window.next.scripts.OnClick(window.next, "LeftButton")         # sonraki sayfa
+    assert window.position.text.startswith("17-32 / ") and window.previous.on
+    tabs[2].scripts.OnClick(tabs[2], "LeftButton")                 # kalıplar: %s yerine "..."
+    text = " ".join(left + " " + right for left, right in shown())
+    assert "... lazım" in text and "%s" not in text and "%1" not in text
+    g.OPENED = None
+    rows[0].scripts.OnClick(rows[0], "LeftButton")                 # kalıp sohbete yazılmaz
+    assert g.OPENED is None
+    tabs[0].scripts.OnClick(tabs[0], "LeftButton")
+    rows[0].scripts.OnClick(rows[0], "LeftButton")                 # satıra tık: karşılığı sohbet kutusuna
+    assert g.OPENED.text == "hello"
+
     slash(g, "sozluk kaçtım")                            # arama: eşleşen yazılış ve karşılığı
-    assert lines(g.PRINTS)[prints:] == ["|cff5fb4d6TranslateForever:|r Çevrimdışı sözlük (Türkçe > İngilizce): kaçtım = gtg"]
+    assert shown() == [("kaçtım", "gtg")]
     slash(g, "sözlük BYE")                               # oyun dilinde de aranır
-    assert lines(g.PRINTS)[-1].endswith("): görüşürüz = bye")
-    slash(g, "sözlük lazım")
-    assert "... lazım = need ..." in lines(g.PRINTS)[-1]
-    prints = len(g.PRINTS)
+    assert ("görüşürüz", "bye") in shown()
+    slash(g, "sözlük portal")
+    assert window.section == "phrases" and ("portal açık", "portal up") in shown()
     slash(g, "sözlük qwzx")
-    assert len(g.PRINTS) == prints and lines(g.NOTES)[-1] == "Çevrimdışı sözlükte yok: qwzx"
+    assert shown() == [] and window.empty.text == "Sözlükte bulunamadı: qwzx" and window.position.text == "0-0 / 0"
+    slash(g, "sözlük")                                   # aramasız komut pencereyi kapatır
+    assert not window.shown
+    slash(g, "dict")
+    assert window.shown and window.query == ""
+    window.search.text = "tank"                          # arama kutusu: yazdıkça süzülür
+    window.search.scripts.OnTextChanged(window.search, True)
+    assert shown() and all("tank" in left + " " + right for left, right in shown())
+    tabs[1].scripts.OnClick(tabs[1], "LeftButton")
+    assert ("tank", "tank") in shown()
+    swap = [f for f in g.FRAMES.values() if f.text == "Değiştir"][0]
+    swap.scripts.OnClick(swap, "LeftButton")             # diller yer değiştirir, liste yenilenir
+    assert tf.GetSetting("offlineMy") == "en" and tf.GetSetting("offlineGame") == "tr"
+    assert window.myLanguage.text == "Benim dilim: İngilizce" and window.leftHeader.text == "İngilizce"
+    swap.scripts.OnClick(swap, "LeftButton")
 
     slash(g, "offline de en")
     assert tf.GetSetting("offlineMy") == "de" and lines(g.NOTES)[-1] == "Çevrimdışı çeviri: Almanca > İngilizce"
@@ -1303,6 +1350,8 @@ def test_english_interface_has_no_untranslated_text():
     send("Thanks!"); send("Thanks!")                 # spam uyarısı
     slash(g, "add hello")                            # savaşta değil ama bekleyen çeviri: zaman aşımı
     g.RunTimers()
+    slash(g, "dict")                                 # sözlük penceresi
+    slash(g, "dict qwzx")
 
     shown = [fs.text for fs in g.FONTSTRINGS.values()]
     shown += [lua.eval("function(f) return rawget(f, 'text') end")(f) or "" for f in g.FRAMES.values()]

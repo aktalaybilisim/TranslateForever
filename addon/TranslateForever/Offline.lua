@@ -411,8 +411,9 @@ end
 -- küçük harfli sözcük yoksa true (böyle bir %s daha güvenilirdir).
 local function SlotOk(lang, tokens, a, b)
     local clean = true
-    for j = a, b do
-        local token = tokens[j]
+    local j = a
+    while j <= b do
+        local token, step = tokens[j], 1
         if not (token.p or token.num) then
             if CONNECTORS[token.k] then
                 if j == a or j == b then return false end
@@ -420,11 +421,14 @@ local function SlotOk(lang, tokens, a, b)
                 local n, entry = FixedAt(lang, tokens, j, b)
                 if n == 0 then
                     if not IsCapitalized(token.t) then clean = false end
-                elseif not entry.concept.n and not ((entry.concept.drop or entry.concept.det) and j < b) then
+                elseif not entry.concept.n and not ((entry.concept.drop or entry.concept.det) and j + n - 1 < b) then
                     return false
+                else
+                    step = n                             -- çok sözcüklü isim ("auction house") tek parçadır
                 end
             end
         end
+        j = j + step
     end
     return true, clean
 end
@@ -505,14 +509,20 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
     while i <= b do
         local sep = (#out == 0) and "" or seps[i]
         local fixedLen, fixedEntry = FixedAt(from, tokens, i, b)
-        local best, bestSlots, template
+        local best, bestSlots, template, bestFilled
         if templates and not tokens[i].p then
             local candidates = { byFirst[from][tokens[i].k] or {}, slotFirst[from] }
             for _, list in ipairs(candidates) do
                 for _, entry in ipairs(list) do
                     local last, slots = TemplateAt(from, tokens, i, b, entry.parts)
-                    if last and (not best or last > best) then
-                        best, bestSlots, template = last, slots, entry.template
+                    if last then
+                        -- Aynı uzunlukta, sabit sözcüğü çok olan kalıp kazanır: "kılıç satan var mı" için
+                        -- "%s satan var mı", "%s var mı"dan önce gelir.
+                        local filled = 0
+                        for _, range in pairs(slots) do filled = filled + range[2] - range[1] + 1 end
+                        if not best or last > best or (last == best and filled < bestFilled) then
+                            best, bestSlots, template, bestFilled = last, slots, entry.template, filled
+                        end
                     end
                 end
             end
@@ -555,6 +565,9 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
             local name = slot == "name" or IsCapitalized(token.t)
             if not (token.p or token.num or name) then
                 stats.unknown = stats.unknown + 1
+                -- Kalıbın %s'si dışındaki bilinmeyen sözcük cümlenin anlamını bozar ("bu mob hits zor");
+                -- %s'deki çoğunlukla bir yer ya da eşya adıdır ("crossroads tarafına git").
+                if not slot then stats.loose = stats.loose + 1 end
             end
             i = i + 1
         end
@@ -568,7 +581,8 @@ end
 -- Metni from dilinden to diline çevirir. Döner: çeviri (sözlükte hiçbir şey bulunamadıysa nil) ve
 -- kapsama (tanınan sözcüklerin oranı, 0-1; 1 ise her sözcük çevrildi) ve anlam listesi
 -- ({ {"dead", "ölü"}, ... }: çeviri yarım kaldığında cümle yerine gösterilebilir) ve tanınmayan
--- sözcük sayısı (adlar, sayılar ve bağlantılar sayılmaz; metin çözümlenmediyse nil).
+-- sözcük sayısı (adlar, sayılar ve bağlantılar sayılmaz; metin çözümlenmediyse nil) ve bunlardan
+-- kalıp boşluğu (%s) dışında kalanların sayısı.
 function Offline.Translate(text, from, to)
     if type(text) ~= "string" or not (IS_LANG[from] and IS_LANG[to]) then return nil, 0, {} end
     if from == to then return text, 1, {} end
@@ -576,12 +590,19 @@ function Offline.Translate(text, from, to)
     local protected, saved = Protect(text)
     local tokens, seps = Tokenize(protected)
     if #tokens == 0 then return nil, 0, {} end
-    local stats = { known = 0, unknown = 0, glosses = {} }
+    local stats = { known = 0, unknown = 0, loose = 0, glosses = {} }
     local body = Render(tokens, seps, 1, #tokens, from, to, true, stats)
-    if stats.known == 0 then return nil, 0, {}, stats.unknown end
+    if stats.known == 0 then return nil, 0, {}, stats.unknown, stats.loose end
     local result = Restore(seps[1] .. body .. seps[#tokens + 1], saved)
     for _, pair in ipairs(stats.glosses) do pair[1] = Restore(pair[1], saved) end
-    return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown
+    return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown, stats.loose
+end
+
+-- Çeviri cümle olarak kullanılabilir mi: kalıp boşluğu (%s) dışında bilinmeyen sözcük yok. Boşluktaki
+-- bilinmeyen sözcük bir addır ("gnoll camps nerede"); başka yerdeki cümleyi bozar ("bu mob hits zor").
+-- Kullanılamazsa giden mesaj olduğu gibi gider, gelen mesajda sözcük anlamları gösterilir.
+function Offline.Whole(loose)
+    return (loose or 0) == 0
 end
 
 -- Yazıya göre ipuçları: bu harfler başka dillerde pek geçmez.
@@ -600,7 +621,7 @@ function Offline.Detect(text, prefer)
     local best, bestScore, tied = nil, 0, {}
     for _, lang in ipairs(Offline.LANGS) do
         if (lang == "ru") == cyrillic then
-            local stats = { known = 0, unknown = 0, glosses = {} }
+            local stats = { known = 0, unknown = 0, loose = 0, glosses = {} }
             Render(tokens, seps, 1, #tokens, lang, lang, true, stats)
             local score = stats.known
             for _, letter in ipairs(HINTS[lang] or {}) do
@@ -617,15 +638,16 @@ function Offline.Detect(text, prefer)
     return best
 end
 
--- Gelen mesajı kullanıcının diline çevirir. Döner: çeviri, kaynak dil, kapsama, neden, anlam listesi.
+-- Gelen mesajı kullanıcının diline çevirir. Döner: çeviri, kaynak dil, kapsama, neden, anlam listesi,
+-- kalıp dışında kalan bilinmeyen sözcük sayısı.
 -- Çeviri yoksa nil ve neden: "same" = zaten sizin dilinizde, "unknown" = sözlükte yok.
 function Offline.Incoming(text, my)
     local from = Offline.Detect(text, my)
     if not from then return nil, nil, 0, "unknown", {} end
     if from == my then return nil, from, 0, "same", {} end
-    local result, coverage, glosses = Offline.Translate(text, from, my)
+    local result, coverage, glosses, _, loose = Offline.Translate(text, from, my)
     if not result then return nil, from, 0, "unknown", {} end
-    return result, from, coverage, nil, glosses
+    return result, from, coverage, nil, glosses, loose
 end
 
 -- Sözlüğün dökümü (/tf sözlük): lang dilindeki yazılışlar, to dilindeki karşılıklarıyla. Döner:

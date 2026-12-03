@@ -311,10 +311,11 @@ local function UseOffline() return OfflineAlways() or BridgeKnownDown() end
 TF.UseOffline = UseOffline
 
 -- Benim dilimden oyun diline: çeviri ve kapsama (0-1); sözlükte hiçbir şey yoksa nil.
--- Çevrimdışı çevirinin cümle olarak kullanılması için tanınması gereken sözcük oranı. Altında kalırsa
--- giden mesaj olduğu gibi gider, gelen mesajda yalnızca tanınan sözcüklerin anlamları gösterilir.
-local OFFLINE_FULL = 0.8
-
+-- Gelen çeviri cümle olarak kullanılabilir mi, Offline.Whole söyler; kullanılamazsa yalnızca tanınan
+-- sözcüklerin anlamları gösterilir. Giden mesajda ayrıca sözcüklerin en az OUTGOING_FULL'u tanınmalıdır:
+-- kendi mesajınızdaki bilinmeyen sözcük çoğunlukla bir ad değil, sözlükte olmayan bir sözcüktür
+-- ("kılıç satan var mı" -> "anyone selling kılıç" gönderilmez, mesaj yazıldığı gibi gider).
+local OUTGOING_FULL = 0.8
 local function OfflineToGame(text)
     if not (TF.Offline and DB) then return nil, 0 end
     return TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)
@@ -455,9 +456,9 @@ end
 local function ShowOffline(m, chatFrame)
     if not TF.Offline then return end
     local my = DB.offlineMy
-    local result, from, coverage, why, glosses = TF.Offline.Incoming(m.text, my)
+    local result, from, _, why, glosses, loose = TF.Offline.Incoming(m.text, my)
     local note = T("çevrimdışı")
-    if result and coverage < OFFLINE_FULL then
+    if result and not TF.Offline.Whole(loose) then
         -- Yarım çeviri yanlış anlaşılır: cümle yerine tanınan sözcüklerin anlamları gösterilir.
         local list = {}
         for _, pair in ipairs(glosses or {}) do list[#list + 1] = pair[1] .. " = " .. pair[2] end
@@ -576,11 +577,11 @@ end
 
 -- Blizzard bu bildirimi, komutlar işlendikten sonra ve metin okunmadan hemen önce yollar;
 -- kutuyu boşaltmak gönderimi iptal eder.
--- Çevrimdışı gönderim beklemesizdir: sözcüklerin çoğu (OFFLINE_FULL) çevrildiyse mesaj çevirisiyle,
--- değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
+-- Çevrimdışı gönderim beklemesizdir: çeviri cümle olarak kullanılabiliyorsa (Offline.Whole) mesaj
+-- çevirisiyle, değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
 local function OfflineSendable(text)
-    local result, coverage = OfflineToGame(text)
-    if result and coverage >= OFFLINE_FULL then return result end
+    local result, coverage, _, _, loose = OfflineToGame(text)
+    if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then return result end
     return nil
 end
 
@@ -588,8 +589,8 @@ end
 -- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
 -- mesaj bildirilmez.
 local function OfflineSend(box, text)
-    local result, coverage, _, unknown = OfflineToGame(text)
-    if result and coverage >= OFFLINE_FULL then
+    local result, coverage, _, unknown, loose = OfflineToGame(text)
+    if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
         box:SetText(result)                           -- oyun kutudakini gönderir
     elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= DB.offlineGame then
         Print(T("Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi."))
@@ -1059,54 +1060,6 @@ local function Toggle(key, label)
     Print(label .. ": " .. OnOff(DB[key]))
 end
 
--- /tf sözlük: çevrimdışı sözlüğün neleri çevirdiğini sohbete döker; /tf sözlük <sözcük> karşılığını arar.
--- Liste uzundur, bu yüzden bildirimle değil sohbete yazılır.
-local DICT_LINE, DICT_MATCHES = 220, 15
-
-local function DictionaryText(item)
-    local text = item[2] and (item[1] .. " = " .. item[2]) or item[1]
-    return (text:gsub("%%[s%d]", "..."):gsub("|", "||"))
-end
-
-local function DictionaryGroup(title, items)
-    local line = "|cffffd100" .. title .. ":|r "
-    local empty = #line
-    for _, item in ipairs(items) do
-        if #line > DICT_LINE then
-            DEFAULT_CHAT_FRAME:AddMessage(line)
-            line, empty = "", 0
-        end
-        line = line .. (#line > empty and " · " or "") .. DictionaryText({ item[1] })
-    end
-    if #line > empty then DEFAULT_CHAT_FRAME:AddMessage(line) end
-end
-
-local function ShowDictionary(query)
-    if not TF.Offline then return end
-    local list = TF.Offline.List(DB.offlineMy, DB.offlineGame, query)
-    local title = T("Çevrimdışı sözlük") .. " (" .. TF.LanguageName(DB.offlineMy) .. " > " .. TF.LanguageName(DB.offlineGame) .. "): "
-    if query and query ~= "" then
-        local found = {}
-        for _, group in ipairs({ list.phrases, list.nouns, list.templates, list.kept }) do
-            for _, item in ipairs(group) do found[#found + 1] = DictionaryText(item) end
-        end
-        if #found == 0 then
-            Print(T("Çevrimdışı sözlükte yok: ") .. query:gsub("|", "||"))
-            return
-        end
-        local extra = #found - DICT_MATCHES
-        for i = #found, DICT_MATCHES + 1, -1 do found[i] = nil end
-        PrintChat(title .. table.concat(found, " · ") .. (extra > 0 and (" · +" .. extra) or ""))
-        return
-    end
-    PrintChat(title .. #list.phrases .. T(" ifade, ") .. #list.nouns .. T(" isim, ") .. #list.templates .. T(" kalıp"))
-    DictionaryGroup(T("İfadeler"), list.phrases)
-    DictionaryGroup(T("İsimler (kalıplardaki ... yerine gelir)"), list.nouns)
-    DictionaryGroup(T("Kalıplar"), list.templates)
-    DictionaryGroup(T("Kısaltmalar (olduğu gibi kalır)"), list.kept)
-    DEFAULT_CHAT_FRAME:AddMessage(T("Bir sözcüğün karşılığı için: |cffffffff/tf sözlük portal|r"))
-end
-
 SLASH_TRANSLATEFOREVER1 = "/tf"
 SLASH_TRANSLATEFOREVER2 = "/translateforever"
 SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
@@ -1145,7 +1098,8 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
             Toggle("offlineAlways", T("Her zaman çevrimdışı çevir"))
         end
     elseif cmd == "sözlük" or cmd == "sozluk" or cmd == "dict" or cmd == "dictionary" then
-        ShowDictionary((msg or ""):match("^%s*%S+%s+(.-)%s*$"))
+        -- Sözlük penceresi (UI.lua); /tf sözlük <sözcük> aramayla açar.
+        if TF.ShowDictionary then TF.ShowDictionary((msg or ""):match("^%s*%S+%s+(.-)%s*$")) end
     elseif cmd == "test" then
         TF.Test()
     elseif cmd == "kare" or cmd == "frame" then

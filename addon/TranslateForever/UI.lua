@@ -192,7 +192,59 @@ local function Check(parent, text, key, tipLines)
     return check
 end
 
-TF.ui = { Label = Label, Panel = Panel, Button = Button, Check = Check, AddTip = AddTip }   -- Options.lua kullanır
+-- Çevrimdışı dil listesi: düğmenin altında açılır, seçilen dil ayara (offlineMy / offlineGame) kaydedilir.
+-- Liste dışında bir yere tıklamak ya da aynı düğmeye yeniden tıklamak listeyi kapatır.
+local languageMenu
+local function CloseLanguages()
+    if languageMenu then languageMenu:Hide() end
+end
+
+local function OpenLanguages(button, setting)
+    if not languageMenu then
+        local languages, ITEM = TF.Offline and TF.Offline.LANGS or {}, 20
+        local menu = Panel(UIParent, 0.95)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetSize(150, #languages * ITEM + 12)
+        menu:EnableMouse(true)
+        menu:Hide()
+        menu.items = {}
+        for i, code in ipairs(languages) do
+            local item = CreateFrame("Button", nil, menu)
+            item:SetSize(140, ITEM)
+            item:SetPoint("TOPLEFT", 5, -6 - (i - 1) * ITEM)
+            item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+            item.label = Label(item, "", FONT_SMALL)
+            item.label:SetPoint("LEFT", 8, 0)
+            item.code = code
+            item:SetScript("OnClick", TF.Safe(function(self)
+                menu:Hide()
+                TF.SetSetting(menu.setting, self.code)
+            end))
+            menu.items[i] = item
+        end
+        menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+        menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+        menu:SetScript("OnEvent", function(self)
+            if not (self:IsMouseOver() or (self.owner and self.owner:IsMouseOver())) then self:Hide() end
+        end)
+        languageMenu = menu
+    end
+    local menu = languageMenu
+    if menu:IsShown() and menu.owner == button then menu:Hide() return end
+    menu.setting, menu.owner = setting, button
+    local current = TF.GetSetting(setting)
+    for _, item in ipairs(menu.items) do
+        local name = TF.LanguageName(item.code)
+        item.label:SetText(item.code == current and ("|cffffd100> " .. name .. "|r") or ("   " .. name))
+    end
+    menu:SetScale(button:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
+    menu:Show()
+end
+
+TF.ui = { Label = Label, Panel = Panel, Button = Button, Check = Check, AddTip = AddTip,   -- Options.lua kullanır
+          OpenLanguages = OpenLanguages, CloseLanguages = CloseLanguages }
 
 --------------------------------------------------------------------------------------------
 -- Hazır mesaj çarkı. Tuşa basılı tutup fareyi mesaja doğru çekin ve bırakın; ya da tuşa basıp
@@ -765,6 +817,9 @@ local function Build()
     end
 
     Button(frame, T("Bağlantıyı dene"), 150, TF.Test):SetPoint("BOTTOMLEFT", MARGIN, 14)
+    local dictionary = Button(frame, T("Sözlük"), 110, function() TF.ShowDictionary() end)
+    dictionary:SetPoint("BOTTOM", 0, 14)
+    AddTip(dictionary, { T("Çevrimdışı sözlük"), T("Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."), "/tf sözlük  ·  /tf dict" })
     Button(frame, T("Masaüstü penceresi"), 170, function() TF.ToggleApp() end):SetPoint("BOTTOMRIGHT", -MARGIN, 14)
 
     frame:Hide()
@@ -818,6 +873,238 @@ end)
 function TranslateForever_OnAddonCompartmentClick()
     TF.ToggleWindow()
 end
+
+--------------------------------------------------------------------------------------------
+-- Çevrimdışı sözlük penceresi (/tf sözlük, /tf dict): kendi dilinizdeki yazılış ve oyun dilindeki
+-- karşılığı iki sütunda; bölümler, arama, dil seçimi. Satıra tıklamak karşılığı sohbet kutusuna yazar.
+--------------------------------------------------------------------------------------------
+local DICT_NAME = "TranslateForeverDictionary"
+local DICT_WIDTH, DICT_HEIGHT, DICT_ROWS, DICT_ROW = 560, 600, 16, 22
+local DICT_SECTIONS = {
+    { key = "phrases", title = "İfadeler", hint = "Hazır ifadeler: yazdığınız ifade, karşılığıyla değiştirilir." },
+    { key = "nouns", title = "İsimler", hint = "İsimler kalıplardaki ... yerine gelir; ekli hâlleri de tanınır (zindana, gruba)." },
+    { key = "templates", title = "Kalıplar", hint = "Kalıplarda ... yerine bir isim ya da ad gelir: ... lazım = need ..." },
+    { key = "kept", title = "Kısaltmalar", hint = "Kısaltmalar her dilde aynı yazılır; çeviride olduğu gibi kalır." },
+}
+local dict
+
+-- Kalıplardaki %s, %1, %2 "..." olarak gösterilir; | işareti sohbet kodu sayılmasın diye ikilenir.
+local function DictText(s)
+    return ((s or ""):gsub("%%[s%d]", "..."):gsub("|", "||"))
+end
+
+local function FillDictionary()
+    if not (dict and TF.Offline) then return end
+    local my, game = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame")
+    local list = TF.Offline.List(my, game, dict.query)
+    dict.myLanguage:SetText(T("Benim dilim: ") .. TF.LanguageName(my))
+    dict.gameLanguage:SetText(T("Oyun dili: ") .. TF.LanguageName(game))
+    dict.leftHeader:SetText(TF.LanguageName(my))
+    dict.rightHeader:SetText(my == game and "" or TF.LanguageName(game))
+
+    -- Aramada seçili bölümde sonuç yoksa sonucu olan ilk bölüme geçilir.
+    if dict.query ~= "" and #list[dict.section] == 0 then
+        for _, section in ipairs(DICT_SECTIONS) do
+            if #list[section.key] > 0 then dict.section = section.key break end
+        end
+    end
+    for _, tab in ipairs(dict.tabs) do
+        tab:SetText(T(tab.section.title) .. " (" .. #list[tab.section.key] .. ")")
+        if tab.section.key == dict.section then tab:LockHighlight() else tab:UnlockHighlight() end
+        if tab.section.key == dict.section then dict.hint:SetText(T(tab.section.hint)) end
+    end
+
+    local items = list[dict.section]
+    dict.items = items
+    dict.offset = math.max(0, math.min(dict.offset, #items - DICT_ROWS))
+    for i, row in ipairs(dict.rows) do
+        local item = items[dict.offset + i]
+        if item then
+            row.left:SetText(DictText(item[1]))
+            row.right:SetText(DictText(item[2]))
+            -- Tıklayınca sohbet kutusuna yazılan: karşılık (yoksa yazılışın kendisi); kalıplar yazılmaz.
+            row.put = dict.section ~= "templates" and (item[2] or item[1]) or false
+            row:Show()
+        else
+            row.put = false
+            row:Hide()
+        end
+    end
+    if #items == 0 then
+        dict.empty:SetText(dict.query ~= "" and (T("Sözlükte bulunamadı: ") .. DictText(dict.query)) or "")
+    else
+        dict.empty:SetText("")
+    end
+    local first = #items == 0 and 0 or dict.offset + 1
+    dict.position:SetText(first .. "-" .. math.min(dict.offset + DICT_ROWS, #items) .. " / " .. #items)
+    dict.previous:SetOn(dict.offset > 0)
+    dict.next:SetOn(dict.offset + DICT_ROWS < #items)
+end
+
+local function ScrollDictionary(delta)
+    dict.offset = dict.offset + delta
+    FillDictionary()
+end
+
+local function BuildDictionary()
+    dict = CreateFrame("Frame", DICT_NAME, UIParent, "PortraitFrameTemplate")
+    table.insert(UISpecialFrames, DICT_NAME)             -- Esc ile kapanır
+    dict:SetSize(DICT_WIDTH, DICT_HEIGHT)
+    dict:SetFrameStrata("HIGH")
+    dict:SetToplevel(true)
+    dict:SetClampedToScreen(true)
+    dict:SetMovable(true)
+    dict:EnableMouse(true)
+    dict:RegisterForDrag("LeftButton")
+    dict:SetScript("OnDragStart", dict.StartMoving)
+    dict:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = self:GetPoint(1)
+        TF.SetSetting("dictWindow", { point, relativePoint, x, y })
+    end)
+    dict:SetScript("OnHide", CloseLanguages)
+    dict:SetScale(TF.GetSetting("scale") or 1)
+    local saved = TF.GetSetting("dictWindow")
+    if type(saved) == "table" and saved[1] then
+        dict:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+    else
+        dict:SetPoint("CENTER")
+    end
+    if dict.SetTitle then dict:SetTitle(T("Çevrimdışı sözlük")) end
+    -- Şablonun başlık yazı tipinde "ş", "ğ", "İ" yok ("Çevrimd□ı"): başlık da sohbet yazı tipiyle çizilir.
+    local title = (dict.GetTitleText and dict:GetTitleText()) or (dict.TitleContainer and dict.TitleContainer.TitleText)
+    if title then ApplyFont(title, FONT) end
+    if dict.GetPortrait then dict:GetPortrait():SetTexture("Interface\\Icons\\INV_Misc_Book_09") end
+    dict.query, dict.section, dict.offset = "", "phrases", 0
+
+    Label(dict, T("Masaüstü programı olmadan çeviren, eklentinin içindeki sözlük"), FONT_SMALL, GREY):SetPoint("TOPLEFT", 64, -34)
+    local inner = DICT_WIDTH - 2 * MARGIN
+
+    -- Diller: tıklayınca dil listesi açılır; "Değiştir" iki dili yer değiştirir.
+    local languageTip = { T("Çevrimdışı çeviri dilleri"), T("Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir.") }
+    dict.myLanguage = Button(dict, "", 200, function(self) OpenLanguages(self, "offlineMy") end)
+    dict.myLanguage:SetPoint("TOPLEFT", MARGIN, -62)
+    AddTip(dict.myLanguage, languageTip)
+    dict.gameLanguage = Button(dict, "", 200, function(self) OpenLanguages(self, "offlineGame") end)
+    dict.gameLanguage:SetPoint("LEFT", dict.myLanguage, "RIGHT", 4, 0)
+    AddTip(dict.gameLanguage, languageTip)
+    local swap = Button(dict, T("Değiştir"), inner - 408, function()
+        local my, game = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame")
+        TF.SetSetting("offlineMy", game)
+        TF.SetSetting("offlineGame", my)
+    end)
+    swap:SetPoint("LEFT", dict.gameLanguage, "RIGHT", 4, 0)
+    AddTip(swap, { T("Değiştir"), T("Benim dilim ile oyun dilini yer değiştirir.") })
+
+    -- Arama: iki dilin yazılışlarında aranır, aksan ve büyük harf fark etmez.
+    Label(dict, T("Ara:"), FONT, WHITE):SetPoint("TOPLEFT", MARGIN, -104)
+    local search = CreateFrame("EditBox", nil, dict, "InputBoxTemplate")
+    search:SetAutoFocus(false)
+    search:SetSize(inner - 52, 26)
+    search:SetPoint("TOPLEFT", MARGIN + 46, -98)
+    search:SetFont(ChatFontNormal:GetFont(), FONT, "")
+    search:SetMaxLetters(60)
+    search:SetScript("OnTextChanged", TF.Safe(function(self)
+        dict.query = (self:GetText() or ""):match("^%s*(.-)%s*$")
+        dict.offset = 0
+        FillDictionary()
+    end))
+    search:SetScript("OnEscapePressed", search.ClearFocus)
+    search:SetScript("OnEnterPressed", search.ClearFocus)
+    AddTip(search, { T("Ara"), T("Kendi dilinizde ya da oyun dilinde yazın: lazım, portal, bye...") })
+    dict.search = search
+
+    -- Bölümler
+    local gap = 4
+    local tabWidth = (inner - gap * (#DICT_SECTIONS - 1)) / #DICT_SECTIONS
+    dict.tabs = {}
+    for i, section in ipairs(DICT_SECTIONS) do
+        local tab = Button(dict, "", tabWidth, function()
+            dict.section, dict.offset = section.key, 0
+            FillDictionary()
+        end)
+        tab.section = section
+        tab:SetPoint("TOPLEFT", MARGIN + (i - 1) * (tabWidth + gap), -134)
+        dict.tabs[i] = tab
+    end
+    dict.hint = Label(dict, "", FONT_SMALL, GREY)
+    dict.hint:SetPoint("TOPLEFT", MARGIN + 2, -166)
+    dict.hint:SetWidth(inner)
+
+    -- Liste: iki sütun, fare tekerleğiyle kayar
+    local top, half = -190, inner / 2
+    dict.leftHeader = Label(dict, "", FONT_SMALL)
+    dict.leftHeader:SetPoint("TOPLEFT", MARGIN + 6, top)
+    dict.rightHeader = Label(dict, "", FONT_SMALL)
+    dict.rightHeader:SetPoint("TOPLEFT", MARGIN + half + 6, top)
+    local box = Panel(dict, 0.5)
+    box:SetPoint("TOPLEFT", MARGIN - 4, top - 16)
+    box:SetSize(inner + 8, DICT_ROWS * DICT_ROW + 8)
+    box:EnableMouseWheel(true)
+    box:SetScript("OnMouseWheel", function(_, delta) ScrollDictionary(-delta * 3) end)
+    dict.rows = {}
+    for i = 1, DICT_ROWS do
+        local row = CreateFrame("Button", nil, box)
+        row:SetSize(inner, DICT_ROW)
+        row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * DICT_ROW)
+        local stripe = row:CreateTexture(nil, "BACKGROUND")
+        stripe:SetAllPoints()
+        stripe:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0)
+        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        row.left = Label(row, "", FONT, WHITE)
+        row.left:SetPoint("LEFT", 6, 0)
+        row.left:SetWidth(half - 12)
+        row.left:SetWordWrap(false)
+        row.right = Label(row, "", FONT, GREEN)
+        row.right:SetPoint("LEFT", half + 2, 0)
+        row.right:SetWidth(half - 12)
+        row.right:SetWordWrap(false)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) ScrollDictionary(-delta * 3) end)
+        row:SetScript("OnClick", TF.Safe(function(self)
+            if self.put then TF.PutInChat(self.put) end
+        end))
+        AddTip(row, function(self)
+            local lines = { self.left:GetText() or "" }
+            if (self.right:GetText() or "") ~= "" then lines[2] = "|cff66dd66" .. self.right:GetText() .. "|r" end
+            lines[#lines + 1] = self.put and T("Tık: sohbet kutusuna yaz") or T("Kalıp: ... yerine bir isim yazın")
+            return lines
+        end)
+        dict.rows[i] = row
+    end
+    dict.empty = Label(box, "", FONT, GREY)
+    dict.empty:SetPoint("TOP", 0, -24)
+
+    -- Sayfa düğmeleri
+    dict.previous = Button(dict, "<", 34, function() ScrollDictionary(-DICT_ROWS) end)
+    dict.previous:SetPoint("BOTTOMLEFT", MARGIN, 14)
+    AddTip(dict.previous, { T("Önceki sayfa") })
+    dict.next = Button(dict, ">", 34, function() ScrollDictionary(DICT_ROWS) end)
+    dict.next:SetPoint("LEFT", dict.previous, "RIGHT", 4, 0)
+    AddTip(dict.next, { T("Sonraki sayfa") })
+    dict.position = Label(dict, "", FONT_SMALL, GREY)
+    dict.position:SetPoint("LEFT", dict.next, "RIGHT", 8, 0)
+    Label(dict, T("Tık: sohbet kutusuna yaz  ·  Tekerlek: kaydır"), FONT_SMALL, GREY):SetPoint("BOTTOMRIGHT", -MARGIN, 20)
+    dict:Hide()
+end
+
+-- /tf sözlük [arama]: pencereyi açar (aramayla) ya da kapatır.
+function TF.ShowDictionary(query)
+    if not dict then BuildDictionary() end
+    query = query and query:match("^%s*(.-)%s*$") or ""
+    if query == "" and dict:IsShown() then
+        dict:Hide()
+        return
+    end
+    dict.search:SetText(query)                       -- OnTextChanged listeyi doldurur
+    dict.query, dict.offset = query, 0
+    FillDictionary()
+    dict:Show()
+end
+
+TF.On("settings", function()
+    if dict and dict:IsShown() then FillDictionary() end
+end)
 
 --------------------------------------------------------------------------------------------
 -- Sohbet çubuğu: sohbet sekmelerinin yanında "Çeviri" sekmesi ve "Hazır" düğmesi

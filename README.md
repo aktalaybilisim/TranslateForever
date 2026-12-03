@@ -99,7 +99,9 @@ için yollar.
    çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
    dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
    klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
-   antivirüs ilk çalıştırmada uyarı verebilir.
+   antivirüs ilk çalıştırmada uyarı verebilir. Programın penceresine sağ tıklayıp
+   **Masaüstüne ve Başlat menüsüne kısayol ekle** seçerseniz kapattıktan sonra oradan açarsınız;
+   **Windows açılınca başlat** seçeneği de onu her açılışta arka planda başlatır.
 4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
    "Bağlantı çalışıyor" bildirimi çıkmalı.
 
@@ -164,8 +166,8 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
 | `/tf offline` | Her zaman çevrimdışı çevir (açar/kapatır) |
 | `/tf offline tr en` | Çevrimdışı çeviri dilleri: benim dilim, oyun dili |
-| `/tf sözlük` | Çevrimdışı sözlüğün çevirdiği ifadeleri sohbete listeler |
-| `/tf sözlük <sözcük>` | Sözlükte bir sözcüğü ya da ifadeyi arar, karşılığını gösterir |
+| `/tf sözlük` ya da `/tf dict` | Çevrimdışı sözlük penceresini açar/kapatır |
+| `/tf sözlük <sözcük>` | Sözlük penceresini o sözcüğün aramasıyla açar (`/tf dict portal`) |
 
 ## Çevrimdışı çeviri
 
@@ -177,15 +179,21 @@ bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri
 - **Ne zaman:** masaüstü programı yanıt vermediğinde kendiliğinden. Options > AddOns >
   TranslateForever sayfasında **Her zaman çevrimdışı çevir** işaretlenirse (ya da `/tf offline`)
   masaüstü programı hiç kullanılmaz.
-- **Diller:** aynı sayfadaki **Benim dilim** ve **Oyun dili** düğmeleri (tıkladıkça sıradaki dile
-  geçer) ya da `/tf offline tr en`. Bu diller yalnızca çevrimdışı çeviri içindir; masaüstü
-  programının dilleri kendi Ayarlar penceresindedir.
+- **Diller:** aynı sayfadaki **Benim dilim** ve **Oyun dili** düğmeleri (tıklayınca dil listesi
+  açılır) ya da `/tf offline tr en`. Bu diller yalnızca çevrimdışı çeviri içindir; masaüstü
+  programının dilleri kendi Ayarlar penceresindedir. Sözlük 8 dilin her ikilisinde çalışır
+  (`/tf offline de en`: Almanca yazıp İngilizce gönderir).
+- **Sözlük penceresi:** `/tf sözlük` (İngilizce arayüzde `/tf dict`) ya da ana penceredeki
+  **Sözlük** düğmesi. Sol sütunda kendi dilinizdeki yazılış, sağda oyun dilindeki karşılığı;
+  İfadeler, İsimler, Kalıplar ve Kısaltmalar bölümleri; iki dilde arama; dilleri değiştirme.
+  Bir satıra tıklamak karşılığı sohbet kutusuna yazar.
 - **Gelen mesaj:** `[TR]` bağlantısına tıklayınca mesajın dili tahmin edilir ve çevirisi sohbete
-  `(çevrimdışı ES>TR)` notuyla yazılır. Sözcüklerin en az %80'i sözlükteyse cümle çevrilir;
-  değilse yanlış bir cümle yerine yalnızca tanınan sözcüklerin anlamları yazılır
-  (`dead = ölü, quest = görev`).
-- **Giden mesaj (Shift+Enter):** sözcüklerin en az %80'i sözlükteyse mesaj çevirisiyle gider;
-  değilse yazdığınız gibi gider (yarım yamalak bir karışım gönderilmez). Adlar sayılmaz.
+  `(çevrimdışı ES>TR)` notuyla yazılır. Cümlede sözlüğün bilmediği bir sözcük varsa (yer ve eşya
+  adları sayılmaz: "where are the gnoll camps" → "gnoll kamp nerede") yanlış bir cümle yerine
+  yalnızca tanınan sözcüklerin anlamları yazılır (`dead = ölü, quest = görev`).
+- **Giden mesaj (Shift+Enter):** sözcüklerin en az %80'i sözlükteyse ve bilinmeyen sözcük yoksa
+  mesaj çevirisiyle gider; değilse yazdığınız gibi gider (yarım yamalak bir karışım gönderilmez).
+  Büyük harfle başlayan adlar sayılmaz.
 - **Hazır mesajlar:** çevrimdışıyken sohbet kutusuna konur; Enter size kalır (eklentiler sohbete
   kendi başına mesaj gönderemez).
 
@@ -251,11 +259,11 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-windows-1.5.3.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.5.4.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.3.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.4.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.

@@ -27,6 +27,7 @@ sys.path.insert(0, APP_DIR)
 import bridge  # noqa: E402
 import i18n  # noqa: E402
 import settings  # noqa: E402
+import shortcut  # noqa: E402
 import translator  # noqa: E402
 from i18n import tr  # noqa: E402
 from translator import TranslationError, Translator  # noqa: E402
@@ -62,8 +63,10 @@ TITLE_FONT, BODY_FONT = "Palatino Linotype", "Segoe UI"
 
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
 STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
+SHORTCUT_LABEL = "Masaüstüne ve Başlat menüsüne kısayol ekle"
 MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
-               "Ayar dosyasını aç", None, STARTUP_LABEL, "Gizle (arka planda çalışır)", "Tamamen kapat")
+               "Ayar dosyasını aç", None, STARTUP_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
+               "Tamamen kapat")
 
 # Windows açılışında başlatma: kullanıcının "Run" kaydı (yönetici izni gerekmez). Bu yolla başlayan
 # köprü gizli bekler; oyun penceresi bulununca görünür, oyun kapanınca yine gizlenir.
@@ -81,6 +84,16 @@ def startup_command() -> str:
     if os.path.exists(pythonw):
         python = pythonw
     return f'"{python}" "{os.path.abspath(__file__)}" {WITH_GAME_ARG}'
+
+
+def shortcut_target() -> tuple[str, str, str]:
+    """Kısayolun açacağı: program, argümanlar ve simge (exe ya da kaynaktan çalışırken pythonw)."""
+    if getattr(sys, "frozen", False):
+        exe = os.path.abspath(sys.executable)
+        return exe, "", exe
+    python = sys.executable
+    pythonw = os.path.join(os.path.dirname(python), "pythonw.exe")
+    return (pythonw if os.path.exists(pythonw) else python), f'"{os.path.abspath(__file__)}"', ""
 
 
 def startup_enabled() -> bool:
@@ -338,8 +351,9 @@ class App:
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
         self.menu.add_checkbutton(label=tr(MENU_LABELS[6]), variable=self.startup_var, command=self._toggle_startup)
-        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self.quit)
+        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self.quit)
         for widget in (self.log, header, title, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
@@ -433,6 +447,19 @@ class App:
             return
         self._write([(tr("Windows açılınca başlayacak; oyun açılınca pencere görünür.") if want
                       else tr("Windows açılışından kaldırıldı."), "note")])
+
+    def _create_shortcuts(self):
+        """Program kapatılınca yeniden açmak için masaüstüne ve Başlat menüsüne kısayol koyar.
+        Klasör taşındıysa yeniden seçmek kısayolu yeni yere günceller."""
+        target, arguments, icon = shortcut_target()
+        try:
+            shortcut.create(target, arguments, ROOT_DIR, icon, "TranslateForever")
+        except OSError:
+            logging.exception("Kısayol oluşturulamadı")
+            self._write([(tr("Kısayol oluşturulamadı."), "error")])
+            return
+        self._write([(tr("Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. "
+                         "Programı kapattıktan sonra oradan açabilirsiniz."), "note")])
 
     def hide(self):
         self.hidden = True

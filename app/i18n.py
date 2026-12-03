@@ -28,6 +28,10 @@ EN = {
         "It will start with Windows; the window shows up when the game starts.",
     "Windows açılışından kaldırıldı.": "Removed from Windows startup.",
     "Windows başlangıç ayarı değiştirilemedi.": "Could not change the Windows startup setting.",
+    "Masaüstüne ve Başlat menüsüne kısayol ekle": "Add shortcuts to the desktop and Start menu",
+    "Kısayol oluşturulamadı.": "Could not create the shortcuts.",
+    "Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. Programı kapattıktan sonra oradan açabilirsiniz.":
+        "Shortcuts added: TranslateForever on the desktop and in the Start menu. Open the program from there after closing it.",
     "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
     "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
     "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer.":
