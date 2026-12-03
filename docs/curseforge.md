@@ -53,6 +53,7 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 - Click `[TR]` on an incoming message: its language is detected and the translation is written into chat, marked `(offline ES>EN)`. If a word is not in the dictionary (place and item names aside: "where are the gnoll camps" -> "gnoll kamp nerede"), you get the meanings of the known words instead of a broken sentence (`dead = tot, quest = Quest`).
 - Shift+Enter: if at least 80% of the words are known and none is unknown, the message is sent translated. Otherwise it is sent as you typed it, so no half-translated mix goes out. Names do not count.
 - The dictionary knows phrases, not every word, and fixes word order with patterns ("need tank" <-> "tank lazım"). For free conversation the desktop program (Google or AI) translates much better.
+- See everything it knows in the dictionary window: `/tf dict` or the **Dictionary** button in the TranslateForever window. Search in both languages, switch languages, click a row to put it in the chat box.
 
 ## Setup
 
@@ -112,7 +113,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 **TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın, çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
-Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`). Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
+Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`); neleri bildiğini `/tf sözlük` penceresinde görebilirsiniz. Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 
 Günlük konuşma gibi çeviri için console.groq.com adresinden ücretsiz bir Groq anahtarı alıp köprünün **Ayarlar** penceresinde **Groq** servisine yapıştırabilirsiniz; adım adım anlatım GitHub deposundaki README'de.
 
