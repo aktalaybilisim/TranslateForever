@@ -23,7 +23,9 @@ for _, lang in ipairs(Offline.LANGS) do IS_LANG[lang] = true end
 Offline.IS_LANG = IS_LANG
 
 local MAX_SLOT = 4                  -- kalıptaki %s en fazla bu kadar sözcük alır
-local SLOT = true                   -- kalıp parçalarında %s'nin yeri
+-- Kalıp parçalarında boşluğun yeri sayıdır: %s ve %1 -> 1, %2 -> 2. İki boşluklu kalıpta diller
+-- sözcük sırasını değiştirebilir: "need %1 for %2" <-> "%2 için %1 lazım".
+local function IsSlot(part) return type(part) == "number" end
 local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 --------------------------------------------------------------------------------------------
@@ -57,10 +59,31 @@ local function IsCapitalized(word)
     return first ~= nil and (first:find("^[A-Z]") ~= nil or UPPER[first] == true)
 end
 
+local function AsciiLower(c) return string.char(c:byte() + 32) end
 local function Fold(s)
-    return ((s:gsub(UTF8_CHAR, FOLD)):gsub("[A-Z]", string.lower))
+    return ((s:gsub(UTF8_CHAR, FOLD)):gsub("[A-Z]", AsciiLower))
 end
 Offline.Fold = Fold
+
+-- Küçük harfin büyüğü (cümle başı için): aksanlı, Türkçe ve Kiril harfler. ASCII harfler baytla
+-- büyütülür. Türkçede "i"nin büyüğü "İ"dir; onu Capitalize hedef dile bakarak seçer.
+local TO_UPPER = { ["ı"] = "I" }
+do
+    local lower, upper = {}, {}
+    for c in ("àáâãäåçèéêëìíîïñòóôõöùúûüÿğşæœ"):gmatch(UTF8_CHAR) do lower[#lower + 1] = c end
+    for c in ("ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜŸĞŞÆŒ"):gmatch(UTF8_CHAR) do upper[#upper + 1] = c end
+    for i, c in ipairs(lower) do TO_UPPER[c] = upper[i] end
+    local function utf8(cp) return string.char(0xC0 + math.floor(cp / 64), 0x80 + cp % 64) end
+    for cp = 0x430, 0x44F do TO_UPPER[utf8(cp)] = utf8(cp - 0x20) end        -- Kiril küçük harf -> büyük
+    TO_UPPER[utf8(0x451)] = utf8(0x401)                                     -- ё -> Ё
+end
+
+-- Aksanları koruyarak küçültür ("Üç" -> "üç"); sadeleşince aynı olan iki yazılışı ayırmak için.
+local TO_LOWER = { ["İ"] = "i" }
+for lower, upper in pairs(TO_UPPER) do if upper ~= "I" then TO_LOWER[upper] = lower end end
+local function Lower(s)
+    return ((s:gsub(UTF8_CHAR, TO_LOWER)):gsub("[A-Z]", AsciiLower))
+end
 
 -- Sohbet yazımını sadeleştirir: uzatılmış harfler ("invvvv", "plsss", "nooo") ve "lf1m/lf2m" -> "lfm".
 local function Normalize(k)
@@ -193,9 +216,9 @@ local function SplitVariants(s)
 end
 
 local function Words(variant)
-    local tokens = Tokenize((variant:gsub("%%s", "\1S\1")))
+    local tokens = Tokenize((variant:gsub("%%s", "\1S1\1"):gsub("%%(%d)", "\1S%1\1")))
     local words = {}
-    for i, token in ipairs(tokens) do words[i] = token.p and SLOT or token.k end
+    for i, token in ipairs(tokens) do words[i] = token.p and tonumber(token.t:match("%d")) or token.k end
     return words
 end
 
@@ -220,12 +243,18 @@ local function Build()
             for _, variant in ipairs(variants) do
                 local words = Words(variant)
                 local key = lang .. "\0" .. table.concat(words, " ")
-                if #words > 0 and not seen[key] then             -- aynı dilde ilk kavram kazanır
-                    seen[key] = true
+                local first = seen[key]
+                -- Sadeleşince aynı olan, başka kavramdaki tek sözcük ("üç" ve Undercity'nin "uc"su)
+                -- ayrıca kaydedilir; sözcük nasıl yazıldıysa o kavram seçilir (FixedAt).
+                local twin = first and first.concept ~= concept and #words == 1 and first.spelling ~= variant
+                if #words > 0 and (not first or twin) then       -- aynı dilde ilk kavram kazanır
                     local list = fixed[lang][words[1]] or {}
                     fixed[lang][words[1]] = list
-                    list[#list + 1] = { words = words, concept = concept, order = #list }
-                    if concept.n and #words == 1 and words[1] ~= SLOT then
+                    local entry = { words = words, concept = concept, order = #list, spelling = variant }
+                    seen[key] = first or entry
+                    if twin then first.exact, entry.exact = first.spelling, variant end
+                    list[#list + 1] = entry
+                    if concept.n and #words == 1 and not IsSlot(words[1]) then
                         local word = words[1]
                         stems[lang][word] = stems[lang][word] or concept
                         local last = word:match(UTF8_CHAR .. "$")
@@ -246,7 +275,7 @@ local function Build()
             for _, variant in ipairs(variants) do
                 local parts = Words(variant)
                 local entry = { parts = parts, template = template }
-                if parts[1] == SLOT then
+                if IsSlot(parts[1]) then
                     table.insert(slotFirst[lang], entry)
                 elseif #parts > 0 then
                     local list = byFirst[lang][parts[1]] or {}
@@ -352,9 +381,14 @@ end
 local function FixedAt(lang, tokens, i, b)
     local token = tokens[i]
     if token.p then return 0 end
+    local lower, twin
     for _, entry in ipairs(fixed[lang][token.k] or {}) do
         local n = #entry.words
-        if i + n - 1 <= b then
+        if entry.exact then                              -- ikizi olan sözcük: yazılışı tutan seçilir
+            lower = lower or Lower(token.t)
+            if lower == entry.exact then return 1, entry end
+            twin = twin or entry
+        elseif i + n - 1 <= b then
             local ok = true
             for w = 2, n do
                 local other = tokens[i + w - 1]
@@ -363,6 +397,7 @@ local function FixedAt(lang, tokens, i, b)
             if ok then return n, entry end
         end
     end
+    if twin then return 1, twin end                      -- hiçbiri tutmadı: ilk kavram
     local concept = StemOf(lang, token)
     if concept then
         concept.stemEntry = concept.stemEntry or { words = { token.k }, concept = concept }
@@ -394,47 +429,55 @@ local function SlotOk(lang, tokens, a, b)
     return true, clean
 end
 
-local function LiteralsAt(tokens, pos, parts, from, n)
-    for p = from, #parts do
-        local token = tokens[pos]
-        if pos > n or token.p or token.k ~= parts[p] then return nil end
-        pos = pos + 1
-    end
-    return pos - 1
-end
-
--- Kalıp i. sözcükte eşleşirse: bitiş, %s başı, %s sonu
-local function TemplateAt(lang, tokens, i, n, parts)
-    local pos = i
-    for p, part in ipairs(parts) do
-        if part == SLOT then
-            -- Önce bilinmeyen sözcük içermeyen en uzun %s, yoksa en uzun uygun %s
-            local fallback
-            for len = math.min(MAX_SLOT, n - pos + 1), 1, -1 do
-                local ok, clean = SlotOk(lang, tokens, pos, pos + len - 1)
-                if ok then
-                    local last = LiteralsAt(tokens, pos + len, parts, p + 1, n)
-                    if last and last >= pos + len - 1 then
-                        if clean then return last, pos, pos + len - 1 end
-                        fallback = fallback or { last, pos, pos + len - 1 }
-                    end
-                end
-            end
-            if fallback then return fallback[1], fallback[2], fallback[3] end
-            return nil
-        end
+-- parts[p..] pos. sözcükten başlayarak eşleşirse: bitiş, boşluklar ({ [numara] = { baş, son } }) ve
+-- boşlukların hepsi bilinmeyen sözcüksüz mü. Her boşlukta önce bilinmeyen sözcük içermeyen en uzun
+-- seçenek, yoksa en uzun uygun seçenek alınır.
+local function PartsAt(lang, tokens, pos, n, parts, p)
+    local part = parts[p]
+    if part == nil then return pos - 1, {}, true end
+    if not IsSlot(part) then
         local token = tokens[pos]
         if pos > n or token.p or token.k ~= part then return nil end
-        pos = pos + 1
+        return PartsAt(lang, tokens, pos + 1, n, parts, p + 1)
     end
-    return nil                                           -- %s içermeyen kalıp kullanılmaz
+    local fallback
+    for len = math.min(MAX_SLOT, n - pos + 1), 1, -1 do
+        local ok, clean = SlotOk(lang, tokens, pos, pos + len - 1)
+        if ok then
+            local last, slots, restClean = PartsAt(lang, tokens, pos + len, n, parts, p + 1)
+            if last then
+                slots[part] = { pos, pos + len - 1 }
+                if clean and restClean then return last, slots, true end
+                fallback = fallback or { last, slots }
+            end
+        end
+    end
+    if fallback then return fallback[1], fallback[2], false end
+    return nil
 end
 
-local function Capitalize(form, original)
-    if original:find("^[A-Z]") and form:find("^[a-z]") then
-        return form:sub(1, 1):upper() .. form:sub(2)
+-- Kalıp i. sözcükte eşleşirse: bitiş ve boşluklar ({ [numara] = { baş, son } })
+local function TemplateAt(lang, tokens, i, n, parts)
+    local last, slots = PartsAt(lang, tokens, i, n, parts, 1)
+    if not (last and next(slots)) then return nil end    -- %s içermeyen kalıp kullanılmaz
+    return last, slots
+end
+
+-- Asıl sözcük büyük harfle başlıyorsa çevirinin ilk harfini de büyütür. İki tarafta da ASCII dışı
+-- harfler tanınır ("Özür dilerim" -> "Sorry", "Sorry" -> "Özür dilerim", "Good game" -> "İyi oyundu").
+local function Capitalize(form, original, lang)
+    if not IsCapitalized(original) then return form end
+    local first = form:match("^" .. UTF8_CHAR)
+    if not first then return form end
+    local upper
+    if lang == "tr" and first == "i" then
+        upper = "İ"
+    elseif first:find("^[a-z]$") then
+        upper = string.char(first:byte() - 32)
+    else
+        upper = TO_UPPER[first]
     end
-    return form
+    return upper and (upper .. form:sub(#first + 1)) or form
 end
 
 local function Source(tokens, seps, a, b)
@@ -462,26 +505,32 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
     while i <= b do
         local sep = (#out == 0) and "" or seps[i]
         local fixedLen, fixedEntry = FixedAt(from, tokens, i, b)
-        local best, slotA, slotB, template
+        local best, bestSlots, template
         if templates and not tokens[i].p then
             local candidates = { byFirst[from][tokens[i].k] or {}, slotFirst[from] }
             for _, list in ipairs(candidates) do
                 for _, entry in ipairs(list) do
-                    local last, sa, sb = TemplateAt(from, tokens, i, b, entry.parts)
+                    local last, slots = TemplateAt(from, tokens, i, b, entry.parts)
                     if last and (not best or last > best) then
-                        best, slotA, slotB, template = last, sa, sb, entry.template
+                        best, bestSlots, template = last, slots, entry.template
                     end
                 end
             end
         end
         if best and best - i + 1 > fixedLen and template.out[to] then
-            local inner = Render(tokens, seps, slotA, slotB, from, to, false, stats, template.name and "name" or "slot")
-            if slotA > i then                            -- "wts [Copper Bar]": %s'den önceki "[" kalır
-                inner = (seps[slotA]:gsub("%s", "")) .. inner
+            local inner, slotWords = {}, 0
+            for number, range in pairs(bestSlots) do
+                local slotA, slotB = range[1], range[2]
+                local text = Render(tokens, seps, slotA, slotB, from, to, false, stats, template.name and "name" or "slot")
+                if slotA > i then                        -- "wts [Copper Bar]": %s'den önceki "[" kalır
+                    text = (seps[slotA]:gsub("%s", "")) .. text
+                end
+                inner[number] = text
+                slotWords = slotWords + (slotB - slotA + 1)
             end
-            local form = template.out[to]:gsub("%%s", function() return inner end)
-            out[#out + 1] = sep .. Capitalize(form, tokens[i].t)
-            stats.known = stats.known + (best - i + 1) - (slotB - slotA + 1)
+            local form = template.out[to]:gsub("%%([s%d])", function(c) return inner[tonumber(c) or 1] or "" end)
+            out[#out + 1] = sep .. Capitalize(form, tokens[i].t, to)
+            stats.known = stats.known + (best - i + 1) - slotWords
             i = best + 1
         elseif fixedLen > 0 and (fixedEntry.concept.drop or fixedEntry.concept.out[to] == "-") then
             -- "the", "der", "le"... ya da hedef dilde karşılığı olmayan sözcük ("-"): çeviride atılır
@@ -493,7 +542,7 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
             stats.known = stats.known + fixedLen
             i = i + fixedLen
         elseif fixedLen > 0 and fixedEntry.concept.out[to] then
-            local form = Capitalize(fixedEntry.concept.out[to], tokens[i].t)
+            local form = Capitalize(fixedEntry.concept.out[to], tokens[i].t, to)
             Gloss(stats, Source(tokens, seps, i, i + fixedLen - 1), form)
             out[#out + 1] = sep .. form
             stats.known = stats.known + fixedLen
@@ -518,7 +567,8 @@ end
 --------------------------------------------------------------------------------------------
 -- Metni from dilinden to diline çevirir. Döner: çeviri (sözlükte hiçbir şey bulunamadıysa nil) ve
 -- kapsama (tanınan sözcüklerin oranı, 0-1; 1 ise her sözcük çevrildi) ve anlam listesi
--- ({ {"dead", "ölü"}, ... }: çeviri yarım kaldığında cümle yerine gösterilebilir).
+-- ({ {"dead", "ölü"}, ... }: çeviri yarım kaldığında cümle yerine gösterilebilir) ve tanınmayan
+-- sözcük sayısı (adlar, sayılar ve bağlantılar sayılmaz; metin çözümlenmediyse nil).
 function Offline.Translate(text, from, to)
     if type(text) ~= "string" or not (IS_LANG[from] and IS_LANG[to]) then return nil, 0, {} end
     if from == to then return text, 1, {} end
@@ -528,10 +578,10 @@ function Offline.Translate(text, from, to)
     if #tokens == 0 then return nil, 0, {} end
     local stats = { known = 0, unknown = 0, glosses = {} }
     local body = Render(tokens, seps, 1, #tokens, from, to, true, stats)
-    if stats.known == 0 then return nil, 0, {} end
+    if stats.known == 0 then return nil, 0, {}, stats.unknown end
     local result = Restore(seps[1] .. body .. seps[#tokens + 1], saved)
     for _, pair in ipairs(stats.glosses) do pair[1] = Restore(pair[1], saved) end
-    return result, stats.known / (stats.known + stats.unknown), stats.glosses
+    return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown
 end
 
 -- Yazıya göre ipuçları: bu harfler başka dillerde pek geçmez.
@@ -576,4 +626,47 @@ function Offline.Incoming(text, my)
     local result, coverage, glosses = Offline.Translate(text, from, my)
     if not result then return nil, from, 0, "unknown", {} end
     return result, from, coverage, nil, glosses
+end
+
+-- Sözlüğün dökümü (/tf sözlük): lang dilindeki yazılışlar, to dilindeki karşılıklarıyla. Döner:
+-- { phrases, nouns, templates, kept }, her öğe { yazılış, karşılık }; karşılık yoksa nil (kısaltmalar
+-- olduğu gibi kalır). query verilirse yalnızca onu içerenler döner: iki dilin her yazılışında aranır
+-- ve lang dilinde eşleşen yazılış gösterilir ("kaçtım" -> { "kaçtım", "gotta go" }).
+function Offline.List(lang, to, query)
+    local list = { phrases = {}, nouns = {}, templates = {}, kept = {} }
+    if not (IS_LANG[lang] and IS_LANG[to]) then return list end
+    Build()
+    query = query and Fold(query) or ""
+    local function Matches(variant) return query == "" or Fold(variant):find(query, 1, true) ~= nil end
+    local seen = {}
+    local function Add(into, entry)
+        if entry.drop then return end
+        local target = entry.out[to]
+        if entry.keep or target == "-" or lang == to then target = nil end
+        local own, found = SplitVariants(entry[lang] or entry.all), {}
+        for _, variant in ipairs(own) do
+            if variant ~= "-" and Matches(variant) then
+                found[#found + 1] = variant
+                if not entry.keep then break end                 -- kısaltmaların her biri ayrı sözcüktür
+            end
+        end
+        if #found == 0 and query ~= "" and own[1] and own[1] ~= "-" then
+            for _, variant in ipairs(SplitVariants(entry[to] or entry.all)) do   -- karşı dilde aranmış olabilir
+                if Matches(variant) then found[1] = own[1] break end
+            end
+        end
+        for _, variant in ipairs(found) do
+            local key = Fold(variant)
+            if not seen[key] then                                -- aynı yazılışta ilk kavram kazanır
+                seen[key] = true
+                into[#into + 1] = { variant, target }
+            end
+        end
+    end
+    local data = TranslateForeverOfflineData or { phrases = {}, templates = {} }
+    for _, concept in ipairs(data.phrases) do
+        Add(concept.keep and list.kept or concept.n and list.nouns or list.phrases, concept)
+    end
+    for _, template in ipairs(data.templates) do Add(list.templates, template) end
+    return list
 end

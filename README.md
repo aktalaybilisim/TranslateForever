@@ -164,6 +164,8 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
 | `/tf offline` | Her zaman çevrimdışı çevir (açar/kapatır) |
 | `/tf offline tr en` | Çevrimdışı çeviri dilleri: benim dilim, oyun dili |
+| `/tf sözlük` | Çevrimdışı sözlüğün çevirdiği ifadeleri sohbete listeler |
+| `/tf sözlük <sözcük>` | Sözlükte bir sözcüğü ya da ifadeyi arar, karşılığını gösterir |
 
 ## Çevrimdışı çeviri
 

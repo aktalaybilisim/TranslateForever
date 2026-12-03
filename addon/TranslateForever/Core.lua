@@ -576,17 +576,24 @@ end
 
 -- Blizzard bu bildirimi, komutlar işlendikten sonra ve metin okunmadan hemen önce yollar;
 -- kutuyu boşaltmak gönderimi iptal eder.
--- Çevrimdışı gönderim beklemesiz ve sessizdir: sözcüklerin çoğu (OFFLINE_FULL) çevrildiyse mesaj
--- çevirisiyle, değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
+-- Çevrimdışı gönderim beklemesizdir: sözcüklerin çoğu (OFFLINE_FULL) çevrildiyse mesaj çevirisiyle,
+-- değilse yazıldığı gibi gider (yarım yamalak bir karışım gönderilmez).
 local function OfflineSendable(text)
     local result, coverage = OfflineToGame(text)
     if result and coverage >= OFFLINE_FULL then return result end
     return nil
 end
 
+-- Çevrilemeyen mesaj yazıldığı gibi gider ve bildirilir ki kendi dilinizde gittiği fark edilsin.
+-- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
+-- mesaj bildirilmez.
 local function OfflineSend(box, text)
-    local result = OfflineSendable(text)
-    if result then box:SetText(result) end            -- oyun kutudakini gönderir
+    local result, coverage, _, unknown = OfflineToGame(text)
+    if result and coverage >= OFFLINE_FULL then
+        box:SetText(result)                           -- oyun kutudakini gönderir
+    elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= DB.offlineGame then
+        Print(T("Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi."))
+    end
 end
 
 local function OnPreSendText(_, box)
@@ -1052,10 +1059,59 @@ local function Toggle(key, label)
     Print(label .. ": " .. OnOff(DB[key]))
 end
 
+-- /tf sözlük: çevrimdışı sözlüğün neleri çevirdiğini sohbete döker; /tf sözlük <sözcük> karşılığını arar.
+-- Liste uzundur, bu yüzden bildirimle değil sohbete yazılır.
+local DICT_LINE, DICT_MATCHES = 220, 15
+
+local function DictionaryText(item)
+    local text = item[2] and (item[1] .. " = " .. item[2]) or item[1]
+    return (text:gsub("%%[s%d]", "..."):gsub("|", "||"))
+end
+
+local function DictionaryGroup(title, items)
+    local line = "|cffffd100" .. title .. ":|r "
+    local empty = #line
+    for _, item in ipairs(items) do
+        if #line > DICT_LINE then
+            DEFAULT_CHAT_FRAME:AddMessage(line)
+            line, empty = "", 0
+        end
+        line = line .. (#line > empty and " · " or "") .. DictionaryText({ item[1] })
+    end
+    if #line > empty then DEFAULT_CHAT_FRAME:AddMessage(line) end
+end
+
+local function ShowDictionary(query)
+    if not TF.Offline then return end
+    local list = TF.Offline.List(DB.offlineMy, DB.offlineGame, query)
+    local title = T("Çevrimdışı sözlük") .. " (" .. TF.LanguageName(DB.offlineMy) .. " > " .. TF.LanguageName(DB.offlineGame) .. "): "
+    if query and query ~= "" then
+        local found = {}
+        for _, group in ipairs({ list.phrases, list.nouns, list.templates, list.kept }) do
+            for _, item in ipairs(group) do found[#found + 1] = DictionaryText(item) end
+        end
+        if #found == 0 then
+            Print(T("Çevrimdışı sözlükte yok: ") .. query:gsub("|", "||"))
+            return
+        end
+        local extra = #found - DICT_MATCHES
+        for i = #found, DICT_MATCHES + 1, -1 do found[i] = nil end
+        PrintChat(title .. table.concat(found, " · ") .. (extra > 0 and (" · +" .. extra) or ""))
+        return
+    end
+    PrintChat(title .. #list.phrases .. T(" ifade, ") .. #list.nouns .. T(" isim, ") .. #list.templates .. T(" kalıp"))
+    DictionaryGroup(T("İfadeler"), list.phrases)
+    DictionaryGroup(T("İsimler (kalıplardaki ... yerine gelir)"), list.nouns)
+    DictionaryGroup(T("Kalıplar"), list.templates)
+    DictionaryGroup(T("Kısaltmalar (olduğu gibi kalır)"), list.kept)
+    DEFAULT_CHAT_FRAME:AddMessage(T("Bir sözcüğün karşılığı için: |cffffffff/tf sözlük portal|r"))
+end
+
 SLASH_TRANSLATEFOREVER1 = "/tf"
 SLASH_TRANSLATEFOREVER2 = "/translateforever"
 SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
+    -- Yalnızca A-Z küçültülür: string.lower bazı yerel ayarlarda UTF-8 baytlarını bozar ("sözlük" tanınmaz).
+    local cmd = (msg or ""):match("^%s*(%S*)"):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)
     if cmd == "lang" or cmd == "dil" or cmd == "language" then
         local language = (msg or ""):lower():match("^%s*%S+%s+(%a+)")
         language = ({ tr = "tr", turkce = "tr", ["türkçe"] = "tr", en = "en", english = "en", ingilizce = "en" })[language]
@@ -1088,6 +1144,8 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         else
             Toggle("offlineAlways", T("Her zaman çevrimdışı çevir"))
         end
+    elseif cmd == "sözlük" or cmd == "sozluk" or cmd == "dict" or cmd == "dictionary" then
+        ShowDictionary((msg or ""):match("^%s*%S+%s+(.-)%s*$"))
     elseif cmd == "test" then
         TF.Test()
     elseif cmd == "kare" or cmd == "frame" then
@@ -1121,7 +1179,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         end
     else
         PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", [TR] bağlantısı ") .. OnOff(DB.marker))
-        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
+        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
     end
 end)
 
