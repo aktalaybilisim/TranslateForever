@@ -41,8 +41,10 @@ UninstallDisplayName={#AppName}
 LicenseFile={#Root}\LICENSE
 OutputDir={#Root}\dist
 OutputBaseFilename=TranslateForever-setup-{#AppVersion}
-Compression=lzma2
-SolidCompression=yes
+; Hafif (zip) sıkıştırma, tek blok değil: en sıkı ayar (LZMA2, tek blok) yapay zekâ tabanlı bazı
+; antivirüslerde "gizlenmiş kod" yanlış alarmı veriyordu (VirusTotal 4/69; zip ile 2/68).
+Compression=zip
+SolidCompression=no
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
