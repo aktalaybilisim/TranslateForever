@@ -173,17 +173,21 @@ local function Build()
     ui.Label(panel, T("Sohbet çevirisi. Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"), 13, GREY):SetPoint("TOPLEFT", LEFT, -40)
 
     local settings = {
-        { "auto", T("Her mesajı çevir (kapalıyken Shift+Enter çevirir)"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi.") },
-        { "marker", T("Gelen mesajlara dil bağlantısı ekle ([TR], [RU]...)"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
-        { "autosend", T("Tuş gönderimi (köprü çeviriyi oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
+        { "auto", T("Her mesajı çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi.") },
+        { "marker", T("Gelen mesajlara dil bağlantısı ekle"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
+        { "autosend", T("Tuş gönderimi (köprü oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
         { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
         { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },
         { "fixFont", T("Türkçe harfleri düzelt (yazma kutusu, balonlar)"), T("Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır.") },
-        { "offlineAlways", T("Her zaman çevrimdışı çevir (masaüstü programı olmadan)"), T("Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") },
+        { "offlineAlways", T("Her zaman çevrimdışı çevir"), T("Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") },
     }
     for i, setting in ipairs(settings) do
         local check = ui.Check(panel, setting[2], setting[1], { setting[2], setting[3] })
         check:SetPoint("TOPLEFT", LEFT - 2 + ((i - 1) % 2) * 300, -62 - math.floor((i - 1) / 2) * 28)
+        -- Uzun yazı yandaki sütunun altına taşmasın: sığmayan kısım "..." olur, tamamı ipucunda.
+        check.label:SetWidth(266)
+        check.label:SetWordWrap(false)
+        check.label:SetJustifyH("LEFT")
         checks[i] = check
     end
 
@@ -205,7 +209,7 @@ local function Build()
     ui.Button(panel, T("Pencereyi aç"), 120, TF.ToggleWindow):SetPoint("TOPLEFT", LEFT, -180)
     ui.Button(panel, T("Bağlantıyı dene"), 130, TF.Test):SetPoint("TOPLEFT", LEFT + 126, -180)
     ui.Button(panel, T("Çarkı aç"), 100, function() TranslateForever_Wheel("down", "click") end):SetPoint("TOPLEFT", LEFT + 262, -180)
-    local service = ui.Button(panel, T("Çeviri servisi ve diller"), 190, function()
+    local service = ui.Button(panel, T("Çeviri servisi ve diller"), 220, function()
         TF.ToggleApp("settings")
         TF.Print(T("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."))
     end)

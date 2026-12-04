@@ -3,6 +3,7 @@ ya da kendi penceresinde gösterir. Arka planda açık kalmalıdır; ✕ pencere
 from __future__ import annotations
 
 import ctypes
+import glob
 import json
 import logging
 import logging.handlers
@@ -24,18 +25,31 @@ else:
     ROOT_DIR = os.path.dirname(APP_DIR)
 sys.path.insert(0, APP_DIR)
 
+# Kurulum programıyla (Program Files ya da kullanıcının Programs klasörü) kurulduysa exe'nin klasörü
+# yazılamaz olabilir: ayarlar, günlükler ve tanılama görüntüsü kullanıcının AppData klasörüne yazılır.
+# Zip'ten çıkarılan (taşınabilir) kopya eskisi gibi her şeyi exe'nin yanında tutar.
+UNINSTALLER = "unins000.exe"                         # Inno Setup kurulumun yanına koyar
+INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(ROOT_DIR, UNINSTALLER))
+if INSTALLED:
+    DATA_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "TranslateForever")
+    os.makedirs(DATA_DIR, exist_ok=True)
+else:
+    DATA_DIR = ROOT_DIR
+
 import bridge  # noqa: E402
+import hotkey  # noqa: E402
 import i18n  # noqa: E402
+import popup  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
 from i18n import tr  # noqa: E402
 from translator import TranslationError, Translator  # noqa: E402
 
-CONFIG_PATH = os.path.join(ROOT_DIR, "config.json")
-LOG_PATH = os.path.join(ROOT_DIR, "app.log")
-TRACE_PATH = os.path.join(ROOT_DIR, "bridge.log")    # sorun ayıklama: hangi kare geldi, ne oldu (metin yazılmaz)
-SHOW_FLAG = os.path.join(ROOT_DIR, "show.flag")      # ikinci kez başlatılınca pencereyi geri çağırır
+CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+LOG_PATH = os.path.join(DATA_DIR, "app.log")
+TRACE_PATH = os.path.join(DATA_DIR, "bridge.log")    # sorun ayıklama: hangi kare geldi, ne oldu (metin yazılmaz)
+SHOW_FLAG = os.path.join(DATA_DIR, "show.flag")      # ikinci kez başlatılınca pencereyi geri çağırır
 MUTEX_NAME = "TranslateForeverBridgeSingleInstance"
 DEFAULT_CONFIG = {
     "my_language": "tr",
@@ -50,11 +64,13 @@ DEFAULT_CONFIG = {
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
+    "hotkey": hotkey.DEFAULT,                        # oyun dışı çeviri kısayolu; boşsa kapalı
     "window": {"x": 40, "y": 420, "w": 480, "h": 260},
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style")
+                 "window_auto_send", "style", "hotkey")
+EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
@@ -154,6 +170,53 @@ def split_command(text: str) -> tuple[str, str]:
     return " ".join(words[:take]), " ".join(words[take:])
 
 
+imported_from = ""                                   # kurulu kopya eski zip kopyasının ayarlarını aldıysa yolu
+
+
+def _old_config_rank(path: str) -> tuple[bool, bool, float]:
+    """Önce API anahtarı girilmiş, sonra yapay zekâ servisi seçilmiş, sonra en son değişen kopya.
+    Yeni sürüm ayrı bir klasöre çıkarılıp hiç ayarlanmadıysa varsayılanları eski ayarların önüne geçmez."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        openai = saved.get("openai") if isinstance(saved, dict) else None
+        has_key = isinstance(openai, dict) and bool(openai.get("api_key"))
+        custom = isinstance(saved, dict) and saved.get("service", "google") != "google"
+        return has_key, custom, os.path.getmtime(path)
+    except (OSError, ValueError):
+        return False, False, 0.0
+
+
+def find_old_config() -> str:
+    """Zip'ten çıkarılmış eski kopyanın config.json'u (İndirilenler, Masaüstü, Belgeler)."""
+    home = os.path.expanduser("~")
+    found = []
+    for base in ("Downloads", "Desktop", "Documents", os.path.join("OneDrive", "Desktop"),
+                 os.path.join("OneDrive", "Documents")):
+        for depth in ("", "*", os.path.join("*", "*")):
+            found += glob.glob(os.path.join(home, base, depth, "TranslateForever", "config.json"))
+    found = [path for path in set(found) if os.path.isfile(path)]
+    return max(found, key=_old_config_rank) if found else ""
+
+
+def import_old_config() -> dict | None:
+    """Kurulumdan sonraki ilk açılış: eski kopyanın dilleri, servisi ve anahtarı yeniden girilmesin."""
+    global imported_from
+    path = find_old_config()
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(saved, dict):
+        return None
+    saved.pop(SHORTCUT_KEY, None)                    # kısayolları artık kurulum programı yönetir
+    imported_from = path
+    return saved
+
+
 def read_config() -> dict | None:
     """config.json'u varsayılanların üzerine okur. Dosya bozuksa (yazım hatası) None döner."""
     config = json.loads(json.dumps(DEFAULT_CONFIG))
@@ -161,6 +224,13 @@ def read_config() -> dict | None:
         with open(CONFIG_PATH, encoding="utf-8") as f:
             saved = json.load(f)
     except FileNotFoundError:
+        saved = import_old_config() if INSTALLED else None
+        if saved:
+            for key, value in saved.items():
+                if isinstance(value, dict) and isinstance(config.get(key), dict):
+                    config[key].update(value)
+                else:
+                    config[key] = value
         save_config(config)
         return config
     except (OSError, ValueError):
@@ -335,6 +405,7 @@ class App:
         self.entry.bind("<FocusOut>", self._stop_typing)
         self.entry.bind("<Escape>", lambda _e: self._leave_typing())
         self.entry.bind("<Return>", self._entry_submit)
+        self.entry.bind("<Control-Return>", self._entry_translate_only)
 
         self.log = tk.Text(body, bg=BG, fg=FG, bd=0, wrap="word", font=font, padx=10, pady=6,
                            state="disabled", cursor="arrow", highlightthickness=0, spacing3=2)
@@ -363,10 +434,16 @@ class App:
 
         self._write([(tr("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
                          "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
-                         "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer."), "note")])
+                         "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter yalnızca "
+                         "çevirip panoya koyar, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
+        if imported_from:
+            self._write([(tr("Eski kopyanın ayarları alındı: {}").format(imported_from), "note")])
         self._auto_shortcuts()
+        self.hotkey = None
+        self.popup = None
+        self._start_hotkey(announce=True)
         self.reader = bridge.BridgeReader(
             on_frame=lambda frame: self.events.put(("frame", frame)),
             on_status=lambda found: self.events.put(("status", found)),
@@ -482,6 +559,8 @@ class App:
         silerse aynı exe yeniden eklemez; menüdeki seçenekle her zaman yeniden eklenebilir."""
         if not getattr(sys, "frozen", False):            # kaynaktan çalışırken masaüstüne bir şey konmaz
             return
+        if INSTALLED:                                    # kısayolları kurulum programı koydu, kaldırınca siler
+            return
         if self.config.get(SHORTCUT_KEY) != shortcut_target()[0]:
             self._create_shortcuts()
 
@@ -496,6 +575,8 @@ class App:
 
     def quit(self):
         self.reader.stop()
+        if self.hotkey:
+            self.hotkey.stop()
         fresh = read_config()                            # elle yapılan son düzenlemeyi ezme
         if fresh is not None:
             for key in SETTINGS_KEYS:
@@ -535,7 +616,7 @@ class App:
         if pixels is None:
             self._write([(tr("Ekran görüntüsü alınamadı."), "error")])
             return
-        path = os.path.join(ROOT_DIR, "tanilama.bmp")
+        path = os.path.join(DATA_DIR, "tanilama.bmp")
         bridge.save_bmp(path, pixels)
         self._write([(tr("Kaydedildi: {}").format(path), "note")])
 
@@ -554,6 +635,8 @@ class App:
                     self._on_frame(data)
                 elif kind == "done":
                     data()
+                elif kind == "hotkey":
+                    self._on_hotkey()
         except queue.Empty:
             pass
         self._ticks += 1
@@ -604,6 +687,7 @@ class App:
         self.translator.clear_cache()
         self._apply_language()
         self._write([(tr("Ayarlar kaydedildi."), "note"), self._provider_note()])
+        self._start_hotkey()
 
     def _reload_config(self):
         """config.json elle düzenlenince köprüyü yeniden başlatmaya gerek kalmadan yeni ayarları alır."""
@@ -617,6 +701,117 @@ class App:
         self.translator.clear_cache()
         self._apply_language()
         self._write([(tr("Ayarlar yeniden yüklendi."), "note"), self._provider_note()])
+        self._start_hotkey()
+
+    # ---- oyun dışı çeviri ------------------------------------------------------------
+    def _start_hotkey(self, announce: bool = False):
+        """Ayardaki kısayolu kaydeder (değiştiyse eskisini bırakır). Başka bir program kullanıyorsa söyler."""
+        combo = self.config.get("hotkey") or ""
+        if self.hotkey and self.hotkey.combo == combo and self.hotkey.registered:
+            return
+        if self.hotkey:
+            self.hotkey.stop()
+            self.hotkey.join(1.0)
+            self.hotkey = None
+        if not combo:
+            return
+        self.hotkey = hotkey.start(combo, lambda: self.events.put(("hotkey", None)))
+        if not self.hotkey.registered:
+            self._write([(tr("{} kısayolu başka bir program tarafından kullanılıyor; Ayarlar'dan başka bir "
+                             "kısayol seçin.").format(hotkey.label(combo)), "error")])
+        elif announce:
+            self._write([(tr("Oyun dışında da çevirir: herhangi bir programda metni seçip {} tuşlarına basın.")
+                          .format(hotkey.label(combo)), "note")])
+
+    def _on_hotkey(self):
+        """Kısayola basıldı: öndeki programda seçili metni alır, çevirir ve küçük pencerede gösterir.
+        Oyun öndeyse hiçbir şey yapmaz (oyunun içinde eklenti çevirir)."""
+        window = _user32.GetAncestor(_user32.GetForegroundWindow(), GA_ROOT)
+        game = self.reader.hwnd or bridge.find_game_window(self.config["game_window_title"])
+        if not window or window == game:
+            trace.info("günlük çeviri: oyun önde, yok sayıldı")
+            return
+        own = window == self.hwnd or (self.popup is not None and self.popup.winfo_exists()
+                                      and window == _user32.GetAncestor(self.popup.winfo_id(), GA_ROOT))
+        if own:
+            return
+        my, other = self.config["my_language"], self.config["game_language"]
+
+        def work():
+            with self.delivery_lock:
+                previous = get_clipboard()
+                copied = bridge.copy_selection(window)
+                text = get_clipboard() if copied else None
+                if copied and previous is not None:
+                    set_clipboard(previous)              # seçilen metin panoda kalmasın
+            text = (text or "").strip()
+            if not text:
+                trace.info("günlük çeviri: %s", "seçili metin yok" if not copied else "boş")
+                self.events.put(("done", lambda: self._show_popup(
+                    "", "", tr("Önce bir metin seçin, sonra kısayola basın."), window)))
+                return
+            text = text[:EVERYDAY_MAX_CHARS]
+            result = error = None
+            try:
+                result = self.translator.translate_either(text, my, other)
+            except TranslationError as exc:
+                error = str(exc)
+            if self.translator.last_fallback:
+                trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", self.translator.last_fallback[:150])
+                self.translator.last_fallback = ""
+            trace.info("günlük çeviri: %s", "tamam" if result else "hata")
+            self.events.put(("done", lambda: self._show_popup(text, result or "", error or "", window)))
+
+        self._submit(work)
+
+    def _show_popup(self, original: str, result: str, error: str, window: int):
+        if self.popup is not None and self.popup.winfo_exists():
+            self.popup.destroy()
+
+        def copy(line: str):
+            set_clipboard(line)
+
+        def replace(line: str):
+            def work():
+                with self.delivery_lock:
+                    set_clipboard(line)
+                    pasted = bridge.paste_into(window)
+                trace.info("günlük çeviri yerine yaz: %s", "tamam" if pasted else "olmadı (" + bridge.last_failure + ")")
+                if not pasted:
+                    self.events.put(("done", lambda: self._write(
+                        [(tr("Yerine yazılamadı; çeviri panoda, Ctrl+V ile yapıştırın."), "error")])))
+            self._submit(work)
+
+        can_replace = bool(original) and bool(window) and _user32.IsWindow(window)
+        self.popup = popup.show(self.root, original, result, error, copy, replace if can_replace else None)
+
+    def _entry_translate_only(self, _event):
+        """Yazı kutusunda Ctrl+Enter: oyuna göndermeden çevirir, sonucu panoya koyar."""
+        text = self.entry.get().strip()
+        if not text or text == placeholder():
+            return "break"
+        self.entry.delete(0, "end")
+        my, other = self.config["my_language"], self.config["game_language"]
+
+        def work():
+            result = error = None
+            try:
+                result = self.translator.translate_either(text, my, other)
+            except TranslationError as exc:
+                error = str(exc)
+            self.translator.last_fallback = ""
+            copied = bool(result) and set_clipboard(result)
+            parts = [(tr("[çeviri] sen"), "meta"), (text, "original")]
+            if error:
+                parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
+            else:
+                parts.append((result, "incoming"))
+                parts.append((tr("✔ panoda (Ctrl+V ile yapıştırın)") if copied
+                              else tr("Panoya kopyalanamadı; elle kopyalayın."), "note" if copied else "error"))
+            self.events.put(("done", lambda: self._write(parts)))
+
+        self._submit(work)
+        return "break"                                   # Enter'ın oyuna gönderme işi çalışmasın
 
     def _on_frame(self, frame: bridge.Frame):
         my, game = self.config["my_language"], self.config["game_language"]

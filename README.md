@@ -4,11 +4,14 @@
 
 **World of Warcraft için oyun içi sohbet çevirisi: Forever, Classic Era ve Retail.** Kendi dilinizde yazın, mesajınız oyunun
 diline çevrilip gönderilsin; gelen mesajlara tıklayın, çevirisi sohbete yazılsın.
+Masaüstü programı oyun dışında da işe yarar: tarayıcıda, Discord'da, e-postada metni seçip
+**Ctrl+Shift+Space**'e basın, çevirisi hemen açılsın.
 
 *In-game chat translation for World of Warcraft Forever, Classic Era and Retail. Type in your own language and send it
 translated; click any incoming message to read it in your language. 35 languages, Google Translate
 out of the box, optional AI services (Groq, Gemini, Grok, local models) with your own API key.
-The interface is available in English and Turkish.*
+The interface is available in English and Turkish. The desktop program also works outside
+the game: select text in any Windows program and press Ctrl+Shift+Space to translate it.*
 
 Sahibi ve geliştiren: **PlusWorks Studio**
 
@@ -16,7 +19,7 @@ Sahibi ve geliştiren: **PlusWorks Studio**
 
 | Ne | Nereden | Ne işe yarar |
 |---|---|---|
-| **Masaüstü köprüsü** (Windows) | [Son sürüm](https://github.com/aktalaybilisim/TranslateForever/releases/latest) → `TranslateForever-windows-<sürüm>.zip` | Çeviriyi bu program (`TranslateForever.exe`) yapar. |
+| **Masaüstü köprüsü** (Windows) | [Son sürüm](https://github.com/aktalaybilisim/TranslateForever/releases/latest) → `TranslateForever-setup-<sürüm>.exe` (kurulum) ya da `TranslateForever-windows-<sürüm>.zip` (kurulumsuz) | Çeviriyi bu program (`TranslateForever.exe`) yapar. |
 | **Oyun eklentisi** | **[CurseForge](https://www.curseforge.com/wow/addons/translateforever)** (CurseForge uygulamasıyla kurulur ve kendiliğinden güncellenir) ya da [son sürüm](https://github.com/aktalaybilisim/TranslateForever/releases/latest) → `TranslateForever-addon-<sürüm>.zip` | Oyun içindeki pencere, `[TR]` bağlantıları, çark ve sohbet düğmeleri. |
 
 İyi çeviri için ikisi de gerekir; masaüstü programı olmadan eklenti yalnızca sık geçen oyun
@@ -40,6 +43,9 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 - **Hazır mesaj çarkı.** Oyunun kendi çark menüsünün görünümüyle, bir tuşa atanan çarktan tek
   hareketle "Hazırım", "Mana bekleyin", "Teşekkürler" gibi mesajlar gönderilir. Mesajların simgesi,
   yazısı ve metni düzenlenebilir.
+- **Oyun dışında da çevirir.** Herhangi bir programda (tarayıcı, Discord, Word...) metni seçip
+  **Ctrl+Shift+Space**'e basın: çevirisi küçük bir pencerede açılır; kopyalayabilir ya da seçili metnin
+  yerine yazdırabilirsiniz. Ayrıntı: [Oyun dışında çeviri](#oyun-dışında-çeviri).
 - **35 dil.** Hangi dilden hangi dile çevrileceğini siz seçersiniz.
 - **Türkçe ve İngilizce arayüz.** Eklentinin ve köprünün arayüz dili ayarlardan seçilir.
 - **Çevrimdışı çeviri.** Masaüstü programı çalışmıyorsa eklenti, içindeki oyun sözlüğüyle 8 dilde
@@ -93,19 +99,30 @@ için yollar.
 ## Kurulum
 
 1. Sayfanın başındaki **İndir** bölümünden iki dosyayı indirin:
-   `TranslateForever-addon-<sürüm>.zip` ve `TranslateForever-windows-<sürüm>.zip`.
+   `TranslateForever-addon-<sürüm>.zip` ve `TranslateForever-setup-<sürüm>.exe`.
    Eklentiyi [CurseForge](https://www.curseforge.com/wow/addons/translateforever) uygulamasıyla kurarsanız 2. adımı atlayın.
 2. Eklenti zip'inin içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
    `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/` (Classic Era'da `_classic_era_`,
    Retail'de `_retail_`). Aynı eklenti ve aynı masaüstü programı üç oyunda da çalışır.
-3. `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever` klasörünü istediğiniz bir yere
-   çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
-   dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
-   klasörüne yazar. Exe imzasız olduğu için Windows SmartScreen ya da bir
-   antivirüs ilk çalıştırmada uyarı verebilir. İlk açılışta masaüstüne ve Başlat menüsüne
-   **TranslateForever** kısayolu koyar; kapattıktan sonra oradan açarsınız. Kısayolu silerseniz
-   yeniden koymaz; gerekirse pencereye sağ tıklayıp **Masaüstüne ve Başlat menüsüne kısayol ekle**
-   seçin. Aynı menüdeki **Windows açılınca başlat** seçeneği onu her açılışta arka planda başlatır.
+3. `TranslateForever-setup-<sürüm>.exe`'yi çalıştırın. **Tüm kullanıcılar için** seçerseniz program
+   `Program Files` klasörüne kurulur (Windows yönetici izni ister); **Yalnızca benim için** seçerseniz
+   izin istemeden kullanıcı klasörünüze (`AppData\Local\Programs`) kurulur. Başlat menüsüne ve
+   isterseniz masaüstüne **TranslateForever** kısayolu konur. Kurulum imzasız olduğu için Windows
+   SmartScreen "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi** > **Yine de çalıştır**.
+   - **Ayarlar:** diller, çeviri servisi ve anahtar `%APPDATA%\TranslateForever\config.json`
+     dosyasında durur. Daha önce zip'ten çıkarılmış bir kopya kullandıysanız (İndirilenler, Masaüstü
+     ya da Belgeler'de) ilk açılışta onun ayarları alınır; anahtarı yeniden girmeniz gerekmez.
+   - **Güncelleme:** yeni sürümün kurulumunu çalıştırmanız yeterli; ayarlar korunur. Program açıksa
+     kurulum kapatılmasını ister.
+   - **Kaldırma:** Windows **Ayarlar > Uygulamalar** listesinden ya da Başlat menüsünden. Kaldırırken
+     ayarların (ve API anahtarının) da silinip silinmeyeceği sorulur.
+   - **Kurulumsuz kullanım:** `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever`
+     klasörünü bir yere çıkarıp `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün dışına taşımayın
+     (yanındaki `_internal` gerekir). Bu kopya ayarlarını kendi klasörüne yazar ve ilk açılışta
+     masaüstüne ve Başlat menüsüne kısayol koyar.
+
+   Pencereye sağ tıklayınca açılan menüdeki **Windows açılınca başlat** seçeneği köprüyü her açılışta
+   arka planda başlatır.
 4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
    "Bağlantı çalışıyor" bildirimi çıkmalı.
 
@@ -173,6 +190,38 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf sözlük` ya da `/tf dict` | Çevrimdışı sözlük penceresini açar/kapatır |
 | `/tf sözlük <sözcük>` | Sözlük penceresini o sözcüğün aramasıyla açar (`/tf dict portal`) |
 
+## Oyun dışında çeviri
+
+Masaüstü programı yalnızca oyun için değil, günlük kullanım için de bir çeviri aracıdır. Açıkken
+(gizliyken de) her programda çalışır. Örneğin:
+
+- Yabancı bir sitede, haberde ya da ürün sayfasında anlamadığınız bir paragrafı seçip okumak,
+- Discord'da, WhatsApp Web'de ya da forumda gelen yabancı dildeki mesajı anlamak,
+- İngilizce bir e-posta ya da mesaj yazmak: Türkçe yazın, seçin, **Yerine yaz** ile İngilizcesini koyun,
+- Bir belgede, PDF'te ya da oyun dışındaki başka bir oyunun sohbetinde geçen cümleyi çevirmek.
+
+Nasıl kullanılır:
+
+
+- **Seçili metin:** herhangi bir programda metni seçip **Ctrl+Shift+Space**'e basın. Çevirisi imlecin
+  yanında küçük bir pencerede açılır.
+  - **Kopyala** çeviriyi panoya koyar.
+  - **Yerine yaz** seçili metni çevirisiyle değiştirir: kendi yazdığınız bir e-postayı ya da mesajı
+    göndermeden önce çevirmek için.
+  - **Esc** ya da başka bir yere tıklamak pencereyi kapatır.
+- **Yön kendiliğinden seçilir:** metin kendi dilinizdeyse oyun diline (örneğin Türkçe → İngilizce),
+  başka bir dildeyse kendi dilinize çevrilir. Diller ve servis oyundakiyle aynıdır (**Ayarlar**). Oyun
+  sohbeti tarzı burada uygulanmaz; çeviri metnin kendi tonunu korur.
+- **Köprünün yazı kutusu:** yazıp **Ctrl+Enter**'a basarsanız oyuna gönderilmez; çevirisi pencerede
+  görünür ve panoya kopyalanır.
+- **Kısayol:** **Ayarlar > Her yerde çeviri kısayolu**'ndan Ctrl+Shift+Y ya da Ctrl+F12 seçilebilir
+  ya da kapatılabilir. Kısayolu başka bir program kullanıyorsa köprünün penceresi bunu söyler.
+  Ctrl+Alt kullanılmaz; Türkçe klavyede o AltGr'dir.
+- Oyun penceresi öndeyken kısayol bir şey yapmaz; oyunun içinde eklenti çevirir.
+- Her açılışta hazır olsun isterseniz köprünün sağ tık menüsünden **Windows açılınca başlat**'ı seçin.
+- Seçili metni almak için program bir an Ctrl+C'ye basar, metni okuduktan sonra panodaki eski metni
+  geri koyar. Seçilen metin yalnızca seçtiğiniz çeviri servisine gönderilir.
+
 ## Çevrimdışı çeviri
 
 Eklentinin içinde 8 dilli bir oyun sözlüğü var: selamlaşma, grup ve LFG ifadeleri, roller ve
@@ -217,6 +266,8 @@ Köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
 - **Konuşma tarzı** (yalnızca yapay zekâ servislerinde): **Günlük** oyuncu diliyle rahat ve kısa
   çevirir; **Sade** kısa ve basit cümleler kurar, anadili o dil olmayanlar için en anlaşılırıdır;
   **Kibar** nazik ve özenli yazar. Hiçbiri anlamı değiştirmez.
+- **Her yerde çeviri kısayolu:** oyun dışında seçili metni çeviren kısayol (Ctrl+Shift+Space,
+  Ctrl+Shift+Y, Ctrl+F12 ya da Kapalı). Bkz. [Oyun dışında çeviri](#oyun-dışında-çeviri).
 - **API anahtarı:** kendi anahtarınız. Pencere, seçilen servisin anahtar sayfasının bağlantısını
   gösterir.
 - **Dene:** kaydetmeden önce bir cümleyi seçili servisle çevirip sonucu gösterir.
@@ -243,7 +294,7 @@ Bilmeniz gerekenler:
   **Limits** sayfasında yazar. Sınır aşılırsa ücret alınmaz, istek reddedilir; köprü o zaman
   çeviriyi Google Translate ile yapar.
 - Anahtarınızı kimseyle paylaşmayın. TranslateForever onu yalnızca bilgisayarınızdaki `config.json`
-  dosyasına yazar.
+  dosyasına yazar (kurulumla: `%APPDATA%\TranslateForever`; zip kopyasında exe'nin yanı).
 - Groq kullanınca çevrilen sohbet metni Groq'a gönderilir.
 
 ## Gizlilik
@@ -252,6 +303,7 @@ Bilmeniz gerekenler:
   Başka hiçbir yere veri gönderilmez.
 - API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
 - `bridge.log` yalnızca hangi tür karenin geldiğini ve sonucunu yazar; sohbet metnini yazmaz.
+- Programı kaldırırken ayarların silinmesini seçerseniz anahtar da silinir.
 
 ## Exe'ye nasıl güvenebilirim?
 
@@ -266,12 +318,13 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-windows-1.6.0.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.1.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.1.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.0.zip` ile görüp karşılaştırın.
-- **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.1.zip` ile görüp karşılaştırın.
+- **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
 - **Hiç exe kullanmadan.** Python 3.10+ kuruluysa `Baslat.bat` köprüyü doğrudan bu depodaki kaynak
@@ -319,7 +372,8 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
 ```
 
 - Testler: `pip install lupa`, sonra `python tests/test_addon.py`.
-- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever-windows-<sürüm>.zip` üretir).
+- Exe derleme: `Derle.bat` (PyInstaller kurar, `dist/TranslateForever-windows-<sürüm>.zip` üretir;
+  [Inno Setup 6](https://jrsoftware.org/isinfo.php) kuruluysa `dist/TranslateForever-setup-<sürüm>.exe` de).
 - CurseForge: GitHub'da bir sürüm yayınlanınca `.github/workflows/curseforge.yml` eklentiyi
   [BigWigs packager](https://github.com/BigWigsMods/packager) ile paketleyip CurseForge'a yükler
   (`CF_API_TOKEN` gizli değeri ve TOC'taki `X-Curse-Project-ID` gerekir). Proje sayfasının metni

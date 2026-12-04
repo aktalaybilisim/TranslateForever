@@ -78,6 +78,29 @@ def system_prompt(target: str, style: str = DEFAULT_STYLE) -> str:
                              style=STYLE_PROMPTS.get(style, STYLE_PROMPTS[DEFAULT_STYLE]))
 
 
+# Oyun dışı (günlük) çeviri: herhangi bir programda seçilen metin. Yön kendiliğinden seçilir:
+# metin kendi dilimdeyse diğer dile, değilse kendi dilime. Oyun sohbeti tarzı burada uygulanmaz.
+EVERYDAY_PROMPT = (
+    "You translate text that the user selected on their computer. If the text is in {mine}, translate "
+    "it into {other}; otherwise translate it into {mine}. Translate the meaning, not word by word, and "
+    "never change what is said or asked. Keep the tone of the original: casual stays casual, formal "
+    "stays formal. Keep names, numbers, links and code as they are. Reply with the translation only, "
+    "no quotes or notes."
+)
+
+
+def everyday_prompt(mine: str, other: str) -> str:
+    return EVERYDAY_PROMPT.format(mine=LANGUAGE_NAMES.get(mine, mine), other=LANGUAGE_NAMES.get(other, other))
+
+
+def same_language(a: str, b: str) -> bool:
+    """'tr' ile 'tr', 'zh-CN' ile 'zh-CN' aynı; 'zh-CN' ile 'zh-TW' aynı sayılmaz, 'pt' ile 'pt-PT' sayılır."""
+    a, b = (a or "").lower(), (b or "").lower()
+    if a == b:
+        return True
+    return a.split("-")[0] == b.split("-")[0] and not a.startswith("zh")
+
+
 class TranslationError(Exception):
     pass
 
@@ -91,7 +114,8 @@ def _post(url: str, data: bytes, headers: dict[str, str]):
         raise TranslationError(str(exc)) from exc
 
 
-def google(text: str, target: str) -> str:
+def google_detect(text: str, target: str) -> tuple[str, str]:
+    """Google çevirisi ve Google'ın algıladığı kaynak dil (algılanamazsa boş)."""
     form = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
     result = _post(
         "https://translate.googleapis.com/translate_a/single",
@@ -99,9 +123,15 @@ def google(text: str, target: str) -> str:
         {"Content-Type": "application/x-www-form-urlencoded"},
     )
     try:
-        return "".join(part[0] for part in result[0] if part[0]).strip()
+        translated = "".join(part[0] for part in result[0] if part[0]).strip()
     except (TypeError, IndexError) as exc:
         raise TranslationError(tr("Google beklenmeyen bir yanıt döndürdü")) from exc
+    source = result[2] if len(result) > 2 and isinstance(result[2], str) else ""
+    return translated, source
+
+
+def google(text: str, target: str) -> str:
+    return google_detect(text, target)[0]
 
 
 def llm_ready(settings: dict) -> bool:
@@ -114,7 +144,9 @@ def llm_ready(settings: dict) -> bool:
     return local or bool((settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY"))
 
 
-def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE) -> str:
+def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
+                      prompt: str = "") -> str:
+    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
@@ -123,7 +155,7 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
     body = {
         "model": model,
         "messages": [
-            {"role": "system", "content": system_prompt(target, style)},
+            {"role": "system", "content": prompt or system_prompt(target, style)},
             {"role": "user", "content": text},
         ],
         **(settings.get("extra") or {}),                 # servise özel ek parametreler
@@ -170,4 +202,27 @@ class Translator:
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result
+        return self._cache[key]
+
+    def translate_either(self, text: str, mine: str, other: str) -> str:
+        """Oyun dışı çeviri: metin kendi dilimdeyse other'a, değilse kendi dilime çevirir.
+        Yapay zekâ servisi yönü kendisi seçer (tek istek); Google'da algılanan dile bakılır."""
+        key = ("either:" + mine + ">" + other, text)
+        if key not in self._cache:
+            result = ""
+            if self.uses_llm():
+                try:
+                    result = openai_compatible(text, mine, self.config.get("openai") or {},
+                                               prompt=everyday_prompt(mine, other))
+                except TranslationError as exc:
+                    self.last_fallback = str(exc)
+                if not result and not self.last_fallback:
+                    self.last_fallback = tr("Boş çeviri döndü")
+            if not result:
+                result, source = google_detect(text, mine)
+                if same_language(source, mine) or result.strip().lower() == text.strip().lower():
+                    result = google(text, other)
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = result or text
         return self._cache[key]

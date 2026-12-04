@@ -3,11 +3,13 @@
 #      derler. Exe'yi kimsenin kendi bilgisayarında derlemediği, herkesin görebildiği bir ortamdır.
 #      Tek dosya değil klasör olarak derlenir ve TranslateForever-windows-<sürüm>.zip'e konur (tools/build_bridge.py):
 #      tek dosyalık exe'ler antivirüslerin yapay zekâ tahminlerinde sık yanlış alarm verir.
-#   2. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) oluşturur ve iki dosyanın SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
-#   3. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
+#   2. Aynı klasörden kurulum programını (TranslateForever-setup-<sürüm>.exe, Inno Setup) derler:
+#      Program Files'a ya da kullanıcının klasörüne kurar, Başlat menüsüne ve Uygulamalar listesine kaldırma ekler.
+#   3. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
+#   4. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
 #      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows-<sürüm>.zip -R aktalaybilisim/TranslateForever
-#   4. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
-#   5. VT_API_KEY gizli değeri varsa zip'i VirusTotal'da taratır ve sonuç bağlantısını sürüm
+#   5. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
+#   6. VT_API_KEY gizli değeri varsa zip'i ve kurulumu VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
 # Elle çalıştırılırsa (workflow_dispatch) sürüme dokunmaz; dosyalar iş akışının çıktısı olarak kalır.
 name: Build
@@ -40,6 +42,12 @@ jobs:
           python -m pip install pyinstaller==6.22.3 pillow
           python tools/build_bridge.py
 
+      - name: Kurulum programı
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python tools/build_installer.py
+
       - name: Eklenti zip'i
         shell: pwsh
         run: python tools/package_addon.py
@@ -47,7 +55,7 @@ jobs:
       - name: SHA-256 parmak izleri
         shell: pwsh
         run: |
-          Get-FileHash dist/*.zip -Algorithm SHA256 |
+          Get-FileHash dist/*.zip, dist/*.exe -Algorithm SHA256 |
             ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } |
             Set-Content dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
@@ -57,6 +65,7 @@ jobs:
         with:
           subject-path: |
             dist/*.zip
+            dist/*.exe
             dist/TranslateForever/TranslateForever.exe
 
       - name: Dosyaları iş akışına ekle
@@ -65,6 +74,7 @@ jobs:
           name: TranslateForever
           path: |
             dist/*.zip
+            dist/*.exe
             dist/SHA256SUMS.txt
 
       - name: Dosyaları sürüme yükle
@@ -73,7 +83,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @(Get-ChildItem dist/*.zip | ForEach-Object { $_.FullName }) + "dist/SHA256SUMS.txt"
+          $files = @(Get-ChildItem dist/*.zip, dist/*.exe | ForEach-Object { $_.FullName }) + "dist/SHA256SUMS.txt"
           gh release upload "${{ github.event.release.tag_name }}" @files --clobber --repo "${{ github.repository }}"
 
       - name: VirusTotal taraması
@@ -83,5 +93,6 @@ jobs:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           files: |
             ^TranslateForever-windows-.*\.zip$
+            ^TranslateForever-setup-.*\.exe$
           update_release_body: true
           request_rate: 4

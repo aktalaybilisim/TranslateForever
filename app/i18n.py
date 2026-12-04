@@ -34,13 +34,16 @@ EN = {
         "Shortcuts added: TranslateForever on the desktop and in the Start menu. Open the program from there after closing it.",
     "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
     "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
-    "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Esc vazgeçer.":
+    "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter yalnızca "
+    "çevirip panoya koyar, Esc vazgeçer.":
         "This window has to stay open in the background; translations show up inside the game.\n"
         "✕ hides it, — collapses it. The Desktop button in chat or a right-click on the minimap button "
-        "brings it back. Click the box below to type; Enter sends, Esc cancels.",
+        "brings it back. Click the box below to type; Enter sends, Ctrl+Enter only translates and copies, "
+        "Esc cancels.",
     "Oyun penceresi bulunamadı.": "Game window not found.",
     "Ekran görüntüsü alınamadı.": "Could not capture the screen.",
     "Kaydedildi: {}": "Saved: {}",
+    "Eski kopyanın ayarları alındı: {}": "Settings taken over from the old copy: {}",
     "Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.": "Translation ({}): AI ({}); Google if it does not answer.",
     "Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.":
         "Translation ({}): Google Translate. Enter a key in Settings to use an AI service.",
@@ -108,6 +111,22 @@ EN = {
     "Ayarlar'da adres ve model doldurulmalı": "The address and the model must be filled in under Settings",
     "API beklenmeyen bir yanıt döndürdü": "The API returned an unexpected response",
     "Boş çeviri döndü": "The translation came back empty",
+    # oyun dışı çeviri
+    "Her yerde çeviri kısayolu": "Translate-anywhere hotkey",
+    "Kapalı": "Off",
+    "Kapat": "Close",
+    "Kopyala": "Copy",
+    "Yerine yaz": "Replace",
+    "✔ panoya kopyalandı (Ctrl+V ile yapıştırın)": "✔ copied (paste it with Ctrl+V)",
+    "✔ panoda (Ctrl+V ile yapıştırın)": "✔ on the clipboard (paste it with Ctrl+V)",
+    "[çeviri] sen": "[translate] you",
+    "Önce bir metin seçin, sonra kısayola basın.": "Select some text first, then press the hotkey.",
+    "Yerine yazılamadı; çeviri panoda, Ctrl+V ile yapıştırın.":
+        "Could not replace the text; the translation is on the clipboard, paste it with Ctrl+V.",
+    "{} kısayolu başka bir program tarafından kullanılıyor; Ayarlar'dan başka bir kısayol seçin.":
+        "The {} hotkey is used by another program; choose another one in Settings.",
+    "Oyun dışında da çevirir: herhangi bir programda metni seçip {} tuşlarına basın.":
+        "Translates outside the game too: select text in any program and press {}.",
 }
 
 

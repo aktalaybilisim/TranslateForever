@@ -235,7 +235,8 @@ _prototype(user32.GetWindowLongPtrW, ctypes.c_ssize_t, wintypes.HWND, ctypes.c_i
 _prototype(user32.SetWindowLongPtrW, ctypes.c_ssize_t, wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t)
 
 VK_RETURN, VK_SHIFT, VK_CONTROL, VK_ALT, VK_LWIN, VK_RWIN = 0x0D, 0x10, 0x11, 0x12, 0x5B, 0x5C
-VK_A, VK_V = 0x41, 0x56
+VK_A, VK_C, VK_V = 0x41, 0x43, 0x56
+_prototype(user32.GetClipboardSequenceNumber, wintypes.DWORD)
 INPUT_KEYBOARD, KEYEVENTF_KEYUP = 1, 0x0002
 
 
@@ -289,6 +290,45 @@ def type_into_chat(hwnd: int | None) -> bool:
         return _fail("tuş gönderilemedi")
     time.sleep(0.2)                            # sohbet kutusu açılsın
     return paste_and_enter(hwnd)
+
+
+def copy_selection(window: int, timeout: float = 0.6) -> bool:
+    """Oyun dışı çeviri: öndeki programda seçili metni Ctrl+C ile panoya alır.
+    Yalnızca window hâlâ öndeyse tuş yollar; pano değişmezse (seçili metin yok) False."""
+    if not _keys_released(1.5):                # kısayolun Ctrl/Shift'i bırakılmadan Ctrl+C gitmesin
+        return _fail("Shift/Ctrl/Alt basılı")
+    if user32.GetAncestor(user32.GetForegroundWindow(), 2) != window:
+        return _fail("pencere önde değil")
+    before = user32.GetClipboardSequenceNumber()
+    if not _send_keys(_key(VK_CONTROL), _key(VK_C), _key(VK_C, up=True), _key(VK_CONTROL, up=True)):
+        return _fail("tuş gönderilemedi")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if user32.GetClipboardSequenceNumber() != before:
+            time.sleep(0.05)                       # program panoya yazmayı bitirsin
+            return True
+        time.sleep(0.02)
+    return _fail("seçili metin yok")
+
+
+def paste_into(window: int) -> bool:
+    """Oyun dışı çeviri, "Yerine yaz": metnin alındığı pencereyi öne alıp panodakini yapıştırır.
+    Pencere öne gelmezse hiçbir tuş yollanmaz."""
+    if not window or not user32.IsWindow(window):
+        return _fail("pencere kapanmış")
+    user32.SetForegroundWindow(window)
+    deadline = time.monotonic() + 1.0
+    while user32.GetAncestor(user32.GetForegroundWindow(), 2) != window:
+        if time.monotonic() > deadline:
+            return _fail("pencere öne alınamadı")
+        time.sleep(0.02)
+    time.sleep(0.1)                                # pencere klavye odağını alsın
+    if not _keys_released():
+        return _fail("Shift/Ctrl/Alt/Enter basılı")
+    if user32.GetAncestor(user32.GetForegroundWindow(), 2) != window:
+        return _fail("pencere önde değil")
+    sent = _send_keys(_key(VK_CONTROL), _key(VK_V), _key(VK_V, up=True), _key(VK_CONTROL, up=True))
+    return sent or _fail("tuş gönderilemedi")
 
 
 def paste_and_enter(hwnd: int | None) -> bool:

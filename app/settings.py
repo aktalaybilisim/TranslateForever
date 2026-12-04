@@ -11,6 +11,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
+import hotkey
 import i18n
 import theme
 import translator
@@ -79,6 +80,11 @@ def open_settings(app) -> None:
     show_key = tk.BooleanVar(value=False)
     sample = tk.StringVar(value=SAMPLES.get(config.get("my_language"), SAMPLES["en"]))
     result = tk.StringVar(value="")
+    hotkeys = [(code, tr(text)) for code, text in hotkey.CHOICES]
+    hotkey_labels = [text for _code, text in hotkeys]
+    hotkey_code_of = {text: code for code, text in hotkeys}
+    hotkey_label_of = {code: text for code, text in hotkeys}
+    hotkey_choice = tk.StringVar(value=hotkey_label_of.get(config.get("hotkey", hotkey.DEFAULT), hotkey_labels[0]))
 
     def row(index: int, label: str, widget: tk.Widget) -> None:
         ttk.Label(body, text=label, style="TF.TLabel").grid(row=index, column=0, sticky="w", pady=4, padx=(0, 10))
@@ -97,27 +103,30 @@ def open_settings(app) -> None:
         ttk.Combobox(body, textvariable=my_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
     row(4, tr("Oyunda yazılan dil (yazdıklarım buna çevrilir)"),
         ttk.Combobox(body, textvariable=game_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
+    hotkey_box = ttk.Combobox(body, textvariable=hotkey_choice, values=hotkey_labels, state="readonly", width=34,
+                              style="TF.TCombobox")
+    row(5, tr("Her yerde çeviri kısayolu"), hotkey_box)
 
-    ttk.Separator(body, style="TF.TSeparator").grid(row=5, column=0, columnspan=2, sticky="we", pady=10)
-    heading(6, tr("Çeviri servisi"))
+    ttk.Separator(body, style="TF.TSeparator").grid(row=6, column=0, columnspan=2, sticky="we", pady=10)
+    heading(7, tr("Çeviri servisi"))
     service_box = ttk.Combobox(body, textvariable=service, values=service_labels, state="readonly", width=34, style="TF.TCombobox")
-    row(7, tr("Servis"), service_box)
+    row(8, tr("Servis"), service_box)
     style_box = ttk.Combobox(body, textvariable=style, values=style_labels, state="readonly", width=34, style="TF.TCombobox")
-    row(8, tr("Konuşma tarzı"), style_box)
+    row(9, tr("Konuşma tarzı"), style_box)
     model_entry = ttk.Entry(body, textvariable=model, width=37, style="TF.TEntry")
-    row(9, tr("Model"), model_entry)
+    row(10, tr("Model"), model_entry)
     url_entry = ttk.Entry(body, textvariable=base_url, width=37, style="TF.TEntry")
-    row(10, tr("Adres"), url_entry)
+    row(11, tr("Adres"), url_entry)
     key_frame = ttk.Frame(body, style="TF.TFrame")
     key_entry = ttk.Entry(key_frame, textvariable=api_key, width=27, show="•", style="TF.TEntry")
     key_entry.pack(side="left")
     ttk.Checkbutton(key_frame, text=tr("göster"), variable=show_key, style="TF.TCheckbutton",
                     command=lambda: key_entry.configure(show="" if show_key.get() else "•")).pack(side="left", padx=6)
-    row(11, tr("API anahtarı (kendi anahtarınız)"), key_frame)
+    row(12, tr("API anahtarı (kendi anahtarınız)"), key_frame)
     key_link = ttk.Label(body, text="", style="TF.Link.TLabel", cursor="hand2")
-    key_link.grid(row=12, column=1, sticky="w")
+    key_link.grid(row=13, column=1, sticky="w")
     hint = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
-    hint.grid(row=13, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    hint.grid(row=14, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
     def chosen() -> dict:
         return service_of[service.get()]
@@ -153,14 +162,14 @@ def open_settings(app) -> None:
                 "api_key": api_key.get().strip(), "extra": extra}
 
     # ---- deneme ----
-    ttk.Separator(body, style="TF.TSeparator").grid(row=14, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=15, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(15, tr("Deneme cümlesi"), test_frame)
+    row(16, tr("Deneme cümlesi"), test_frame)
     ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
-        row=16, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        row=17, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
@@ -199,6 +208,7 @@ def open_settings(app) -> None:
         config["game_language"] = code_of[game_language.get()]
         config["service"] = preset["id"]
         config["style"] = style_code_of[style.get()]
+        config["hotkey"] = hotkey_code_of[hotkey_choice.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
         else:
@@ -208,7 +218,7 @@ def open_settings(app) -> None:
         win.destroy()
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=17, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=18, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 
