@@ -1470,6 +1470,128 @@ def test_update_check_compares_versions():
     assert "## Version: " + updates.current_version() in toc, "kaynaktan çalışırken sürüm .toc'tan gelir"
 
 
+# ---- görev çevirisi ----------------------------------------------------------------------
+QUEST_SETUP = r"""
+QuestFrame = CreateFrame("Frame", "QuestFrame")
+QuestFrame.CloseButton = CreateFrame("Button")
+QUEST_BODY = string.rep("Hogger and his gnolls have been raiding the farms of Elwynn. ", 14)
+function GetTitleText() return "Wanted: Hogger" end
+function GetQuestText() return QUEST_BODY .. "|nBring me his claw." end
+function GetObjectiveText() return "Kill Hogger." end
+function GetProgressText() return "Is Hogger dead yet?" end
+"""
+
+
+def _bridge_main():
+    import importlib.machinery
+    import importlib.util
+    path = os.path.join(ROOT, "app", "main.pyw")
+    loader = importlib.machinery.SourceFileLoader("tf_bridge_main", path)
+    spec = importlib.util.spec_from_loader("tf_bridge_main", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def _quest_boot():
+    lua, g = boot()
+    lua.execute(QUEST_SETUP)
+    for frame in list(g.FRAMES.values()):            # sonradan yüklenen arayüz: düğmeler bağlanır
+        if frame.scripts.OnEvent:
+            frame.scripts.OnEvent(frame, "ADDON_LOADED", "Blizzard_UIPanels_Game")
+    return lua, g
+
+
+def _fire(g, event):
+    for frame in list(g.FRAMES.values()):
+        if frame.scripts.OnEvent:
+            frame.scripts.OnEvent(frame, event)
+
+
+def _collect_frames(g):
+    seen = []
+    for _ in range(200):
+        frame = bridge.decode(screen(g))
+        if frame and (not seen or seen[-1] != frame):
+            seen.append(frame)
+        advance(g, 0.05)
+        if not g.TranslateForeverBridge.shown:
+            break
+    return seen
+
+
+def test_quest_translation_is_sent_in_parts_and_shown_next_to_the_quest():
+    import types
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    _fire(g, "QUEST_DETAIL")
+    button = tf.QuestButtons[1]
+    assert button.label.text == "[TR]"
+    button.scripts.OnClick(button)
+    panel = tf.QuestPanel()
+    assert panel.shown and panel.text.text == "Çevriliyor..."
+    assert g.ReceiverFocused(), "çeviri alıcı kutusuna geri yapıştırılacak"
+
+    frames = _collect_frames(g)
+    assert len(frames) >= 3 and all(f.kind == bridge.KIND_PART for f in frames), frames
+    main = _bridge_main()
+    fake = types.SimpleNamespace(_parts={})
+    whole = None
+    for frame in frames:
+        whole = main.App._collect_part(fake, frame.text) or whole
+    request_id, target, meta, text = whole.split("\n", 3)
+    assert (request_id, target, meta) == ("1", "quest", "[görev]")
+    assert text.startswith("Wanted: Hogger\n\nHogger and his gnolls")
+    assert "\nBring me his claw." in text, "oyunun |n satır sonu korunur"
+    assert text.endswith("\n\nGörev hedefi: Kill Hogger.")
+    assert fake._parts == {}, "tamamlanan istek unutulur"
+
+    answer = main.quest_line("Aranıyor: Hogger\n\nHogger ve gnollları |cff Elwynn çiftliklerine saldırıyor.\n")
+    assert answer == "Aranıyor: Hogger<br><br>Hogger ve gnollları |cff Elwynn çiftliklerine saldırıyor."
+    g.ReceiverPaste("[[TF:1:tr]]" + answer)
+    assert panel.text.text == "Aranıyor: Hogger\n\nHogger ve gnollları ||cff Elwynn çiftliklerine saldırıyor."
+    assert not g.ReceiverFocused()
+
+    button.scripts.OnClick(button)                   # aynı görev: önbellekten, köprüye yeniden sorulmaz
+    assert not g.TranslateForeverBridge.shown and panel.text.text.startswith("Aranıyor")
+
+    g.QuestFrame.hooks.OnHide(g.QuestFrame)          # görev penceresi kapandı: panel de kapanır
+    assert not panel.shown
+
+
+def test_quest_progress_page_and_missing_bridge():
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    _fire(g, "QUEST_PROGRESS")
+    button = tf.QuestButtons[1]
+    button.scripts.OnClick(button)
+    frames = _collect_frames(g)
+    assert len(frames) == 1 and frames[0].text.endswith("\nWanted: Hogger\n\nIs Hogger dead yet?"), frames
+    g.RunTimers()                                    # köprü yanıt vermedi
+    panel = tf.QuestPanel()
+    assert "TranslateForever.exe" in panel.text.text, panel.text.text
+
+    _fire(g, "QUEST_DETAIL")                         # yeni sayfa: eski panel kapanır
+    assert not panel.shown
+
+
+def test_quest_command_without_open_quest():
+    lua, g = _quest_boot()
+    lua.execute("QuestFrame:Hide()")
+    slash(g, "görev")
+    assert "görev" in lines(g.NOTES)[-1].lower()
+
+
+def test_bridge_drops_stale_or_broken_parts():
+    import types
+    main = _bridge_main()
+    fake = types.SimpleNamespace(_parts={})
+    assert main.App._collect_part(fake, "7\n2\n2\nworld") is None
+    assert main.App._collect_part(fake, "7\nx\n2\nbad") is None
+    assert main.App._collect_part(fake, "7\n3\n2\nbad") is None
+    assert main.App._collect_part(fake, "7\n1\n2\nhello ") == "hello world"
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

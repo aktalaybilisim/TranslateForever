@@ -66,6 +66,9 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 - **Hazır mesaj çarkı.** Oyunun kendi çark menüsünün görünümüyle, bir tuşa atanan çarktan tek
   hareketle "Hazırım", "Mana bekleyin", "Teşekkürler" gibi mesajlar gönderilir. Mesajların simgesi,
   yazısı ve metni düzenlenebilir.
+- **Görevleri çevirir.** Görev penceresinde ve görev günlüğünde kendi dilinizin düğmesi (`[TR]`)
+  çıkar; tıklayınca görevin başlığı, metni ve hedefi kendi dilinize çevrilip pencerenin yanında açılır.
+  Ayrıntı: [Görev çevirisi](#görev-çevirisi).
 - **Oyun dışında da çevirir.** Herhangi bir programda (tarayıcı, Discord, Word...) metni seçip
   **Ctrl+Shift+Space**'e basın: çevirisi küçük bir pencerede açılır; kopyalayabilir ya da seçili metnin
   yerine yazdırabilirsiniz. Ayrıntı: [Oyun dışında çeviri](#oyun-dışında-çeviri).
@@ -130,7 +133,10 @@ için yollar.
 3. `TranslateForever-setup-<sürüm>.exe`'yi çalıştırın. **Tüm kullanıcılar için** seçerseniz program
    `Program Files` klasörüne kurulur (Windows yönetici izni ister); **Yalnızca benim için** seçerseniz
    izin istemeden kullanıcı klasörünüze (`AppData\Local\Programs`) kurulur. Başlat menüsüne ve
-   isterseniz masaüstüne **TranslateForever** kısayolu konur. Kurulum imzasız olduğu için Windows
+   isterseniz masaüstüne **TranslateForever** kısayolu konur. **Windows açılınca arka planda başlat**
+   seçeneği (önerilen, işaretli gelir) köprüyü her açılışta gizli başlatır: oyun açılınca penceresi
+   görünür, oyun kapanınca gizlenir; oyun dışında yalnızca Ctrl+Shift+Space ile açılan çeviri
+   penceresi görünür. Kurulum imzasız olduğu için Windows
    SmartScreen "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi** > **Yine de çalıştır**.
    - **Ayarlar:** diller, çeviri servisi ve anahtar `%APPDATA%\TranslateForever\config.json`
      dosyasında durur. Daha önce zip'ten çıkarılmış bir kopya kullandıysanız (İndirilenler, Masaüstü
@@ -147,8 +153,8 @@ için yollar.
      (yanındaki `_internal` gerekir). Bu kopya ayarlarını kendi klasörüne yazar ve ilk açılışta
      masaüstüne ve Başlat menüsüne kısayol koyar.
 
-   Pencereye sağ tıklayınca açılan menüdeki **Windows açılınca başlat** seçeneği köprüyü her açılışta
-   arka planda başlatır.
+   Pencereye sağ tıklayınca açılan menüdeki **Windows açılınca başlat** seçeneğiyle bu sonradan da
+   açılıp kapatılabilir (kurulumsuz kopyada da).
 4. Oyunu açın, eklenti listesinde **TranslateForever** işaretli olsun. Oyunda `/tf test` yazın;
    "Bağlantı çalışıyor" bildirimi çıkmalı.
 
@@ -215,6 +221,33 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf offline tr en` | Çevrimdışı çeviri dilleri: benim dilim, oyun dili |
 | `/tf sözlük` ya da `/tf dict` | Çevrimdışı sözlük penceresini açar/kapatır |
 | `/tf sözlük <sözcük>` | Sözlük penceresini o sözcüğün aramasıyla açar (`/tf dict portal`) |
+| `/tf görev` ya da `/tf quest` | Açık görevi çevirir (görev penceresi ya da günlükte seçili görev) |
+
+## Görev çevirisi
+
+Görev metinlerini anlamayan oyuncular için: görevi kendi dilinizde okuyun.
+
+- **Nerede:** bir NPC ile konuşurken açılan **görev penceresinde** kapatma düğmesinin yanında, kendi
+  dilinizin kodunu gösteren mavi bir düğme çıkar (`[TR]`, `[DE]`, `[RU]`...). Aynı düğme **görev
+  günlüğünde** de vardır: Classic Era'da görev günlüğü penceresinde, WoW Forever ve Retail'de dünya
+  haritasındaki görev ayrıntısında (Geri düğmesinin yanında).
+- **Nasıl:** düğmeye tıklayın ya da `/tf görev` yazın. Görevin başlığı, metni ve hedefi masaüstü
+  programına gönderilir; çeviri birkaç saniye içinde görev penceresinin yanındaki panelde açılır. Uzun
+  metin fare tekerleğiyle kaydırılır. Görev penceresi kapanınca ya da başka bir görev seçilince panel de
+  kapanır.
+- **Hangi sayfalar:** görevi alırken (metin ve hedef), görevi teslim ederken (ilerleme ve ödül metni)
+  ve NPC'nin karşılama metni.
+- **Aynı görev yeniden sorulmaz:** oyun açık kaldıkça çevrilen görevler hatırlanır; ikinci tıklamada
+  çeviri hemen gelir.
+- **Gerekenler:** masaüstü programı **1.6.5 ya da daha yenisi** açık olmalı ve tuş gönderimi açık
+  kalmalı (`/tf gonder`); çeviri, sohbet çevirisindeki gibi eklentinin gizli alıcı kutusuna geri
+  yazılır. Savaş sırasında çeviri istenmez. Çevrimdışı sözlük görev metinlerini çeviremez.
+- **Çeviri servisi:** köprünün **Ayarlar**'da seçtiğiniz servis kullanılır. Yapay zekâ servisleri
+  (Groq, Gemini...) görev metnine özel bir yönergeyle çevirir: anlatının tonu korunur, karakter, yer ve
+  eşya adları değiştirilmez. Yapay zekâ yanıt vermezse Google Translate devreye girer.
+- **Ne kadar sürer:** uzun bir görev metni oyunun sol üst köşesinde birkaç renkli kare olarak (en
+  çok 2 saniye kadar) gösterilir, sonra servisin yanıtı beklenir. Bu sürede klavye eklentinin gizli
+  alıcı kutusundadır; Esc beklemeyi iptal eder.
 
 ## Oyun dışında çeviri
 
@@ -244,7 +277,9 @@ Nasıl kullanılır:
   ya da kapatılabilir. Kısayolu başka bir program kullanıyorsa köprünün penceresi bunu söyler.
   Ctrl+Alt kullanılmaz; Türkçe klavyede o AltGr'dir.
 - Oyun penceresi öndeyken kısayol bir şey yapmaz; oyunun içinde eklenti çevirir.
-- Her açılışta hazır olsun isterseniz köprünün sağ tık menüsünden **Windows açılınca başlat**'ı seçin.
+- Her açılışta hazır olsun isterseniz kurulumdaki **Windows açılınca arka planda başlat** seçeneğini
+  işaretli bırakın (ya da köprünün sağ tık menüsünden **Windows açılınca başlat**'ı seçin). Köprü
+  gizli bekler; kısayol yine çalışır, yalnızca çeviri penceresi görünüp kaybolur.
 - Seçili metni almak için program bir an Ctrl+C'ye basar, metni okuduktan sonra panodaki eski metni
   geri koyar. Seçilen metin yalnızca seçtiğiniz çeviri servisine gönderilir.
 
@@ -325,8 +360,8 @@ Bilmeniz gerekenler:
 
 ## Gizlilik
 
-- Çevrilen sohbet metni seçtiğiniz çeviri servisine gönderilir (varsayılan: Google Translate).
-  Başka hiçbir yere veri gönderilmez.
+- Çevrilen sohbet metni ve görev çevirisinde görevin metni seçtiğiniz çeviri servisine gönderilir
+  (varsayılan: Google Translate). Başka hiçbir yere veri gönderilmez.
 - Köprü günde bir kez GitHub'a son sürümün numarasını sorar; bu istekte ayar, dil ya da metin
   yoktur. Sağ tık menüsündeki **Yeni sürüm çıkınca haber ver** ile kapatılabilir.
 - API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
@@ -346,12 +381,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.6.4.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.6.4.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.5.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.5.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.4.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.5.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -372,6 +407,8 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
 - Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli
   alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder.
 - Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
+- Görev çevirisi görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir) ve
+  masaüstü programı gerektirir.
 - Çeviri oyuna yazılırken pano kısa süre kullanılır; panoda metin varsa geri konur, resim gibi başka
   içerik varsa kaybolur.
 - Oyunun sohbeti eklentilerden gizlediği anlarda (Retail'de zindan, raid, Mythic+ ve PvP sırasında)

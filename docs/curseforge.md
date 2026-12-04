@@ -34,13 +34,14 @@ Not only for the game: while the desktop program is running (even hidden), selec
 - **Copy** puts the translation on the clipboard; **Esc** closes the window.
 - The direction is chosen for you: text in your language goes into the game language (for example Turkish to English), anything else comes into your language. The same languages and translation service as in the game are used.
 - In the bridge's own text box, **Ctrl+Enter** translates without sending anything to the game and copies the result.
-- The hotkey can be changed or turned off in **Settings** (Ctrl+Shift+Space, Ctrl+Shift+Y or Ctrl+F12). It does nothing while the game window is in front. Tick **Start with Windows** in the bridge's right-click menu to always have it ready.
+- The hotkey can be changed or turned off in **Settings** (Ctrl+Shift+Space, Ctrl+Shift+Y or Ctrl+F12). It does nothing while the game window is in front. Leave **Start in the background with Windows** ticked in the installer (or tick **Start with Windows** in the bridge's right-click menu): the bridge then waits hidden, shows its window only with the game, and the hotkey still works everywhere.
 
 ## Features
 
 - **Incoming messages, in your language:** every chat line gets a clickable tag with **your own language code**: `[EN]` for English players, `[RU]` for Russian, `[DE]` for German, `[TR]` for Turkish. Click it and the message is translated into that language and written into your chat.
 - **Outgoing messages:** **Enter** sends what you typed as it is, **Shift+Enter** translates it and sends it to the same channel. `/1`, `/p`, `/g`, whispers and other channels are kept.
 - **Ready-message wheel:** bind a key, hold it, flick toward a message and release: "Ready", "Wait for mana", "Thanks" and your own messages. Icons, labels and texts are editable in Options > AddOns. Up to eight messages use the game's own radial wheel art.
+- **Quest translation:** the quest window and the quest log get a button with your language code (`[EN]`, `[TR]`, `[DE]`...). Click it and the quest title, text and objective are translated into your language and shown next to the window. See *Quest translation* below.
 - **35 languages**, chosen separately for "my language" and "the language used in game".
 - **Outside the game, too:** with the desktop program running, select text in any Windows program (browser, Discord, Word...) and press **Ctrl+Shift+Space**. The translation opens in a small window; copy it or let it replace the selected text.
 - **Speaking style** for AI services: *Everyday* (casual gamer chat), *Plain* (short, simple sentences that non-native readers understand easily) or *Polite*. None of them changes the meaning.
@@ -61,6 +62,17 @@ The addon cannot send chat or access the internet by itself, so TranslateForever
 The bridge **does not read game memory, does not modify game files, and never plays the game.** It only types a chat line that **you** asked for (a `[TR]` click, Shift+Enter or a ready message), and only while the game window is in front. Key sending can be turned off with `/tf keys`; translations then stay on the clipboard and in the bridge window for you to paste.
 
 If the bridge is not running, the addon tells you so, and ready messages or untranslated messages are put in the chat box instead of being lost.
+
+## Quest translation
+
+For players who do not understand the quest texts: read the quest in your own language.
+
+- **Where:** the NPC quest window gets a small blue button with your language code next to its close button. The quest log has one too: the quest log window on Classic Era, the quest details on the world map on WoW Forever and Retail (next to the Back button).
+- **How:** click it or type `/tf quest`. The title, text and objective go to the desktop program, and the translation opens a few seconds later in a panel next to the quest window. Scroll long texts with the mouse wheel. The panel closes with the quest window or when you pick another quest.
+- **Pages:** accepting a quest (text and objective), turning it in (progress and reward text) and the NPC's greeting.
+- **Remembered:** quests you already translated come back instantly until you log out.
+- **Needs:** the desktop program **1.6.5 or newer**, with key sending on (`/tf keys`), because the translation is pasted back into the addon's hidden receiver just like chat translations. Not available in combat. The offline dictionary cannot translate quests.
+- **Service:** the one you chose in the bridge's **Settings**. AI services get a quest-specific instruction: they keep the storytelling tone and leave names of characters, places and items as they are. If the AI does not answer, Google Translate is used.
 
 ## Offline translation
 
@@ -107,10 +119,11 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 | `/tf offline tr en` | Offline languages: my language, game language |
 | `/tf dict` | Offline dictionary window (search, sections, languages) |
 | `/tf dict <word>` | Open the dictionary window searching for a word |
+| `/tf quest` | Translate the open quest (quest window or the quest selected in the log) |
 
 ## Privacy
 
-- Translated chat text is sent only to the translation service you choose (default: Google Translate). Nothing else leaves your computer.
+- Translated chat text, and the quest text when you use quest translation, is sent only to the translation service you choose (default: Google Translate). Nothing else leaves your computer.
 - Once a day the bridge asks GitHub for the number of the latest version and tells you when a new one is out. Nothing is downloaded and nothing about you is sent; turn it off with **Tell me when a new version is out** in the bridge's right-click menu.
 - Your API key is stored only in `config.json` next to the bridge on your computer.
 - The bridge log records frame types and results, never chat text.
@@ -131,6 +144,8 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 **TranslateForever**, World of Warcraft sohbetini (Forever, Classic Era, Retail) iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki kendi dilinizin bağlantısına (`[TR]`) tıklayın, çevirisi sohbete yazılsın. Bağlantı her oyuncuda kendi dilini gösterir: Rus oyuncuda `[RU]`, Alman oyuncuda `[DE]`. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
 **Oyun dışında da çevirir:** masaüstü programı açıkken herhangi bir programda (tarayıcı, Discord, e-posta, belge) metni seçip **Ctrl+Shift+Space**'e basın; çevirisi küçük bir pencerede açılır. **Kopyala** ile alın ya da **Yerine yaz** ile seçili metnin yerine koyun: Türkçe yazıp İngilizcesini göndermek için. Metin kendi dilinizdeyse oyun diline, başka bir dildeyse kendi dilinize çevrilir.
+
+**Görevleri çevirir:** görev penceresinde ve görev günlüğünde kendi dilinizin düğmesi (`[TR]`) çıkar. Tıklayınca (ya da `/tf görev`) görevin başlığı, metni ve hedefi kendi dilinize çevrilip pencerenin yanındaki panelde açılır; yapay zekâ servisleri anlatının tonunu ve adları korur. Masaüstü programının 1.6.5 ya da daha yeni sürümü gerekir.
 
 Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`); neleri bildiğini `/tf sözlük` penceresinde görebilirsiniz. Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 

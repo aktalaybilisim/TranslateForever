@@ -9,6 +9,7 @@ import urllib.request
 from i18n import tr
 
 TIMEOUT = 8
+QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
     ("tr", "Türkçe", "Turkish"), ("en", "İngilizce", "English"), ("de", "Almanca", "German"),
@@ -89,6 +90,19 @@ EVERYDAY_PROMPT = (
 )
 
 
+# Görev metni (eklentideki görev çevirisi): oyun sohbeti tarzı uygulanmaz, anlatının tonu korunur.
+QUEST_PROMPT = (
+    "You translate World of Warcraft quest texts into {target} for a player who does not understand "
+    "the original. Translate the meaning faithfully and naturally, keeping the storytelling tone. Keep "
+    "names of characters, places, creatures and items as they are. Keep the paragraph breaks exactly: "
+    "paragraphs are separated by a blank line. Reply with the translation only, no notes."
+)
+
+
+def quest_prompt(target: str) -> str:
+    return QUEST_PROMPT.format(target=LANGUAGE_NAMES.get(target, target))
+
+
 def everyday_prompt(mine: str, other: str) -> str:
     return EVERYDAY_PROMPT.format(mine=LANGUAGE_NAMES.get(mine, mine), other=LANGUAGE_NAMES.get(other, other))
 
@@ -105,22 +119,23 @@ class TranslationError(Exception):
     pass
 
 
-def _post(url: str, data: bytes, headers: dict[str, str]):
+def _post(url: str, data: bytes, headers: dict[str, str], timeout: float = TIMEOUT):
     request = urllib.request.Request(url, data=data, headers={"User-Agent": "Mozilla/5.0", **headers})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
     except Exception as exc:  # ağ, HTTP ve JSON hataları kullanıcıya tek tip gösterilir
         raise TranslationError(str(exc)) from exc
 
 
-def google_detect(text: str, target: str) -> tuple[str, str]:
+def google_detect(text: str, target: str, timeout: float = TIMEOUT) -> tuple[str, str]:
     """Google çevirisi ve Google'ın algıladığı kaynak dil (algılanamazsa boş)."""
     form = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
     result = _post(
         "https://translate.googleapis.com/translate_a/single",
         form.encode("utf-8"),
         {"Content-Type": "application/x-www-form-urlencoded"},
+        timeout,
     )
     try:
         translated = "".join(part[0] for part in result[0] if part[0]).strip()
@@ -130,8 +145,8 @@ def google_detect(text: str, target: str) -> tuple[str, str]:
     return translated, source
 
 
-def google(text: str, target: str) -> str:
-    return google_detect(text, target)[0]
+def google(text: str, target: str, timeout: float = TIMEOUT) -> str:
+    return google_detect(text, target, timeout)[0]
 
 
 def llm_ready(settings: dict) -> bool:
@@ -145,7 +160,7 @@ def llm_ready(settings: dict) -> bool:
 
 
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
-                      prompt: str = "") -> str:
+                      prompt: str = "", timeout: float = TIMEOUT) -> str:
     """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
@@ -163,7 +178,7 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
-    result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers)
+    result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
     try:
         return result["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
@@ -202,6 +217,26 @@ class Translator:
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result
+        return self._cache[key]
+
+    def translate_quest(self, text: str, target: str) -> str:
+        """Görev metni: paragraflar korunur. Yapay zekâ servisi görev yönergesiyle, olmazsa Google çevirir."""
+        key = ("quest:" + target, text)
+        if key not in self._cache:
+            result = ""
+            if self.uses_llm():
+                try:
+                    result = openai_compatible(text, target, self.config.get("openai") or {},
+                                               prompt=quest_prompt(target), timeout=QUEST_TIMEOUT)
+                except TranslationError as exc:
+                    self.last_fallback = str(exc)
+                if not result and not self.last_fallback:
+                    self.last_fallback = tr("Boş çeviri döndü")
+            if not result:
+                result = google(text, target, QUEST_TIMEOUT)
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = result or text
         return self._cache[key]
 
     def translate_either(self, text: str, mine: str, other: str) -> str:

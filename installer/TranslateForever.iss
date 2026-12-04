@@ -58,9 +58,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 turkish.DeleteSettings=Ayarlar da silinsin mi?%n%nDiller, çeviri servisi ve API anahtarınız şu klasörde duruyor:%n%1%n%nYeniden kuracaksanız Hayır'ı seçin.
 turkish.BridgeRunning=TranslateForever kapatılamadı. Lütfen köprünün penceresine sağ tıklayıp Tamamen kapat'ı seçin, sonra yeniden deneyin.
 english.BridgeRunning=TranslateForever could not be closed. Right-click the bridge window, choose Quit completely and try again.
+turkish.StartupGroup=Başlangıç:
+turkish.StartupTask=Windows açılınca arka planda başlat (oyun açılınca görünür, Ctrl+Shift+Space her yerde çevirir)
+english.StartupGroup=Startup:
+english.StartupTask=Start in the background with Windows (shows up with the game, Ctrl+Shift+Space translates anywhere)
 english.DeleteSettings=Delete the settings as well?%n%nYour languages, translation service and API key are in this folder:%n%1%n%nChoose No if you are going to install again.
 
 [Tasks]
+Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:StartupGroup}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
@@ -77,17 +82,31 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{ap
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
-; "Windows açılınca başlat" seçeneğinin kaydı: kurulum bir şey yazmaz, kaldırma siler.
+; "Windows açılınca başlat": seçilirse köprünün menüsündeki seçenekle aynı kaydı yazar (main.pyw startup_command).
+; --with-game ile başlayan köprü gizli bekler, oyun açılınca görünür, kapanınca yine gizlenir. Seçilmezse
+; kurulum bir şey yazmaz (köprünün menüsünden açılmış kayıt kalır); kaldırma her iki durumda da siler.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; ValueData: """{app}\{#AppExe}"" --with-game"; Tasks: startup; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#AppName}"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; İlk kurulumda pencere görünür açılır (tanıtım notları). Güncellemede, Windows açılışında başlatma seçiliyse
+; köprü gizli başlar: oyun açıksa hemen, değilse oyun açılınca görünür.
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not StartHidden
+Filename: "{app}\{#AppExe}"; Parameters: "--with-game"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: StartHidden
 
 [Code]
 const
   BridgeMutex = 'TranslateForeverBridgeSingleInstance';
   QuitEvent = 'TranslateForeverBridgeQuit';
   EVENT_MODIFY_STATE = $0002;
+
+var
+  WasInstalled: Boolean;                         { kurulumdan önce aynı klasörde program vardı (güncelleme) }
+
+function StartHidden(): Boolean;
+begin
+  Result := WasInstalled and WizardIsTaskSelected('startup');
+end;
 
 function OpenEvent(dwDesiredAccess: DWORD; bInheritHandle: BOOL; lpName: String): THandle;
   external 'OpenEventW@kernel32.dll stdcall';
@@ -139,6 +158,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  WasInstalled := FileExists(ExpandConstant('{app}\{#AppExe}'));
   if not CloseBridge() then
     Result := CustomMessage('BridgeRunning');
 end;

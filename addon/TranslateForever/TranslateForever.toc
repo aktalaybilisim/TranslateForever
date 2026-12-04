@@ -2,7 +2,7 @@
 ## Title: TranslateForever
 ## Notes: Chat translation (works together with the desktop bridge). Command: /tf
 ## Notes-trTR: Sohbet çevirisi (masaüstü uygulamasıyla birlikte çalışır). Komut: /tf
-## Version: 1.6.4
+## Version: 1.6.5
 ## Author: PlusWorks Studio
 ## X-Website: https://github.com/aktalaybilisim/TranslateForever
 ## X-License: MIT
@@ -15,4 +15,5 @@ Core.lua
 OfflineData.lua
 Offline.lua
 UI.lua
+Quest.lua
 Options.lua

@@ -19,7 +19,8 @@ HEADER_BYTES, CRC_BYTES = 4, 2
 MAX_PAYLOAD = (COLS * MAX_ROWS - len(LOCATOR)) * 3 // 8 - HEADER_BYTES - CRC_BYTES
 WIDTH, HEIGHT = COLS * CELL, MAX_ROWS * CELL
 KIND_INCOMING, KIND_OUTGOING, KIND_PING, KIND_OUTGOING_AUTO, KIND_REQUEST, KIND_APP_TOGGLE, KIND_TYPE = range(1, 8)
-KINDS = tuple(range(1, 8))
+KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin parçası (görev çevirisi)
+KINDS = tuple(range(1, 9))
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3

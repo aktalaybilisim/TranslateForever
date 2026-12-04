@@ -81,6 +81,10 @@ CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3   # eklenti geri dönüşü 4 sn bekler
+QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
+QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
+PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
+LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
 
 # World of Warcraft arayüzünün renkleri (theme.py): koyu zemin, bronz kenar, altın başlık, parşömen yazı
 from theme import BG, BODY_FONT, BORDER, CLOSE_BG, DIM, FG, GOLD, GREEN, NOTE, PANEL, RED, TITLE_FONT  # noqa: E402,F401
@@ -164,6 +168,14 @@ def setup_trace() -> None:
     trace.addHandler(handler)
     trace.setLevel(logging.INFO)
     trace.propagate = False
+
+
+def quest_line(text: str) -> str:
+    """Görev çevirisini tek satıra çevirir: satır sonları LINE_BREAK olur, eklenti geri açar."""
+    lines = [" ".join(line.split()) for line in text.replace("\r", "").split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return LINE_BREAK.join(lines).strip()
 
 
 def split_command(text: str) -> tuple[str, str]:
@@ -351,6 +363,7 @@ class App:
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.events: queue.Queue = queue.Queue()
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
+        self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
         self.collapsed = False
         self.hidden = False
         self._ticks = 0
@@ -942,19 +955,49 @@ class App:
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
+        elif frame.kind == bridge.KIND_PART:
+            whole = self._collect_part(frame.text)
+            if whole is not None:
+                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole))
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
-            if target == LANGUAGE_TARGET:                # yeni eklenti: yanıtta "kendi dilim" de yazılsın
+            if target in (LANGUAGE_TARGET, QUEST_TARGET):    # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
+            if target == QUEST_TARGET:
+                self._translate(text, my, meta, "quest", request_id)
+                return
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 started = time.monotonic()
                 self._submit(lambda: self._return_to_game(request_id, "ok", started))
                 return
             self._translate(text, game if target == "game" else my, meta, "return", request_id)
 
+    def _collect_part(self, text: str) -> str | None:
+        """Parçalı isteğin bir parçasını saklar; hepsi gelince birleşik isteği döndürür."""
+        request_id, index, total, piece = (text.split("\n", 3) + ["", "", ""])[:4]
+        try:
+            index, total = int(index), int(total)
+        except ValueError:
+            return None
+        if not 1 <= index <= total <= 64:
+            return None
+        now = time.monotonic()
+        for key in [k for k, v in self._parts.items() if now - v["at"] > PART_KEEP_SECONDS]:
+            del self._parts[key]
+        entry = self._parts.get(request_id)
+        if entry is None or entry["total"] != total:
+            entry = self._parts[request_id] = {"total": total, "pieces": {}, "at": now}
+        entry["pieces"][index] = piece
+        entry["at"] = now
+        if len(entry["pieces"]) < total:
+            return None
+        del self._parts[request_id]
+        return "".join(entry["pieces"][i] for i in range(1, total + 1))
+
     def _translate(self, text: str, target: str, meta: str, mode: str, request_id: str = "", prefix: str = ""):
         """mode: incoming (yalnızca burada göster) · clipboard (panoya koy) · auto (sohbet kutusuna
-        yapıştırıp gönder) · manual (bu pencereden yazıldı) · return (çeviriyi eklentiye geri yaz)."""
+        yapıştırıp gönder) · manual (bu pencereden yazıldı) · return (çeviriyi eklentiye geri yaz) ·
+        quest (görev metni: paragraflar korunur, eklentiye geri yazılır)."""
         text = text.strip()
         if not text:
             return
@@ -964,7 +1007,10 @@ class App:
         def work():
             result = error = delivery = None
             try:
-                result = self.translator.translate(text, target)
+                if mode == "quest":
+                    result = self.translator.translate_quest(text, target)
+                else:
+                    result = self.translator.translate(text, target)
             except TranslationError as exc:
                 error = str(exc)
             except Exception as exc:  # beklenmeyen hata pencereyi düşürmesin
@@ -981,6 +1027,9 @@ class App:
             if mode == "return":
                 answer = result if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started)
+            elif mode == "quest":
+                answer = quest_line(result) if result else tr("(çeviri yapılamadı: {})").format(error[:120])
+                delivery = self._return_to_game(request_id, answer, started, QUEST_RETURN_MAX_SECONDS)
             elif result and mode != "incoming":
                 delivery = self._deliver(result, mode, started, prefix)
             self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery)))
@@ -1048,7 +1097,8 @@ class App:
 
         self._submit(work)
 
-    def _return_to_game(self, request_id: str, answer: str, started: float) -> str:
+    def _return_to_game(self, request_id: str, answer: str, started: float,
+                        max_seconds: float = RETURN_MAX_SECONDS) -> str:
         """Çeviriyi eklentinin alıcı kutusuna yapıştırır, sonra panoyu eski haline getirir.
         Dönen: returned · overlay (oyuna yazılamadı, bu pencerede gösterilecek)."""
         line = " ".join(answer.split())
@@ -1057,7 +1107,7 @@ class App:
             if not set_clipboard(f"[[TF:{request_id}]]{line}"):
                 return "overlay"
             time.sleep(max(0.0, RETURN_MIN_SECONDS - (time.monotonic() - started)))
-            on_time = time.monotonic() - started <= RETURN_MAX_SECONDS
+            on_time = time.monotonic() - started <= max_seconds
             returned = on_time and bridge.paste_and_enter(self.reader.hwnd)
             trace.info("oyuna geri yaz: %s", "tamam" if returned else
                        "olmadı (" + (bridge.last_failure if on_time else "çeviri geç geldi") + ")")

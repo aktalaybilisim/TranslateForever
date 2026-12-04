@@ -150,8 +150,8 @@ EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
 EN["Her mesajı çevir "] = "Translate every message "
 EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
 EN[", dil bağlantısı "] = ", language link "
-EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
-    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
+EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
+    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf quest|r translate the open quest  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
 
 -- Tuş atama adları
 EN["Hazır mesaj çarkı"] = "Ready-message wheel"
@@ -275,3 +275,25 @@ EN["+ Yeni mesaj"] = "+ New message"
 EN["Yazıyı kendi dilinizde girin, sonra satırdaki Çevir ile oyun dilindeki karşılığını doldurun."] =
     "Write the label in your language, then use Translate on the row to fill in the game-language text."
 EN["Ayar sayfası: Esc > Options > AddOns > TranslateForever"] = "Settings page: Esc > Options > AddOns > TranslateForever"
+
+-- Görev çevirisi (Quest.lua)
+EN["Görev hedefi:"] = "Objective:"
+EN["Fare tekerleğiyle kaydırın."] = "Scroll with the mouse wheel."
+EN["Görev çevirisi"] = "Quest translation"
+EN["Çevrilecek görev metni bulunamadı. Görev penceresini ya da günlükte bir görevi açın."] =
+    "No quest text found. Open a quest window or a quest in your quest log."
+EN["Çevriliyor..."] = "Translating..."
+EN["Masaüstü programı çeviriyor; birkaç saniye sürebilir."] = "The desktop program is translating; this can take a few seconds."
+EN["[görev]"] = "[quest]"
+EN["Masaüstü programı yanıt vermedi. Görev çevirisi için bilgisayarda TranslateForever.exe (1.6.5 ya da daha yeni) çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli."] =
+    "The desktop program did not answer. Quest translation needs TranslateForever.exe (1.6.5 or newer) running on your computer, and its window must not cover the top-left corner of the game."
+EN["Çeviri gelmedi. Yeniden denemek için görev penceresindeki dil düğmesine tıklayın."] =
+    "No translation came back. Click the language button on the quest window to try again."
+EN["Masaüstü programı az önce yanıt vermedi; biraz sonra yeniden deneyin. Görev çevirisi için TranslateForever.exe çalışıyor olmalı."] =
+    "The desktop program did not answer a moment ago; try again shortly. Quest translation needs TranslateForever.exe running."
+EN["Şu an çevrilemiyor: "] = "Cannot translate right now: "
+EN["Açık bir görev yok: önce bir NPC'nin görev penceresini ya da görev günlüğünü açın."] =
+    "No open quest: open an NPC's quest window or your quest log first."
+EN["Görevi çevir"] = "Translate the quest"
+EN["Görevin metnini masaüstü programıyla kendi dilinize çevirir."] = "Translates the quest text into your language with the desktop program."
+EN["Çeviri görev penceresinin yanında açılır."] = "The translation opens next to the quest window."

@@ -43,10 +43,14 @@ local KIND_OUTGOING_AUTO = 4     -- "etiket\nönek\nmetin": çevir, sohbet kutus
 local KIND_REQUEST = 5           -- "no\nhedef\netiket\nmetin": çevir, "[[TF:no]]çeviri" olarak geri yapıştır
 local KIND_APP_TOGGLE = 6        -- masaüstü penceresini göster/gizle
 local KIND_TYPE = 7              -- "satır": köprü sohbet kutusunu açıp satırı yazar ve gönderir (çeviri yok)
+local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin bir parçası;
+                                 -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
 local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
 local RETURN_WAIT = 4            -- geri dönüş en fazla bu kadar beklenir (sn)
+local LONG_WAIT = 15             -- uzun metin (görev) çevirisi, parçalar gösterildikten sonra en fazla bu kadar beklenir
+local LONG_LIMIT = 2400          -- uzun istekte gönderilen en fazla bayt (yaklaşık 7 kare, 2 saniye)
 local TYPE_WAIT = 6              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
 local PASTE_WAIT = 45            -- pano modunda çeviriyi elle yapıştırmak için tanınan süre (sn)
 local APP_RETRY = 60             -- yanıt vermeyen uygulama bu süre boyunca yeniden denenmez (sn)
@@ -124,6 +128,7 @@ local function Escape(s)
 end
 
 TF.Encode, TF.Clean, TF.Utf8Cut, TF.Escape, TF.MAX_PAYLOAD = Encode, Clean, Utf8Cut, Escape, MAX_PAYLOAD
+TF.LONG_LIMIT = LONG_LIMIT
 
 --------------------------------------------------------------------------------------------
 -- Piksel karesi
@@ -196,6 +201,23 @@ local function SendToApp(kind, payload, hold)
         Layout()
         ShowNext()
     end
+end
+
+-- Tek kareye sığmayan isteği UTF-8 karakterlerini bölmeden parçalara ayırıp sırayla gösterir.
+-- Her parça "no\nsıra\ntoplam\nparça" biçimindedir; parça sayısını döndürür.
+local function SendLong(id, payload)
+    local size = MAX_PAYLOAD - 16                    -- "no\nsıra\ntoplam\n" başlığına yer kalsın
+    local parts, i = {}, 1
+    while i <= #payload do
+        local piece = Utf8Cut(payload:sub(i), size)
+        if piece == "" then break end
+        parts[#parts + 1] = piece
+        i = i + #piece
+    end
+    for n, piece in ipairs(parts) do
+        SendToApp(KIND_PART, id .. "\n" .. n .. "\n" .. #parts .. "\n" .. piece)
+    end
+    return #parts
 end
 
 --------------------------------------------------------------------------------------------
@@ -394,8 +416,9 @@ local function CanReturn()
 end
 
 -- Metni uygulamaya çevirtir; callback(çeviri) ya da zaman aşımında callback(nil) çağrılır.
--- target: "my" (kendi dilim) ya da "game" (oyun dili). Kanal kullanılamıyorsa false, neden ve
--- (köprü az önce yanıt vermediyse) "down" döner.
+-- target: "my" (kendi dilim), "game" (oyun dili) ya da "quest" (görev metni: kendi dilime; satır
+-- sonları "<br>" olarak korunur, metin birkaç kareye bölünerek gönderilir). Kanal kullanılamıyorsa
+-- false, neden ve (köprü az önce yanıt vermediyse) "down" döner.
 function TF.Request(target, meta, text, callback)
     local ok, reason, code = CanReturn()
     if not ok then return false, reason, code end
@@ -403,13 +426,19 @@ function TF.Request(target, meta, text, callback)
     local id = lastRequest
     pending[id] = callback
     pendingCount = pendingCount + 1
-    -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
-    local wire = target == "my" and "my:lang" or target
-    SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
+    local wait = RETURN_WAIT
+    if target == "quest" then
+        local parts = SendLong(id, id .. "\nquest\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, LONG_LIMIT))
+        wait = LONG_WAIT + parts * HOLD
+    else
+        -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
+        local wire = target == "my" and "my:lang" or target
+        SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
+    end
     receiver:Show()
     receiver:SetText("")
     receiver:SetFocus()
-    C_Timer.After(RETURN_WAIT, function()
+    C_Timer.After(wait, function()
         if pending[id] then
             -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
             local text = receiver:GetText()
@@ -1122,6 +1151,8 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     elseif cmd == "sözlük" or cmd == "sozluk" or cmd == "dict" or cmd == "dictionary" then
         -- Sözlük penceresi (UI.lua); /tf sözlük <sözcük> aramayla açar.
         if TF.ShowDictionary then TF.ShowDictionary((msg or ""):match("^%s*%S+%s+(.-)%s*$")) end
+    elseif cmd == "görev" or cmd == "gorev" or cmd == "quest" then
+        if TF.TranslateQuest then TF.TranslateQuest() end
     elseif cmd == "test" then
         TF.Test()
     elseif cmd == "kare" or cmd == "frame" then
@@ -1155,7 +1186,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         end
     else
         PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", dil bağlantısı ") .. OnOff(DB.marker))
-        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
+        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
     end
 end)
 
