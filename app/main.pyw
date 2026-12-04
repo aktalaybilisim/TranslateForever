@@ -14,6 +14,7 @@ import threading
 import winreg
 import time
 import tkinter as tk
+import webbrowser
 import winsound
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
@@ -43,6 +44,7 @@ import popup  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
+import updates  # noqa: E402
 from i18n import tr  # noqa: E402
 from translator import TranslationError, Translator  # noqa: E402
 
@@ -67,11 +69,13 @@ DEFAULT_CONFIG = {
     "window_auto_send": True,
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
     "hotkey": hotkey.DEFAULT,                        # oyun dışı çeviri kısayolu; boşsa kapalı
+    "update_check": True,                            # GitHub'da yeni sürüm çıkınca pencerede haber ver
+    "intro_shown": False,                            # tanıtım notları gösterildi mi (yalnızca ilk açılışta)
     "window": {"x": 40, "y": 420, "w": 480, "h": 260},
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey")
+                 "window_auto_send", "style", "hotkey", "update_check")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -85,9 +89,10 @@ from theme import BG, BODY_FONT, BORDER, CLOSE_BG, DIM, FG, GOLD, GREEN, NOTE, P
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
 STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
 SHORTCUT_LABEL = "Masaüstüne ve Başlat menüsüne kısayol ekle"
+UPDATE_LABEL = "Yeni sürüm çıkınca haber ver"
 SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
 MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
-               "Ayar dosyasını aç", None, STARTUP_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
+               "Ayar dosyasını aç", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
 
 # Windows açılışında başlatma: kullanıcının "Run" kaydı (yönetici izni gerekmez). Bu yolla başlayan
@@ -423,6 +428,10 @@ class App:
         self.log.tag_configure("outgoing", foreground=GREEN, lmargin1=12, lmargin2=12)
         self.log.tag_configure("note", foreground=NOTE, font=small, lmargin1=12, lmargin2=12)
         self.log.tag_configure("error", foreground=RED, lmargin1=12, lmargin2=12)
+        self.log.tag_configure("link", foreground=GOLD, font=small, underline=True, lmargin1=12, lmargin2=12)
+        self.log.tag_bind("link", "<Button-1>", lambda _e: webbrowser.open(updates.RELEASES_URL))
+        self.log.tag_bind("link", "<Enter>", lambda _e: self.log.configure(cursor="hand2"))
+        self.log.tag_bind("link", "<Leave>", lambda _e: self.log.configure(cursor="arrow"))
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
@@ -433,16 +442,20 @@ class App:
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
         self.menu.add_checkbutton(label=tr(MENU_LABELS[6]), variable=self.startup_var, command=self._toggle_startup)
-        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self._create_shortcuts)
-        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self.quit)
+        self.update_var = tk.BooleanVar(value=bool(self.config.get("update_check", True)))
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[7]), variable=self.update_var, command=self._toggle_updates)
+        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[10]), command=self.quit)
         for widget in (self.log, header, title, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
-        self._write([(tr("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
-                         "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
-                         "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter yalnızca "
-                         "çevirip panoya koyar, Esc vazgeçer."), "note")])
+        first_start = not self.config.get("intro_shown")
+        if first_start:                                  # tanıtım yalnızca ilk açılışta; sonra kalabalık etmez
+            self._write([(tr("Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
+                             "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
+                             "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter "
+                             "yalnızca çevirip panoya koyar, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
         if imported_from:
@@ -450,7 +463,17 @@ class App:
         self._auto_shortcuts()
         self.hotkey = None
         self.popup = None
-        self._start_hotkey(announce=True)
+        self._start_hotkey(announce=first_start)
+        if first_start:
+            self.config["intro_shown"] = True
+            try:
+                save_config(self.config)
+                self._config_mtime = config_mtime()
+            except OSError:
+                logging.exception("Ayarlar kaydedilemedi")
+        self.version = updates.current_version()
+        self._update_told = ""                           # haber verilen son sürüm (aynısı tekrar yazılmaz)
+        root.after(5000, self._check_updates)
         self.reader = bridge.BridgeReader(
             on_frame=lambda frame: self.events.put(("frame", frame)),
             on_status=lambda found: self.events.put(("status", found)),
@@ -536,6 +559,46 @@ class App:
             return
         self._write([(tr("Windows açılınca başlayacak; oyun açılınca pencere görünür.") if want
                       else tr("Windows açılışından kaldırıldı."), "note")])
+
+    def _toggle_updates(self):
+        want = bool(self.update_var.get())
+        self.config["update_check"] = want
+        try:
+            save_config(self.config)
+            self._config_mtime = config_mtime()
+        except OSError:
+            logging.exception("Ayarlar kaydedilemedi")
+        self._write([(tr("Yeni sürüm çıkınca burada haber verilecek.") if want
+                      else tr("Yeni sürüm denetimi kapatıldı."), "note")])
+        if want:
+            self._check_updates(schedule=False)
+
+    # ---- yeni sürüm ----------------------------------------------------------------
+    def _check_updates(self, schedule: bool = True):
+        """GitHub'daki son sürümü arka planda sorar; daha yeniyse _drain pencereye yazar. Günde bir tekrarlar."""
+        if schedule:
+            self.root.after(updates.CHECK_EVERY_SECONDS * 1000, self._check_updates)
+        if not self.config.get("update_check", True) or not self.version:
+            return
+
+        def work():
+            try:
+                latest = updates.latest_version()
+            except Exception as exc:                     # ağ yok, GitHub yanıt vermedi: sessizce geç
+                trace.info("sürüm denetimi yapılamadı: %s", type(exc).__name__)
+                return
+            self.events.put(("update", latest))
+
+        threading.Thread(target=work, daemon=True, name="update-check").start()
+
+    def _on_update(self, latest: str):
+        if not updates.is_newer(latest, self.version) or latest == self._update_told:
+            return
+        self._update_told = latest
+        trace.info("yeni sürüm var: %s (bu: %s)", latest, self.version)
+        self._write([(tr("Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız "
+                         "gerekmez, ayarlar korunur.").format(latest, self.version), "note"),
+                     (tr("İndirme sayfasını açmak için tıklayın"), "link")])
 
     def _create_shortcuts(self) -> bool:
         """Program kapatılınca yeniden açmak için masaüstüne ve Başlat menüsüne kısayol koyar.
@@ -644,6 +707,8 @@ class App:
                     data()
                 elif kind == "hotkey":
                     self._on_hotkey()
+                elif kind == "update":
+                    self._on_update(data)
                 elif kind == "quit":                     # kurulum programı kapanmasını istedi
                     trace.info("kurulum programı kapattı")
                     self.quit()
@@ -709,6 +774,7 @@ class App:
             return
         for key in SETTINGS_KEYS:
             self.config[key] = fresh[key]
+        self.update_var.set(bool(self.config.get("update_check", True)))
         self.translator.clear_cache()
         self._apply_language()
         self._write([(tr("Ayarlar yeniden yüklendi."), "note"), self._provider_note()])

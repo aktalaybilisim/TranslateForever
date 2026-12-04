@@ -137,6 +137,9 @@ için yollar.
      ya da Belgeler'de) ilk açılışta onun ayarları alınır; anahtarı yeniden girmeniz gerekmez.
    - **Güncelleme:** yeni sürümün kurulumunu çalıştırmanız yeterli; ayarlar korunur. Program açıksa
      kurulum **Kur**'a basınca onu kendisi kapatır (yeni sürümler ayarlarını kaydedip kapanır).
+     Yeni sürüm çıkınca köprünün penceresi bunu yazar; satıra tıklamak indirme sayfasını açar. Köprü
+     kendiliğinden bir şey indirmez. Bu haberi istemezseniz sağ tık menüsündeki **Yeni sürüm çıkınca
+     haber ver** işaretini kaldırın.
    - **Kaldırma:** Windows **Ayarlar > Uygulamalar** listesinden ya da Başlat menüsünden. Kaldırırken
      ayarların (ve API anahtarının) da silinip silinmeyeceği sorulur.
    - **Kurulumsuz kullanım:** `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever`
@@ -324,6 +327,8 @@ Bilmeniz gerekenler:
 
 - Çevrilen sohbet metni seçtiğiniz çeviri servisine gönderilir (varsayılan: Google Translate).
   Başka hiçbir yere veri gönderilmez.
+- Köprü günde bir kez GitHub'a son sürümün numarasını sorar; bu istekte ayar, dil ya da metin
+  yoktur. Sağ tık menüsündeki **Yeni sürüm çıkınca haber ver** ile kapatılabilir.
 - API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
 - `bridge.log` yalnızca hangi tür karenin geldiğini ve sonucunu yazar; sohbet metnini yazmaz.
 - Programı kaldırırken ayarların silinmesini seçerseniz anahtar da silinir.
@@ -341,12 +346,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.6.2.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.6.2.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.3.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.3.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.2.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.3.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.

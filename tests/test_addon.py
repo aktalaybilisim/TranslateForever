@@ -1456,6 +1456,20 @@ def test_chat_tab_shows_desktop_window_while_selected():
     assert not bar.shown
 
 
+def test_update_check_compares_versions():
+    import updates
+    assert updates.parse("v1.6.10") == (1, 6, 10)
+    assert updates.parse("1.6.0") == updates.parse("1.6")
+    assert updates.is_newer("1.6.10", "1.6.9")
+    assert updates.is_newer("v1.7", "1.6.2")
+    assert not updates.is_newer("1.6.2", "1.6.2")
+    assert not updates.is_newer("1.6.1", "1.6.2")
+    assert not updates.is_newer("", "1.6.2") and not updates.is_newer("1.6.3", "")
+    with open(os.path.join(ROOT, "addon", "TranslateForever", "TranslateForever.toc"), encoding="utf-8") as f:
+        toc = f.read()
+    assert "## Version: " + updates.current_version() in toc, "kaynaktan çalışırken sürüm .toc'tan gelir"
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

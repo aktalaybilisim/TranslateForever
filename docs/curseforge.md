@@ -26,7 +26,7 @@ Translate World of Warcraft chat in both directions (Forever, Classic Era, Retai
 
 Not only for the game: while the desktop program is running (even hidden), select text in any Windows program and press **Ctrl+Shift+Space**. The translation opens next to the cursor in 35 languages, with Google Translate (no key) or your own AI service.
 
-![Select text in a browser, press Ctrl+Shift+Space: the translation opens in a small window with Copy and Replace](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/docs/screenshots/07-oyun-disi-ceviri.png)
+![Select text in a browser, press Ctrl+Shift+Space: the translation opens in a small window with Copy and Replace](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/docs/screenshots/08-everyday-translation-en.png)
 
 - Read a foreign web page, news article or product page.
 - Understand a message on Discord, WhatsApp Web or a forum.
@@ -111,6 +111,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 ## Privacy
 
 - Translated chat text is sent only to the translation service you choose (default: Google Translate). Nothing else leaves your computer.
+- Once a day the bridge asks GitHub for the number of the latest version and tells you when a new one is out. Nothing is downloaded and nothing about you is sent; turn it off with **Tell me when a new version is out** in the bridge's right-click menu.
 - Your API key is stored only in `config.json` next to the bridge on your computer.
 - The bridge log records frame types and results, never chat text.
 

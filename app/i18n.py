@@ -27,6 +27,13 @@ EN = {
     "Windows açılınca başlayacak; oyun açılınca pencere görünür.":
         "It will start with Windows; the window shows up when the game starts.",
     "Windows açılışından kaldırıldı.": "Removed from Windows startup.",
+    "Yeni sürüm çıkınca haber ver": "Tell me when a new version is out",
+    "Yeni sürüm çıkınca burada haber verilecek.": "A new version will be announced here.",
+    "Yeni sürüm denetimi kapatıldı.": "New version check turned off.",
+    "Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız gerekmez, ayarlar korunur.":
+        "New version available: {} (you have {}). Download and run the installer; no need to close the bridge, "
+        "your settings are kept.",
+    "İndirme sayfasını açmak için tıklayın": "Click to open the download page",
     "Windows başlangıç ayarı değiştirilemedi.": "Could not change the Windows startup setting.",
     "Masaüstüne ve Başlat menüsüne kısayol ekle": "Add shortcuts to the desktop and Start menu",
     "Kısayol oluşturulamadı.": "Could not create the shortcuts.",
