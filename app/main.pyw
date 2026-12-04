@@ -49,16 +49,19 @@ DEFAULT_CONFIG = {
     "font_size": 11,
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
+    "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
     "window": {"x": 40, "y": 420, "w": 480, "h": 260},
 }
+# Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
+SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
+                 "window_auto_send", "style")
 CHAT_BYTE_LIMIT = 255
+LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3   # eklenti geri dönüşü 4 sn bekler
 
-# World of Warcraft arayüzünün renkleri: koyu zemin, bronz kenar, altın başlık, parşömen yazı
-BORDER, BG, PANEL = "#7a6a45", "#0e0c0a", "#1d1712"
-GOLD, FG, DIM, NOTE, GREEN, RED, CLOSE_BG = "#ffd100", "#f1e7d0", "#9a8c74", "#e0c070", "#7fe07f", "#ff5a4a", "#7a1010"
-TITLE_FONT, BODY_FONT = "Palatino Linotype", "Segoe UI"
+# World of Warcraft arayüzünün renkleri (theme.py): koyu zemin, bronz kenar, altın başlık, parşömen yazı
+from theme import BG, BODY_FONT, BORDER, CLOSE_BG, DIM, FG, GOLD, GREEN, NOTE, PANEL, RED, TITLE_FONT  # noqa: E402,F401
 
 
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
@@ -495,7 +498,7 @@ class App:
         self.reader.stop()
         fresh = read_config()                            # elle yapılan son düzenlemeyi ezme
         if fresh is not None:
-            for key in ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
+            for key in SETTINGS_KEYS:
                 self.config[key] = fresh[key]
         x, y, w, h = self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width(), self.root.winfo_height()
         if self.collapsed:                               # açık hâlin yeri ve boyutu kaydedilir
@@ -609,7 +612,7 @@ class App:
         if fresh is None:
             self._write([(tr("config.json okunamadı (yazım hatası olabilir); eski ayarlar kullanılıyor."), "error")])
             return
-        for key in ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound", "window_auto_send"):
+        for key in SETTINGS_KEYS:
             self.config[key] = fresh[key]
         self.translator.clear_cache()
         self._apply_language()
@@ -641,6 +644,8 @@ class App:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
+            if target == LANGUAGE_TARGET:                # yeni eklenti: yanıtta "kendi dilim" de yazılsın
+                request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 started = time.monotonic()
                 self._submit(lambda: self._return_to_game(request_id, "ok", started))

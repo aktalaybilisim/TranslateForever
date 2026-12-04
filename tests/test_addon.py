@@ -305,7 +305,7 @@ def test_long_utf8_message_is_cut_cleanly():
     g.Filter("CHAT_MSG_GUILD", text, "Uzun İsimli Oyuncu", 9, "Player-1-OTHER")
     g.Click(9)
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1\nmy\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
+    assert frame and frame.text == "1\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
     assert g.TranslateForeverBridge.h <= bridge.HEIGHT
     assert g.TranslateForever.Utf8Cut("ab" + "ş" * 10, 5) == "abş"   # 5. bayt bir 'ş'nin ortası
 
@@ -341,7 +341,7 @@ def test_incoming_click_round_trip():
 
     g.Click(4242)
     frame = bridge.decode(screen(g))
-    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1\nmy\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
+    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1\nmy:lang\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
     assert g.ReceiverFocused(), "çeviri beklenirken alıcı kutusu odakta olmalı"
 
     g.ReceiverPaste("[[TF:1]][Thunderfury] lazım | lütfen")
@@ -352,7 +352,27 @@ def test_incoming_click_round_trip():
     drain(g)
     g.Filter("CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] x5", "Seller", 77, "Player-1-OTHER")
     g.Click(77)
-    assert bridge.decode(screen(g)).text == "2\nmy\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
+    assert bridge.decode(screen(g)).text == "2\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
+
+
+def test_tag_shows_my_language():
+    _, g = boot()
+    tf = g.TranslateForever
+    msg = g.Filter("CHAT_MSG_SAY", "hello", "Ivan", 501, "Player-1-OTHER")[1]
+    assert msg.endswith("|h[TR]|h|r"), "köprü dilini söylemeden önce sözlüğün dili"
+    g.Click(501)
+    g.ReceiverPaste("[[TF:1:ru]]привет")             # köprü: kendi dilim Rusça
+    assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[RU]|r |cffffd100Ivan:|r привет"
+    assert tf.GetSetting("bridgeMy") == "ru"
+    msg = g.Filter("CHAT_MSG_SAY", "hi again", "Ivan", 502, "Player-1-OTHER")[1]
+    assert msg.endswith("|Htforever:502|h[RU]|h|r"), msg
+    drain(g)
+    g.Click(502)
+    g.ReceiverPaste("[[TF:2:zh-CN]]你好")             # bölge eki etikette görünmez
+    assert lines(g.CHATLINES)[-1].startswith("|cff5fb4d6[ZH]|r")
+    slash(g, "offline")                              # her zaman çevrimdışı: sözlüğün dili (tr)
+    msg = g.Filter("CHAT_MSG_SAY", "need tank", "Ivan", 503, "Player-1-OTHER")[1]
+    assert msg.endswith("|h[TR]|h|r"), msg
 
 
 def test_incoming_falls_back_to_overlay_when_return_is_unsafe():
@@ -885,7 +905,7 @@ def test_window_translate_and_put_in_chat():
 def test_test_command_and_app_toggle():
     _, g = boot()
     slash(g, "test")
-    assert bridge.decode(screen(g)).text == "1\nmy\n[test]\nThe connection works."
+    assert bridge.decode(screen(g)).text == "1\nmy:lang\n[test]\nThe connection works."
     g.ReceiverPaste("[[TF:1]]Bağlantı çalışıyor.")
     assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
 
@@ -1421,7 +1441,7 @@ def test_chat_tab_shows_desktop_window_while_selected():
     tab.scripts.OnClick(tab, "LeftButton")
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 1, "show")
     advance(g, 0.35)
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy\n[ping]\nok"), "köprü soruluyor"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy:lang\n[ping]\nok"), "köprü soruluyor"
     g.ReceiverPaste("[[TF:1]]ok")                    # köprü yanıt verdi: uyarı yok
     assert lines(g.NOTES) == []
     drain(g)

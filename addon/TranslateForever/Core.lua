@@ -351,10 +351,12 @@ local function Resolve(id, result, why)
     return true
 end
 
--- "[[TF:12]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
+-- "[[TF:12]]çeviri" ya da "[[TF:12:ru]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
+-- Dil kodu köprüde seçili "kendi dilim"dir; gelen mesajlardaki etiket onu gösterir ([RU] gibi).
 local function HandleReturn(text)
-    local id, result = text:match("%[%[TF:(%d+)%]%](.*)$")
+    local id, lang, result = text:match("%[%[TF:(%d+):?([%a%-]*)%]%](.*)$")
     if not id then return false end
+    if lang ~= "" and DB then DB.bridgeMy = lang end
     BridgeUp()
     return Resolve(tonumber(id), result)
 end
@@ -396,7 +398,9 @@ function TF.Request(target, meta, text, callback)
     local id = lastRequest
     pending[id] = callback
     pendingCount = pendingCount + 1
-    SendToApp(KIND_REQUEST, id .. "\n" .. target .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
+    -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
+    local wire = target == "my" and "my:lang" or target
+    SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
     receiver:Show()
     receiver:SetText("")
     receiver:SetFocus()
@@ -418,10 +422,18 @@ function TF.Request(target, meta, text, callback)
 end
 
 --------------------------------------------------------------------------------------------
--- Gelen mesajlar: [TR] bağlantısı
+-- Gelen mesajlar: kendi dilimin kodunu gösteren bağlantı ([TR], [RU]...)
 --------------------------------------------------------------------------------------------
 local LINK_TYPE = "tforever"
-local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":%d|h[TR]|h|r"
+local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":%d|h[%s]|h|r"
+
+-- Etikette görünen dil: çevirinin yapılacağı "kendi dilim" ([TR], [RU], [DE]...). Köprü kullanılıyorsa
+-- köprünün bildirdiği dil; çevrimdışı çeviride sözlüğün "benim dilim" ayarı.
+local function MyTag()
+    local code = DB and ((not OfflineAlways() and DB.bridgeMy) or DB.offlineMy) or "tr"
+    return (code:match("^%a+") or "tr"):upper()
+end
+TF.MyTag = MyTag
 local STORE_LIMIT = 300
 
 local store, order = {}, {}
@@ -449,7 +461,7 @@ local function MessageFilter(_, event, msg, author, ...)
     if type(lineID) ~= "number" or lineID <= 0 then return false end
     if guid ~= nil and guid == playerGUID then return false end
     if not store[lineID] then Remember(lineID, event, msg, author, channelName) end
-    return false, msg .. MARKER:format(lineID), author, ...
+    return false, msg .. MARKER:format(lineID, MyTag()), author, ...
 end
 
 -- Gelen mesajın çevrimdışı çevirisini sohbete yazar.
@@ -473,7 +485,7 @@ local function ShowOffline(m, chatFrame)
     result = Escape(result)
     Fire("translation", m, result)
     local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
-    target:AddMessage("|cff5fb4d6[TR]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
+    target:AddMessage("|cff5fb4d6[" .. my:upper() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
         .. " |cff999999(" .. note .. " " .. from:upper() .. ">" .. my:upper() .. ")|r")
 end
 
@@ -503,7 +515,7 @@ local function OnLinkClicked(link, chatFrame)
         result = Escape(result)
         Fire("translation", m, result)
         local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
-        target:AddMessage("|cff5fb4d6[TR]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result)
+        target:AddMessage("|cff5fb4d6[" .. MyTag() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result)
     end)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
@@ -1088,7 +1100,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     elseif cmd == "gonder" or cmd == "gönder" or cmd == "keys" then
         Toggle("autosend", T("Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"))
     elseif cmd == "etiket" or cmd == "tr" or cmd == "marker" then
-        Toggle("marker", T("Mesajlardaki [TR] bağlantısı"))
+        Toggle("marker", T("Mesajlardaki dil bağlantısı ([TR], [RU]...)"))
     elseif cmd == "offline" or cmd == "cevrimdisi" or cmd == "çevrimdışı" then
         local my, game = (msg or ""):lower():match("^%s*%S+%s+(%a+)%s+(%a+)")
         local valid = TF.Offline and TF.Offline.IS_LANG or {}
@@ -1137,7 +1149,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
             Print(T("Şu an çeviri alınamıyor (savaş, açık yazı kutusu ya da tuş gönderimi kapalı)."))
         end
     else
-        PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", [TR] bağlantısı ") .. OnOff(DB.marker))
+        PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", dil bağlantısı ") .. OnOff(DB.marker))
         PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
     end
 end)

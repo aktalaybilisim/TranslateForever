@@ -1,8 +1,8 @@
-## Interface: 16001
+## Interface: 16001, 11509, 120107
 ## Title: TranslateForever
 ## Notes: Chat translation (works together with the desktop bridge). Command: /tf
 ## Notes-trTR: Sohbet çevirisi (masaüstü uygulamasıyla birlikte çalışır). Komut: /tf
-## Version: 1.5.5
+## Version: 1.6.0
 ## Author: PlusWorks Studio
 ## X-Website: https://github.com/aktalaybilisim/TranslateForever
 ## X-License: MIT

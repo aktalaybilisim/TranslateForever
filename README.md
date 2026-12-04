@@ -2,10 +2,10 @@
 
 # TranslateForever
 
-**World of Warcraft Forever için oyun içi sohbet çevirisi.** Kendi dilinizde yazın, mesajınız oyunun
+**World of Warcraft için oyun içi sohbet çevirisi: Forever, Classic Era ve Retail.** Kendi dilinizde yazın, mesajınız oyunun
 diline çevrilip gönderilsin; gelen mesajlara tıklayın, çevirisi sohbete yazılsın.
 
-*In-game chat translation for World of Warcraft Forever. Type in your own language and send it
+*In-game chat translation for World of Warcraft Forever, Classic Era and Retail. Type in your own language and send it
 translated; click any incoming message to read it in your language. 35 languages, Google Translate
 out of the box, optional AI services (Groq, Gemini, Grok, local models) with your own API key.
 The interface is available in English and Turkish.*
@@ -31,8 +31,10 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 
 ## Neler yapar
 
-- **Gelen mesajı çevirir.** Her sohbet satırının sonunda tıklanabilir bir `[TR]` bağlantısı çıkar;
-  tıklayınca mesajın çevirisi doğrudan sohbete yazılır.
+- **Gelen mesajı sizin dilinize çevirir.** Her sohbet satırının sonunda, **kendi dilinizin kodunu**
+  gösteren tıklanabilir bir bağlantı çıkar: Türk oyuncuda `[TR]`, Rus oyuncuda `[RU]`, Alman oyuncuda
+  `[DE]`. Tıklayınca mesajın o dildeki çevirisi doğrudan sohbete yazılır. Kod, masaüstü programında
+  seçtiğiniz "kendi dilim"dir (çevrimdışı çeviride eklentinin sözlük dili).
 - **Yazdığınızı çevirip gönderir.** Enter mesajı olduğu gibi gönderir, **Shift+Enter** çevirip
   gönderir. `/1`, `/p`, `/g`, fısıltı gibi kanallar korunur.
 - **Hazır mesaj çarkı.** Oyunun kendi çark menüsünün görünümüyle, bir tuşa atanan çarktan tek
@@ -94,7 +96,8 @@ için yollar.
    `TranslateForever-addon-<sürüm>.zip` ve `TranslateForever-windows-<sürüm>.zip`.
    Eklentiyi [CurseForge](https://www.curseforge.com/wow/addons/translateforever) uygulamasıyla kurarsanız 2. adımı atlayın.
 2. Eklenti zip'inin içindeki `TranslateForever` klasörünü oyunun eklenti klasörüne çıkarın:
-   `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/`
+   `World of Warcraft/_forever_/Interface/AddOns/TranslateForever/` (Classic Era'da `_classic_era_`,
+   Retail'de `_retail_`). Aynı eklenti ve aynı masaüstü programı üç oyunda da çalışır.
 3. `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever` klasörünü istediğiniz bir yere
    çıkarın (örneğin `Belgeler`) ve içindeki `TranslateForever.exe`'yi çalıştırın. Exe'yi klasörün
    dışına taşımayın; yanındaki `_internal` klasörüne ihtiyacı var. Ayarlarını ve günlüklerini kendi
@@ -112,7 +115,7 @@ Exe yerine kaynaktan çalıştırmak isterseniz: Python 3.10+ ile `Baslat.bat` (
 
 ## Kullanım
 
-**Gelen mesaj:** satırın sonundaki `[TR]` bağlantısına tıklayın; çevirisi sohbete ve pencereye
+**Gelen mesaj:** satırın sonundaki dil bağlantısına (`[TR]`, `[RU]`...) tıklayın; çevirisi sohbete ve pencereye
 yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprünün penceresinde görünür.
 
 **Giden mesaj:** sohbete yazın.
@@ -211,6 +214,9 @@ Köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
 - **Çeviri servisi:** Google Translate (anahtarsız, varsayılan), Groq, Google Gemini, xAI Grok,
   bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka bir servis. Servis seçilince adres
   ve model hazır gelir.
+- **Konuşma tarzı** (yalnızca yapay zekâ servislerinde): **Günlük** oyuncu diliyle rahat ve kısa
+  çevirir; **Sade** kısa ve basit cümleler kurar, anadili o dil olmayanlar için en anlaşılırıdır;
+  **Kibar** nazik ve özenli yazar. Hiçbiri anlamı değiştirmez.
 - **API anahtarı:** kendi anahtarınız. Pencere, seçilen servisin anahtar sayfasının bağlantısını
   gösterir.
 - **Dene:** kaydetmeden önce bir cümleyi seçili servisle çevirip sonucu gösterir.
@@ -260,11 +266,11 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-windows-1.5.5.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.0.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.5.5.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.0.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda zip'in VirusTotal sonuç bağlantısı bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -278,7 +284,8 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
 
 - Çevrimdışı çeviri yalnızca sözlükteki ifadeleri bilir; gelen mesajın dili kısa mesajlarda yanlış
   tahmin edilebilir.
-- Yalnızca World of Warcraft **Forever** istemcisi ve Windows için yazıldı.
+- World of Warcraft **Forever** (1.60), **Classic Era** (1.15) ve **Retail** (12.x) istemcilerinde ve
+  yalnızca Windows'ta çalışır. Aynı anda yalnızca bir oyun açık olmalı.
 - Oyun penceresinin sol üst köşesi başka bir pencereyle kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
 - Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli
@@ -286,7 +293,8 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
 - Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
 - Çeviri oyuna yazılırken pano kısa süre kullanılır; panoda metin varsa geri konur, resim gibi başka
   içerik varsa kaybolur.
-- Oyunun sohbeti eklentilerden gizlediği anlarda `[TR]` bağlantısı eklenmez.
+- Oyunun sohbeti eklentilerden gizlediği anlarda (Retail'de zindan, raid, Mythic+ ve PvP sırasında)
+  dil bağlantısı eklenmez.
 - Oyun, kısa sürede art arda aynı mesajı spam sayar; bu yüzden hazır mesajlar seyreltilir (aynı
   mesaj 15 saniyede bir, iki mesaj arası en az 2 saniye).
 

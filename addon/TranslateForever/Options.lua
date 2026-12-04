@@ -174,7 +174,7 @@ local function Build()
 
     local settings = {
         { "auto", T("Her mesajı çevir (kapalıyken Shift+Enter çevirir)"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi.") },
-        { "marker", T("Gelen mesajlara [TR] bağlantısı ekle"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
+        { "marker", T("Gelen mesajlara dil bağlantısı ekle ([TR], [RU]...)"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
         { "autosend", T("Tuş gönderimi (köprü çeviriyi oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
         { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
         { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },

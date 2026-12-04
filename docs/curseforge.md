@@ -14,20 +14,21 @@ tek satırdır.
 
 # Summary
 
-Translate World of Warcraft Forever chat in both directions: 35 languages, Google Translate or your own AI service.
+Translate World of Warcraft chat in both directions (Forever, Classic Era, Retail): 35 languages, Google Translate or your own AI service.
 
 # Description
 
-**TranslateForever** translates chat in World of Warcraft Forever. Type in your own language and send it in the language of your group; click any incoming message to read it in yours.
+**TranslateForever** translates chat in World of Warcraft Forever, Classic Era and Retail. Type in your own language and send it in the language of your group; click any incoming message to read it in yours.
 
 > **For full translations, run the companion desktop program.** WoW addons cannot reach the internet, so Google or AI translation is done by a small open-source Windows program, the *TranslateForever bridge*. Without it, the addon still translates common game phrases offline with its built-in dictionary. Get it here: **[TranslateForever on GitHub](https://github.com/aktalaybilisim/TranslateForever)** (source code, download and setup). See **How it works** and **Offline translation** below.
 
 ## Features
 
-- **Incoming messages:** every chat line gets a clickable `[TR]` tag. Click it and the translation is written into your chat.
+- **Incoming messages, in your language:** every chat line gets a clickable tag with **your own language code**: `[EN]` for English players, `[RU]` for Russian, `[DE]` for German, `[TR]` for Turkish. Click it and the message is translated into that language and written into your chat.
 - **Outgoing messages:** **Enter** sends what you typed as it is, **Shift+Enter** translates it and sends it to the same channel. `/1`, `/p`, `/g`, whispers and other channels are kept.
 - **Ready-message wheel:** bind a key, hold it, flick toward a message and release: "Ready", "Wait for mana", "Thanks" and your own messages. Icons, labels and texts are editable in Options > AddOns. Up to eight messages use the game's own radial wheel art.
 - **35 languages**, chosen separately for "my language" and "the language used in game".
+- **Speaking style** for AI services: *Everyday* (casual gamer chat), *Plain* (short, simple sentences that non-native readers understand easily) or *Polite*. None of them changes the meaning.
 - **Translation service of your choice:** Google Translate works without any key. For natural, casual gamer-style translations you can use your own key for Groq, Google Gemini, xAI Grok, a local model (Ollama) or any OpenAI-compatible service.
 - **English and Turkish interface** (`/tf lang en`, `/tf lang tr`).
 - **Offline translation:** if the desktop program is not running, a built-in game dictionary translates between English, Turkish, German, French, Spanish, Italian, Portuguese and Russian. No internet or key needed.
@@ -83,7 +84,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 | `/tf add <message>` | Translate a message and add it to the ready messages |
 | `/tf auto` | Translate every message (Translate button) |
 | `/tf keys` | Turn key sending on/off |
-| `/tf marker` | Turn the `[TR]` tag on/off |
+| `/tf marker` | Turn the language tag (`[EN]`, `[RU]`...) on/off |
 | `/tf lock` | Lock/unlock the chat buttons |
 | `/tf test` | End-to-end connection test |
 | `/tf lang en` / `/tf lang tr` | Interface language |
@@ -100,7 +101,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 ## Known limits
 
-- Made for the **World of Warcraft Forever** client on **Windows**.
+- Works on **World of Warcraft Forever** (1.60), **Classic Era** (1.15) and **Retail** (12.x), on **Windows** only. The same addon and desktop program work in all three; keep one game open at a time.
 - The top-left corner of the game window must not be covered. HDR may distort the colors.
 - The bridge assumes Enter opens the chat box.
 - Repeated identical messages are throttled (same message at most every 15 s, 2 s between ready messages) so the chat server does not treat them as spam.
@@ -111,7 +112,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 > **Tam çeviri için masaüstü programı gerekir:** [GitHub'daki TranslateForever](https://github.com/aktalaybilisim/TranslateForever) sayfasından `TranslateForever-windows-<sürüm>.zip`'i indirin, klasörü çıkarıp `TranslateForever.exe`'yi çalıştırın.
 
-**TranslateForever**, World of Warcraft Forever sohbetini iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki `[TR]` bağlantısına tıklayın, çevirisi sohbete yazılsın. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
+**TranslateForever**, World of Warcraft sohbetini (Forever, Classic Era, Retail) iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki kendi dilinizin bağlantısına (`[TR]`) tıklayın, çevirisi sohbete yazılsın. Bağlantı her oyuncuda kendi dilini gösterir: Rus oyuncuda `[RU]`, Alman oyuncuda `[DE]`. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
 Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`); neleri bildiğini `/tf sözlük` penceresinde görebilirsiniz. Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 

@@ -44,14 +44,38 @@ SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
 
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
-    "by word: write what a native player would casually type in game chat. Keep it short and "
-    "relaxed, with everyday contractions and common gamer phrasing; no formal or textbook wording. "
-    "Example of the style, for a Turkish message going into English: 'bana uyar bu durum tekrar "
-    "yaparız' becomes 'works for me, we can run it again', not 'That suits me, we will do it "
-    "again'. The message can be in any language. Keep game abbreviations and jargon (LFG, LFM, "
-    "WTS, WTB, DPS, tank, heal, inv, summ, pst, gz), player names, and item, spell or place names in "
-    "[brackets] as they are. Reply with the translation only, no quotes or notes."
+    "by word, and never change what is said or asked. The message can be in any language. Keep game "
+    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz), player "
+    "names, and item, spell or place names in [brackets] as they are. Reply with the translation "
+    "only, no quotes or notes. {style}"
 )
+# Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
+# (kod, ayar penceresinde görünen ad, yapay zekâ yönergesine eklenen tarif)
+STYLES = [
+    ("everyday", "Günlük (oyuncu dili)",
+     "Style: write what a native player would casually type in game chat: short and relaxed, with "
+     "everyday contractions and common gamer phrasing, no formal or textbook wording. Example, "
+     "Turkish into English: 'bana uyar bu durum tekrar yaparız' becomes 'works for me, we can run it "
+     "again', not 'That suits me, we will do it again'. Casual must not change the meaning: 'nerede "
+     "yaşıyorsun' is 'where do you live?', not 'where ya at?' (that asks where someone is right now). "
+     "Many readers are not native speakers, so avoid heavy slang and dialect spellings like 'ya', "
+     "'gonna' or 'wanna'."),
+    ("plain", "Sade (kolay anlaşılır)",
+     "Style: plain and clear, for readers who are not native speakers. Use short, simple sentences "
+     "and common words; no slang, idioms or contractions. Example, Turkish into English: 'bana uyar, "
+     "tekrar yaparız' becomes 'That is fine for me. We can do it again.'"),
+    ("polite", "Kibar",
+     "Style: polite and friendly, as when writing to a stranger or a guild officer. Use complete "
+     "sentences and courteous wording, but keep it natural, not stiff. Example, Turkish into English: "
+     "'bana uyar, tekrar yaparız' becomes 'That works for me, we would be happy to do it again.'"),
+]
+STYLE_PROMPTS = {code: prompt for code, _label, prompt in STYLES}
+DEFAULT_STYLE = "everyday"
+
+
+def system_prompt(target: str, style: str = DEFAULT_STYLE) -> str:
+    return LLM_PROMPT.format(target=LANGUAGE_NAMES.get(target, target),
+                             style=STYLE_PROMPTS.get(style, STYLE_PROMPTS[DEFAULT_STYLE]))
 
 
 class TranslationError(Exception):
@@ -90,7 +114,7 @@ def llm_ready(settings: dict) -> bool:
     return local or bool((settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY"))
 
 
-def openai_compatible(text: str, target: str, settings: dict) -> str:
+def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE) -> str:
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
@@ -99,7 +123,7 @@ def openai_compatible(text: str, target: str, settings: dict) -> str:
     body = {
         "model": model,
         "messages": [
-            {"role": "system", "content": LLM_PROMPT.format(target=LANGUAGE_NAMES.get(target, target))},
+            {"role": "system", "content": system_prompt(target, style)},
             {"role": "user", "content": text},
         ],
         **(settings.get("extra") or {}),                 # servise özel ek parametreler
@@ -131,7 +155,8 @@ class Translator:
         if key not in self._cache:
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, target, self.config.get("openai") or {})
+                    result = openai_compatible(text, target, self.config.get("openai") or {},
+                                               self.config.get("style") or DEFAULT_STYLE)
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
                     result = google(text, target)

@@ -12,6 +12,7 @@ import webbrowser
 from tkinter import ttk
 
 import i18n
+import theme
 import translator
 from i18n import tr
 
@@ -45,8 +46,10 @@ def open_settings(app) -> None:
     win.title(tr("TranslateForever ayarları"))
     win.attributes("-topmost", True)
     win.resizable(False, False)
-    body = ttk.Frame(win, padding=14)
-    body.grid()
+    theme.apply(win)
+    win.configure(bg=theme.BORDER)                   # 1 piksellik bronz kenar
+    body = ttk.Frame(win, padding=16, style="TF.TFrame")
+    body.grid(padx=1, pady=1)
 
     # Çeviri dilleri, arayüz diline göre adlandırılır.
     english_ui = i18n.language() == "en"
@@ -65,6 +68,11 @@ def open_settings(app) -> None:
     my_language = tk.StringVar(value=name_of.get(config.get("my_language"), name_of["tr"]))
     game_language = tk.StringVar(value=name_of.get(config.get("game_language"), name_of["en"]))
     service = tk.StringVar(value=label_of[current_service(config)])
+    styles = [(code, tr(label)) for code, label, _prompt in translator.STYLES]
+    style_labels = [label for _code, label in styles]
+    style_code_of = {label: code for code, label in styles}
+    style_label_of = {code: label for code, label in styles}
+    style = tk.StringVar(value=style_label_of.get(config.get("style"), style_label_of[translator.DEFAULT_STYLE]))
     model = tk.StringVar(value=saved.get("model") or "")
     base_url = tk.StringVar(value=saved.get("base_url") or "")
     api_key = tk.StringVar(value=saved.get("api_key") or "")
@@ -73,40 +81,43 @@ def open_settings(app) -> None:
     result = tk.StringVar(value="")
 
     def row(index: int, label: str, widget: tk.Widget) -> None:
-        ttk.Label(body, text=label).grid(row=index, column=0, sticky="w", pady=4, padx=(0, 10))
+        ttk.Label(body, text=label, style="TF.TLabel").grid(row=index, column=0, sticky="w", pady=4, padx=(0, 10))
         widget.grid(row=index, column=1, sticky="we", pady=4)
 
     def heading(index: int, text: str) -> None:
-        ttk.Label(body, text=text, font=("Segoe UI", 10, "bold")).grid(row=index, column=0, columnspan=2, sticky="w")
+        ttk.Label(body, text=text, style="TF.Heading.TLabel").grid(row=index, column=0, columnspan=2, sticky="w",
+                                                                   pady=(0, 2))
 
     row(0, tr("Arayüz dili") + " / Interface language",
-        ttk.Combobox(body, textvariable=ui_language, values=ui_names, state="readonly", width=34))
-    ttk.Separator(body).grid(row=1, column=0, columnspan=2, sticky="we", pady=10)
+        ttk.Combobox(body, textvariable=ui_language, values=ui_names, state="readonly", width=34, style="TF.TCombobox"))
+    ttk.Separator(body, style="TF.TSeparator").grid(row=1, column=0, columnspan=2, sticky="we", pady=10)
 
     heading(2, tr("Diller"))
     row(3, tr("Benim dilim (gelen mesajlar buna çevrilir)"),
-        ttk.Combobox(body, textvariable=my_language, values=language_names, state="readonly", width=34))
+        ttk.Combobox(body, textvariable=my_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
     row(4, tr("Oyunda yazılan dil (yazdıklarım buna çevrilir)"),
-        ttk.Combobox(body, textvariable=game_language, values=language_names, state="readonly", width=34))
+        ttk.Combobox(body, textvariable=game_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
 
-    ttk.Separator(body).grid(row=5, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=5, column=0, columnspan=2, sticky="we", pady=10)
     heading(6, tr("Çeviri servisi"))
-    service_box = ttk.Combobox(body, textvariable=service, values=service_labels, state="readonly", width=34)
+    service_box = ttk.Combobox(body, textvariable=service, values=service_labels, state="readonly", width=34, style="TF.TCombobox")
     row(7, tr("Servis"), service_box)
-    model_entry = ttk.Entry(body, textvariable=model, width=37)
-    row(8, tr("Model"), model_entry)
-    url_entry = ttk.Entry(body, textvariable=base_url, width=37)
-    row(9, tr("Adres"), url_entry)
-    key_frame = ttk.Frame(body)
-    key_entry = ttk.Entry(key_frame, textvariable=api_key, width=27, show="•")
+    style_box = ttk.Combobox(body, textvariable=style, values=style_labels, state="readonly", width=34, style="TF.TCombobox")
+    row(8, tr("Konuşma tarzı"), style_box)
+    model_entry = ttk.Entry(body, textvariable=model, width=37, style="TF.TEntry")
+    row(9, tr("Model"), model_entry)
+    url_entry = ttk.Entry(body, textvariable=base_url, width=37, style="TF.TEntry")
+    row(10, tr("Adres"), url_entry)
+    key_frame = ttk.Frame(body, style="TF.TFrame")
+    key_entry = ttk.Entry(key_frame, textvariable=api_key, width=27, show="•", style="TF.TEntry")
     key_entry.pack(side="left")
-    ttk.Checkbutton(key_frame, text=tr("göster"), variable=show_key,
+    ttk.Checkbutton(key_frame, text=tr("göster"), variable=show_key, style="TF.TCheckbutton",
                     command=lambda: key_entry.configure(show="" if show_key.get() else "•")).pack(side="left", padx=6)
-    row(10, tr("API anahtarı (kendi anahtarınız)"), key_frame)
-    key_link = ttk.Label(body, text="", foreground="#1a5fb4", cursor="hand2")
-    key_link.grid(row=11, column=1, sticky="w")
-    hint = ttk.Label(body, text="", wraplength=470, foreground="#555555")
-    hint.grid(row=12, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    row(11, tr("API anahtarı (kendi anahtarınız)"), key_frame)
+    key_link = ttk.Label(body, text="", style="TF.Link.TLabel", cursor="hand2")
+    key_link.grid(row=12, column=1, sticky="w")
+    hint = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
+    hint.grid(row=13, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
     def chosen() -> dict:
         return service_of[service.get()]
@@ -120,10 +131,12 @@ def open_settings(app) -> None:
         is_google = preset["id"] == "google"
         for entry in (model_entry, url_entry, key_entry):
             entry.configure(state="disabled" if is_google else "normal")
+        style_box.configure(state="disabled" if is_google else "readonly")
         key_link.configure(text=tr("Anahtar al: ") + preset["key_url"] if preset["key_url"] else "")
         if is_google:
             hint.configure(text=tr("Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
-                                   "bir yapay zekâ servisi seçin."))
+                                   "bir yapay zekâ servisi seçin.") + " "
+                           + tr("Konuşma tarzı yalnızca yapay zekâ servislerinde geçerlidir."))
         elif preset["id"] == "local":
             hint.configure(text=tr("Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın."))
         else:
@@ -140,18 +153,19 @@ def open_settings(app) -> None:
                 "api_key": api_key.get().strip(), "extra": extra}
 
     # ---- deneme ----
-    ttk.Separator(body).grid(row=13, column=0, columnspan=2, sticky="we", pady=10)
-    test_frame = ttk.Frame(body)
-    ttk.Entry(test_frame, textvariable=sample, width=44).pack(side="left")
-    test_button = ttk.Button(test_frame, text=tr("Dene"))
+    ttk.Separator(body, style="TF.TSeparator").grid(row=14, column=0, columnspan=2, sticky="we", pady=10)
+    test_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
+    test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(14, tr("Deneme cümlesi"), test_frame)
-    ttk.Label(body, textvariable=result, wraplength=470, foreground="#1b5e20").grid(
-        row=15, column=0, columnspan=2, sticky="w", pady=(2, 0))
+    row(15, tr("Deneme cümlesi"), test_frame)
+    ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
+        row=16, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
         preset, preset_label, settings = chosen(), service.get(), llm_settings()
+        style_code = style_code_of[style.get()]
         if not text:
             return
         result.set(tr("deneniyor..."))
@@ -160,7 +174,7 @@ def open_settings(app) -> None:
         def work() -> None:
             try:
                 if preset["id"] != "google" and translator.llm_ready(settings):
-                    message = preset_label + ": " + translator.openai_compatible(text, target, settings)
+                    message = preset_label + ": " + translator.openai_compatible(text, target, settings, style_code)
                 else:
                     note = "" if preset["id"] == "google" else tr(" (anahtar girilmedi)")
                     message = "Google Translate" + note + ": " + translator.google(text, target)
@@ -184,6 +198,7 @@ def open_settings(app) -> None:
         config["my_language"] = code_of[my_language.get()]
         config["game_language"] = code_of[game_language.get()]
         config["service"] = preset["id"]
+        config["style"] = style_code_of[style.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
         else:
@@ -192,14 +207,15 @@ def open_settings(app) -> None:
         app.config_saved()
         win.destroy()
 
-    buttons = ttk.Frame(body)
-    buttons.grid(row=16, column=0, columnspan=2, sticky="e", pady=(14, 0))
-    ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy).pack(side="right")
-    ttk.Button(buttons, text=tr("Kaydet"), command=save).pack(side="right", padx=6)
+    buttons = ttk.Frame(body, style="TF.TFrame")
+    buttons.grid(row=17, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
+    ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 
     refresh(False)
     win.update_idletasks()
     x = max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)
     y = max(0, (win.winfo_screenheight() - win.winfo_height()) // 3)
     win.geometry(f"+{x}+{y}")
+    theme.paint_title_bar(win)
     win.focus_force()

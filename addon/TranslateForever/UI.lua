@@ -681,7 +681,7 @@ local function Build()
     frame.original:SetPoint("TOPLEFT", MARGIN, y - 22)
     frame.original:SetWidth(inner)
     frame.original.text:SetTextColor(0.85, 0.85, 0.85)
-    frame.original.text:SetText(T("Sohbette bir mesajın sonundaki [TR] bağlantısına tıklayın."))
+    frame.original.text:SetText(T("Sohbette bir mesajın sonundaki dil bağlantısına ([TR], [RU]...) tıklayın."))
 
     y = y - 90
     Label(frame, T("Çevirisi"), 15):SetPoint("TOPLEFT", MARGIN, y)
@@ -805,8 +805,8 @@ local function Build()
     frame.checks = {
         Check(frame, T("Her mesajı çevir"), "auto",
             { T("Her mesajı çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."), T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir.") }),
-        Check(frame, T("[TR] bağlantısı"), "marker",
-            { T("[TR] bağlantısı"), T("Gelen mesajların sonuna tıklanabilir [TR] ekler.") }),
+        Check(frame, T("Dil bağlantısı"), "marker",
+            { T("Dil bağlantısı"), T("Gelen mesajların sonuna kendi dilinizin kodunu ([TR], [RU]...) tıklanabilir olarak ekler.") }),
         Check(frame, T("Tuş gönderimi"), "autosend",
             { T("Tuş gönderimi"), T("Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") }),
         Check(frame, T("Sohbet düğmeleri"), "chatBar",
