@@ -15,6 +15,27 @@ the game: select text in any Windows program and press Ctrl+Shift+Space to trans
 
 Sahibi ve geliştiren: **PlusWorks Studio**
 
+## Günlük hayatta da çevirmen
+
+Masaüstü programı oyun oynamadığınız zamanlarda da işe yarar. Açıkken (gizliyken de) herhangi bir
+programda metni seçip **Ctrl+Shift+Space**'e basın; çevirisi imlecin yanında küçük bir pencerede
+açılır. **Kopyala** ile alın ya da **Yerine yaz** ile seçili metnin yerine koyun.
+
+| Nerede | Ne için |
+|---|---|
+| Tarayıcı | Yabancı dildeki haberi, ürün sayfasını, yorumu okumak |
+| Discord, WhatsApp Web, forumlar | Gelen yabancı dildeki mesajı anlamak |
+| E-posta, mesaj | Türkçe yazıp **Yerine yaz** ile İngilizcesini koymak, sonra göndermek |
+| Belge, PDF, başka oyunlar | Geçen cümleyi hemen çevirmek |
+
+Metin kendi dilinizdeyse oyun diline, başka bir dildeyse kendi dilinize çevrilir. 35 dil; anahtarsız
+Google Translate ya da kendi anahtarınızla yapay zekâ servisleri. Ayrıntı:
+[Oyun dışında çeviri](#oyun-dışında-çeviri).
+
+*Also an everyday translator for Windows: while the desktop program runs, select text in any program
+(browser, Discord, e-mail, documents) and press Ctrl+Shift+Space. The translation opens next to the
+cursor; copy it or let it replace the selected text.*
+
 ## İndir
 
 | Ne | Nereden | Ne işe yarar |

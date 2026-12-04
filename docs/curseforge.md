@@ -22,6 +22,18 @@ Translate World of Warcraft chat in both directions (Forever, Classic Era, Retai
 
 > **For full translations, run the companion desktop program.** WoW addons cannot reach the internet, so Google or AI translation is done by a small open-source Windows program, the *TranslateForever bridge*. Without it, the addon still translates common game phrases offline with its built-in dictionary. Get it here: **[TranslateForever on GitHub](https://github.com/aktalaybilisim/TranslateForever)** (source code, download and setup). See **How it works** and **Offline translation** below.
 
+## Also an everyday translator for Windows
+
+Not only for the game: while the desktop program is running (even hidden), select text in any Windows program and press **Ctrl+Shift+Space**. The translation opens next to the cursor in 35 languages, with Google Translate (no key) or your own AI service.
+
+- Read a foreign web page, news article or product page.
+- Understand a message on Discord, WhatsApp Web or a forum.
+- Write an e-mail or message in another language: type it in yours, select it and click **Replace** to put the translation in its place.
+- **Copy** puts the translation on the clipboard; **Esc** closes the window.
+- The direction is chosen for you: text in your language goes into the game language (for example Turkish to English), anything else comes into your language. The same languages and translation service as in the game are used.
+- In the bridge's own text box, **Ctrl+Enter** translates without sending anything to the game and copies the result.
+- The hotkey can be changed or turned off in **Settings** (Ctrl+Shift+Space, Ctrl+Shift+Y or Ctrl+F12). It does nothing while the game window is in front. Tick **Start with Windows** in the bridge's right-click menu to always have it ready.
+
 ## Features
 
 - **Incoming messages, in your language:** every chat line gets a clickable tag with **your own language code**: `[EN]` for English players, `[RU]` for Russian, `[DE]` for German, `[TR]` for Turkish. Click it and the message is translated into that language and written into your chat.
@@ -56,18 +68,6 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 - Shift+Enter: if at least 80% of the words are known and none is unknown, the message is sent translated. Otherwise it is sent as you typed it, so no half-translated mix goes out. Names do not count.
 - The dictionary knows phrases, not every word, and fixes word order with patterns ("need tank" <-> "tank lazım"). For free conversation the desktop program (Google or AI) translates much better.
 - See everything it knows in the dictionary window: `/tf dict` or the **Dictionary** button in the TranslateForever window. Search in both languages, switch languages, click a row to put it in the chat box.
-
-## Outside the game: everyday translation
-
-The desktop program is also an everyday translator for Windows. While it is running (even hidden), select text in any program and press **Ctrl+Shift+Space**:
-
-- Read a foreign web page, news article or product page.
-- Understand a message on Discord, WhatsApp Web or a forum.
-- Write an e-mail or message in another language: type it in yours, select it and click **Replace** to put the translation in its place.
-- **Copy** puts the translation on the clipboard; **Esc** closes the window.
-- The direction is chosen for you: text in your language goes into the game language (for example Turkish to English), anything else comes into your language. The same languages and translation service as in the game are used.
-- In the bridge's own text box, **Ctrl+Enter** translates without sending anything to the game and copies the result.
-- The hotkey can be changed or turned off in **Settings** (Ctrl+Shift+Space, Ctrl+Shift+Y or Ctrl+F12). It does nothing while the game window is in front. Tick **Start with Windows** in the bridge's right-click menu to always have it ready.
 
 ## Setup
 
@@ -127,9 +127,9 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 **TranslateForever**, World of Warcraft sohbetini (Forever, Classic Era, Retail) iki yönlü çevirir: kendi dilinizde yazın, **Shift+Enter** ile çevirip gönderin; gelen mesajın sonundaki kendi dilinizin bağlantısına (`[TR]`) tıklayın, çevirisi sohbete yazılsın. Bağlantı her oyuncuda kendi dilini gösterir: Rus oyuncuda `[RU]`, Alman oyuncuda `[DE]`. Hazır mesaj çarkı, 35 dil, anahtarsız Google Translate ya da kendi anahtarınızla Groq, Gemini, Grok, Ollama. Arayüz Türkçe ve İngilizce.
 
-Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`); neleri bildiğini `/tf sözlük` penceresinde görebilirsiniz. Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
-
 **Oyun dışında da çevirir:** masaüstü programı açıkken herhangi bir programda (tarayıcı, Discord, e-posta, belge) metni seçip **Ctrl+Shift+Space**'e basın; çevirisi küçük bir pencerede açılır. **Kopyala** ile alın ya da **Yerine yaz** ile seçili metnin yerine koyun: Türkçe yazıp İngilizcesini göndermek için. Metin kendi dilinizdeyse oyun diline, başka bir dildeyse kendi dilinize çevrilir.
+
+Masaüstü programı çalışmıyorsa eklenti, içindeki 8 dilli oyun sözlüğüyle çevrimdışı çeviri yapar (`/tf offline`); neleri bildiğini `/tf sözlük` penceresinde görebilirsiniz. Daha iyi çeviri için **masaüstü köprüsü** (Windows) önerilir; kaynak kodu ve kurulum anlatımı GitHub deposundadır. Köprü oyunun belleğini okumaz, oyun dosyalarına dokunmaz; yalnızca sizin istediğiniz sohbet satırını, oyun penceresi öndeyken yazar.
 
 Günlük konuşma gibi çeviri için console.groq.com adresinden ücretsiz bir Groq anahtarı alıp köprünün **Ayarlar** penceresinde **Groq** servisine yapıştırabilirsiniz; adım adım anlatım GitHub deposundaki README'de.
 
