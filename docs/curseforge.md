@@ -26,6 +26,8 @@ Translate World of Warcraft chat in both directions (Forever, Classic Era, Retai
 
 Not only for the game: while the desktop program is running (even hidden), select text in any Windows program and press **Ctrl+Shift+Space**. The translation opens next to the cursor in 35 languages, with Google Translate (no key) or your own AI service.
 
+![Select text in a browser, press Ctrl+Shift+Space: the translation opens in a small window with Copy and Replace](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/docs/screenshots/07-oyun-disi-ceviri.png)
+
 - Read a foreign web page, news article or product page.
 - Understand a message on Discord, WhatsApp Web or a forum.
 - Write an e-mail or message in another language: type it in yours, select it and click **Replace** to put the translation in its place.

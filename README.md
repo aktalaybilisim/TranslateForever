@@ -21,6 +21,8 @@ Masaüstü programı oyun oynamadığınız zamanlarda da işe yarar. Açıkken 
 programda metni seçip **Ctrl+Shift+Space**'e basın; çevirisi imlecin yanında küçük bir pencerede
 açılır. **Kopyala** ile alın ya da **Yerine yaz** ile seçili metnin yerine koyun.
 
+<p align="center"><img src="docs/screenshots/07-oyun-disi-ceviri.png" width="640" alt="Tarayıcıda seçilen İngilizce paragrafın Türkçe çevirisi TranslateForever penceresinde; altında Kopyala, Yerine yaz ve Kapat düğmeleri"></p>
+
 | Nerede | Ne için |
 |---|---|
 | Tarayıcı | Yabancı dildeki haberi, ürün sayfasını, yorumu okumak |
