@@ -99,8 +99,8 @@ EN["Rusça"] = "Russian"
 -- Masaüstü programı çalışmıyorsa
 EN["Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.exe'yi başlatın; programın sağ tık menüsünden \"Windows açılınca başlat\"ı işaretlerseniz oyunla birlikte açılır."] =
     "The desktop program is not running, so its window could not be opened. Start TranslateForever.exe; tick \"Start with Windows\" in its right-click menu and it will open together with the game."
-EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı. İndirme: "] =
-    "|cffdd6666The desktop program is not answering.|r TranslateForever.exe must be running on your computer for translations and ready messages. Download: "
+EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli. İndirme: "] =
+    "|cffdd6666The desktop program is not answering.|r TranslateForever.exe must be running on your computer for translations and ready messages, and its window must not cover the top-left corner of the game. Download: "
 EN["Masaüstü programı yanıt vermiyor; çeviri yapılamadı."] = "The desktop program is not answering; nothing was translated."
 EN["Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."] =
     "The desktop program is not answering; your message was put back in the chat box untranslated."

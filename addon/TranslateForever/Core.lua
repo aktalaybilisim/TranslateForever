@@ -22,6 +22,11 @@ local function T(text)
 end
 TF.T = T
 
+-- Sürüm numarası .toc dosyasındaki "## Version" satırından gelir (pencere başlığında ve ayar sayfasında görünür).
+local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local okVersion, version = pcall(function() return GetMetadata and GetMetadata(ADDON_NAME, "Version") end)
+TF.VERSION = okVersion and type(version) == "string" and version or ""
+
 --------------------------------------------------------------------------------------------
 -- Piksel protokolü (app/bridge.py ile birebir aynı olmalı)
 --------------------------------------------------------------------------------------------
@@ -297,7 +302,7 @@ local function BridgeNotice(short)
     local now = GetTime()
     if not noticeAt or now - noticeAt > NOTICE_GAP then
         noticeAt = now
-        Print(T("|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı. İndirme: ")
+        Print(T("|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli. İndirme: ")
             .. DOWNLOAD_URL)
     elseif short then
         Print(short)

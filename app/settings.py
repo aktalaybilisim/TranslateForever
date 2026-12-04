@@ -44,7 +44,7 @@ def open_settings(app) -> None:
     config = app.config
     saved = config.get("openai") or {}
     win = app.settings_window = tk.Toplevel(app.root)
-    win.title(tr("TranslateForever ayarları"))
+    win.title(f'{tr("TranslateForever ayarları")} {getattr(app, "version", "")}'.strip())
     win.attributes("-topmost", True)
     win.resizable(False, False)
     theme.apply(win)

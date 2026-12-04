@@ -160,7 +160,9 @@ end
 -- Sayfa
 --------------------------------------------------------------------------------------------
 local function Build()
-    ui.Label(panel, "TranslateForever", 18):SetPoint("TOPLEFT", LEFT, -14)
+    local title = ui.Label(panel, "TranslateForever", 18)
+    title:SetPoint("TOPLEFT", LEFT, -14)
+    ui.Label(panel, TF.VERSION, 13, GREY):SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
     -- Arayüz dili: seçili olan pasif görünür; değişince arayüz yeniden yüklenir.
     ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 300, -19)

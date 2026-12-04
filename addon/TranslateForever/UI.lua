@@ -649,7 +649,7 @@ local function Build()
     else
         frame:SetPoint("CENTER")
     end
-    if frame.SetTitle then frame:SetTitle("TranslateForever") end
+    if frame.SetTitle then frame:SetTitle(TF.VERSION ~= "" and "TranslateForever " .. TF.VERSION or "TranslateForever") end
     if frame.GetPortrait then frame:GetPortrait():SetTexture(ICON) end
 
     -- Başlığın altı: köprü durumu, ayarlar ve boyut düğmeleri

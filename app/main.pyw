@@ -151,7 +151,7 @@ def placeholder() -> str:
 RAW_MARK = "[[TF>]]"                                 # eklenti bu işareti silip metni çevirmeden gönderir
 WHISPER_NAME_WORDS = {"/w": 1, "/whisper": 1, "/t": 1, "/tell": 1, "/cw": 2}
 GWL_EXSTYLE, WS_EX_NOACTIVATE, GA_ROOT, SW_HIDE, SW_SHOWNOACTIVATE = -20, 0x08000000, 2, 0, 4
-HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = -1, 0x0001, 0x0002, 0x0010
+HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = -1, 0x0001, 0x0002, 0x0004, 0x0010
 MIN_WIDTH, MIN_HEIGHT = 300, 150
 
 
@@ -291,6 +291,9 @@ _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 _kernel32.WaitForSingleObject.restype = wintypes.DWORD
 INFINITE, WAIT_OBJECT_0 = 0xFFFFFFFF, 0
 _user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
+_user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+VK_LBUTTON = 0x01
+MARKER_GAP = 12                                      # köprü penceresi oyunun kare alanından bu kadar aşağıda durur
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
 
@@ -341,6 +344,7 @@ class App:
         self.with_game = with_game                       # Windows açılışından: oyunla birlikte görün/gizlen
         self._shown_for_game = False
         self.config = load_config()
+        self.version = updates.current_version()         # pencere başlığında ve sürüm denetiminde kullanılır
         i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)
         self.game_found = False
@@ -353,7 +357,7 @@ class App:
         self._config_mtime = config_mtime()
 
         self.root = root = tk.Tk()
-        root.title("TranslateForever")
+        root.title(f"TranslateForever {self.version}".strip())
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         root.attributes("-alpha", float(self.config["opacity"]))
@@ -375,7 +379,9 @@ class App:
         self.header = header = tk.Frame(body, bg=PANEL)
         header.pack(fill="x")
         title = tk.Label(header, text="TranslateForever", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
-        title.pack(side="left", padx=(8, 8), pady=2)
+        title.pack(side="left", padx=(8, 4), pady=2)
+        version = tk.Label(header, text=self.version, bg=PANEL, fg=DIM, font=small)
+        version.pack(side="left", padx=(0, 8))
         self.status = tk.Label(header, text=tr("● oyun aranıyor"), bg=PANEL, fg=DIM, font=small)
         self.status.pack(side="left")
         close = tk.Label(header, text="✕", bg=CLOSE_BG, fg=GOLD, font=(BODY_FONT, size, "bold"), width=3, cursor="hand2")
@@ -388,7 +394,7 @@ class App:
         self.gear = gear = tk.Label(header, text=tr("Ayarlar"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
         gear.pack(side="right", padx=(0, 6), pady=3)
         gear.bind("<Button-1>", lambda _e: self.open_settings())
-        for widget in (header, title, self.status):
+        for widget in (header, title, version, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<Double-Button-1>", lambda _e: self.toggle_collapse())
@@ -447,7 +453,7 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[8]), command=self._create_shortcuts)
         self.menu.add_command(label=tr(MENU_LABELS[9]), command=self.hide)
         self.menu.add_command(label=tr(MENU_LABELS[10]), command=self.quit)
-        for widget in (self.log, header, title, self.status, mini, mini_title, self.mini_dot):
+        for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
         first_start = not self.config.get("intro_shown")
@@ -471,7 +477,6 @@ class App:
                 self._config_mtime = config_mtime()
             except OSError:
                 logging.exception("Ayarlar kaydedilemedi")
-        self.version = updates.current_version()
         self._update_told = ""                           # haber verilen son sürüm (aynısı tekrar yazılmaz)
         root.after(5000, self._check_updates)
         self.reader = bridge.BridgeReader(
@@ -722,9 +727,32 @@ class App:
             except OSError:
                 pass
             self.show()
+        if self._ticks % 25 == 0 and self.game_found and not self.hidden:
+            self._keep_marker_clear()
         if self._ticks % 25 == 0 and config_mtime() != self._config_mtime:    # ayar dosyası düzenlendi
             self._reload_config()
         self.root.after(40, self._drain)
+
+    def _keep_marker_clear(self):
+        """Eklenti istekleri oyun penceresinin sol üst köşesinde renkli bir kare olarak gösterir; köprü
+        o bölgeyi ekrandan okur. Köprünün penceresi oraya sürüklenirse kareleri göremez ve eklenti
+        "masaüstü programı çalışmıyor" der. Pencere o bölgeyi örtüyorsa hemen altına alınır."""
+        game = self.reader.hwnd
+        if not game or _user32.IsIconic(game) or _user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000:
+            return                                       # oyun küçük ya da pencere şu an sürükleniyor
+        gx, gy = bridge.client_origin(game)
+        rect = wintypes.RECT()
+        if not _user32.GetWindowRect(self.hwnd, ctypes.byref(rect)):
+            return
+        covers = (rect.left < gx + bridge.WIDTH and rect.right > gx and
+                  rect.top < gy + bridge.HEIGHT and rect.bottom > gy)
+        if not covers:
+            return
+        top = gy + bridge.HEIGHT + MARKER_GAP
+        _user32.SetWindowPos(self.hwnd, None, rect.left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER)
+        trace.info("pencere kare alanını örtüyordu, aşağı alındı")
+        self._write([(tr("Pencere oyunun sol üst köşesini örtüyordu; eklentinin istekleri orada okunduğu "
+                         "için biraz aşağı alındı."), "note")])
 
     def _provider_note(self) -> tuple[str, str]:
         pair = f"{self.config['my_language']} ↔ {self.config['game_language']}"

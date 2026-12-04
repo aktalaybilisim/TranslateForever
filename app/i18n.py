@@ -28,6 +28,9 @@ EN = {
         "It will start with Windows; the window shows up when the game starts.",
     "Windows açılışından kaldırıldı.": "Removed from Windows startup.",
     "Yeni sürüm çıkınca haber ver": "Tell me when a new version is out",
+    "Pencere oyunun sol üst köşesini örtüyordu; eklentinin istekleri orada okunduğu için biraz aşağı alındı.":
+        "The window was covering the top-left corner of the game, where the addon's requests are read, so it "
+        "was moved down a little.",
     "Yeni sürüm çıkınca burada haber verilecek.": "A new version will be announced here.",
     "Yeni sürüm denetimi kapatıldı.": "New version check turned off.",
     "Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız gerekmez, ayarlar korunur.":
