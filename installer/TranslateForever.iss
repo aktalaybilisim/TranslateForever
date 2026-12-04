@@ -31,8 +31,8 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 UsedUserAreasWarning=no
-; Çalışan köprü dosyaları kilitler: kurulum ve kaldırma önce kapatılmasını ister.
-AppMutex=TranslateForeverBridgeSingleInstance
+; Çalışan köprüyü kurulum kendisi kapatır ([Code] CloseBridge): Kur'a basılınca önce kapanma isteği
+; gönderilir (1.6.2 ve sonrası ayarlarını kaydedip kapanır), kapanmayan eski sürüm sonlandırılır.
 CloseApplications=yes
 RestartApplications=no
 SetupIconFile={#Root}\build\TranslateForever.ico
@@ -56,6 +56,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
 turkish.DeleteSettings=Ayarlar da silinsin mi?%n%nDiller, çeviri servisi ve API anahtarınız şu klasörde duruyor:%n%1%n%nYeniden kuracaksanız Hayır'ı seçin.
+turkish.BridgeRunning=TranslateForever kapatılamadı. Lütfen köprünün penceresine sağ tıklayıp Tamamen kapat'ı seçin, sonra yeniden deneyin.
+english.BridgeRunning=TranslateForever could not be closed. Right-click the bridge window, choose Quit completely and try again.
 english.DeleteSettings=Delete the settings as well?%n%nYour languages, translation service and API key are in this folder:%n%1%n%nChoose No if you are going to install again.
 
 [Tasks]
@@ -82,6 +84,77 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  BridgeMutex = 'TranslateForeverBridgeSingleInstance';
+  QuitEvent = 'TranslateForeverBridgeQuit';
+  EVENT_MODIFY_STATE = $0002;
+
+function OpenEvent(dwDesiredAccess: DWORD; bInheritHandle: BOOL; lpName: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(hEvent: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(hObject: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ Köprü kapandı mı: tek kopya kilidi (mutex) kalktı mı, en çok Ms milisaniye bekler. }
+function WaitForBridgeExit(Ms: Integer): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to Ms div 100 do
+  begin
+    if not CheckForMutexes(BridgeMutex) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(100);
+  end;
+  Result := not CheckForMutexes(BridgeMutex);
+end;
+
+{ Çalışan köprüyü kapatır. Yeni sürümler kapanma olayını dinler, ayarlarını kaydedip kapanır;
+  olayı tanımayan eski sürümler (1.6.1 ve öncesi, zip kopyaları) taskkill ile sonlandırılır. }
+function CloseBridge(): Boolean;
+var
+  Handle: THandle;
+  Code: Integer;
+begin
+  Result := True;
+  if not CheckForMutexes(BridgeMutex) then
+    Exit;
+  Handle := OpenEvent(EVENT_MODIFY_STATE, False, QuitEvent);
+  if Handle <> 0 then
+  begin
+    SetEvent(Handle);
+    CloseHandle(Handle);
+    if WaitForBridgeExit(5000) then
+      Exit;
+  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM TranslateForever.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := WaitForBridgeExit(3000);
+end;
+
+{ Kur'a basılınca: köprü açıksa kapatılır. Kapanmazsa kurulum durur ve ne yapılacağını söyler. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not CloseBridge() then
+    Result := CustomMessage('BridgeRunning');
+end;
+
+{ Kaldırma başlarken: köprü açıksa kapatılır; kapanmazsa yeniden denemek ya da vazgeçmek sorulur. }
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  while not CloseBridge() do
+    if MsgBox(CustomMessage('BridgeRunning'), mbError, MB_RETRYCANCEL) = IDCANCEL then
+    begin
+      Result := False;
+      Exit;
+    end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data: String;

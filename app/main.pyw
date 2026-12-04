@@ -51,6 +51,8 @@ LOG_PATH = os.path.join(DATA_DIR, "app.log")
 TRACE_PATH = os.path.join(DATA_DIR, "bridge.log")    # sorun ayıklama: hangi kare geldi, ne oldu (metin yazılmaz)
 SHOW_FLAG = os.path.join(DATA_DIR, "show.flag")      # ikinci kez başlatılınca pencereyi geri çağırır
 MUTEX_NAME = "TranslateForeverBridgeSingleInstance"
+# Kurulum programı bu olayı işaretleyince köprü ayarlarını kaydedip kapanır (güncelleme ve kaldırma).
+QUIT_EVENT_NAME = "TranslateForeverBridgeQuit"
 DEFAULT_CONFIG = {
     "my_language": "tr",
     "game_language": "en",
@@ -278,6 +280,11 @@ _kernel32.GlobalLock.restype = ctypes.c_void_p
 _kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
 _kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel32.CreateMutexW.restype = wintypes.HANDLE
+_kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel32.CreateEventW.restype = wintypes.HANDLE
+_kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+_kernel32.WaitForSingleObject.restype = wintypes.DWORD
+INFINITE, WAIT_OBJECT_0 = 0xFFFFFFFF, 0
 _user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
@@ -637,6 +644,10 @@ class App:
                     data()
                 elif kind == "hotkey":
                     self._on_hotkey()
+                elif kind == "quit":                     # kurulum programı kapanmasını istedi
+                    trace.info("kurulum programı kapattı")
+                    self.quit()
+                    return
         except queue.Empty:
             pass
         self._ticks += 1
@@ -1013,6 +1024,20 @@ class App:
         self._leave_typing()
 
 
+def watch_quit_event(app: App) -> None:
+    """Kurulum programının "kapan" isteğini bekler: güncelleme ya da kaldırma sırasında köprü,
+    kullanıcıya sorulmadan ayarlarını kaydedip kapanır."""
+    event = _kernel32.CreateEventW(None, False, False, QUIT_EVENT_NAME)
+    if not event:
+        return
+
+    def wait():
+        if _kernel32.WaitForSingleObject(event, INFINITE) == WAIT_OBJECT_0:
+            app.events.put(("quit", None))
+
+    threading.Thread(target=wait, daemon=True, name="quit-event").start()
+
+
 def main():
     logging.basicConfig(filename=LOG_PATH, level=logging.WARNING, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
@@ -1025,7 +1050,9 @@ def main():
         setup_trace()
         trace.info("köprü başladı")
         bridge.enable_dpi_awareness()
-        App(with_game=WITH_GAME_ARG in sys.argv[1:]).root.mainloop()
+        app = App(with_game=WITH_GAME_ARG in sys.argv[1:])
+        watch_quit_event(app)
+        app.root.mainloop()
     except Exception:
         logging.exception("Uygulama beklenmedik şekilde kapandı")
         raise

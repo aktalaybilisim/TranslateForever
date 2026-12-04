@@ -113,7 +113,7 @@ için yollar.
      dosyasında durur. Daha önce zip'ten çıkarılmış bir kopya kullandıysanız (İndirilenler, Masaüstü
      ya da Belgeler'de) ilk açılışta onun ayarları alınır; anahtarı yeniden girmeniz gerekmez.
    - **Güncelleme:** yeni sürümün kurulumunu çalıştırmanız yeterli; ayarlar korunur. Program açıksa
-     kurulum kapatılmasını ister.
+     kurulum **Kur**'a basınca onu kendisi kapatır (yeni sürümler ayarlarını kaydedip kapanır).
    - **Kaldırma:** Windows **Ayarlar > Uygulamalar** listesinden ya da Başlat menüsünden. Kaldırırken
      ayarların (ve API anahtarının) da silinip silinmeyeceği sorulur.
    - **Kurulumsuz kullanım:** `TranslateForever-windows-<sürüm>.zip`'in içindeki `TranslateForever`
@@ -318,12 +318,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.6.1.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.6.1.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.2.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.2.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.1.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.2.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
