@@ -1,0 +1,23 @@
+# TranslateForever_Quests_hrHR görev paketinin BigWigs paketleyici ayarı (tools/build_quest_packs.py yazar, elle değiştirmeyin).
+# CurseForge proje numarası addon/TranslateForever_Quests_hrHR/TranslateForever_Quests_hrHR.toc içindeki ## X-Curse-Project-ID satırıdır.
+package-as: TranslateForever_Quests_hrHR
+
+move-folders:
+  TranslateForever_Quests_hrHR/addon/TranslateForever_Quests_hrHR: TranslateForever_Quests_hrHR
+
+ignore:
+  - app
+  - data
+  - tests
+  - docs
+  - tools
+  - installer
+  - README.md
+  - Baslat.bat
+  - Derle.bat
+  - addon/TranslateForever
+  - addon/TranslateForever_Quests_daDK
+  - addon/TranslateForever_Quests_plPL
+  - addon/TranslateForever_Quests_roRO
+  - addon/TranslateForever_Quests_svSE
+  - addon/TranslateForever_Quests_trTR

@@ -204,10 +204,13 @@ function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
 """
 
 
-def boot(toast=False, translate_all=True, language="tr"):
-    """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum."""
+def boot(toast=False, translate_all=True, language="tr", strip=False):
+    """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
+    strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
+    if not strip:
+        lua.execute("function GetPhysicalScreenSize() return 1000, 1440 end")
     if language:
         lua.execute('TranslateForeverDB = { uiLanguage = "%s" }' % language)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
@@ -337,7 +340,7 @@ def test_incoming_click_round_trip():
         "CHAT_MSG_PARTY", "need |cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r pls ||", "Thrall-Realm", 4242,
         "Player-1-OTHER")[:3]
     assert discard is False and author == "Thrall-Realm"
-    assert msg.endswith("|Htforever:4242|h[TR]|h|r"), msg
+    assert msg.endswith("|Htforever:0:4242|h[TR]|h|r"), msg
 
     g.Click(4242)
     frame = bridge.decode(screen(g))
@@ -355,6 +358,38 @@ def test_incoming_click_round_trip():
     assert bridge.decode(screen(g)).text == "2\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
 
 
+def test_old_chat_history_line_is_translated_from_the_line_itself():
+    lua, g = boot()
+    # önceki oturumdan kalan sohbet geçmişi: bağlantının oturum numarası başka, satır bellekte değil
+    lua.execute(r"""
+        HISTORY = {
+            "|Hplayer:Kotsuni-Realm:3:SAY|h[Kotsuni Uru]|h says: inv |cff5fb4d6|Htforever:999:3|h[TR]|h|r",
+            "|Hplayer:Yunoh-Realm:12:SAY|h[|cffc0c0ffYunoh Dedale|r]|h says: no boss for me yet |cff5fb4d6|Htforever:999:12|h[TR]|h|r",
+        }
+        CHAT_FRAME.GetNumMessages = function() return #HISTORY end
+        CHAT_FRAME.GetMessageInfo = function(_, i) return HISTORY[i] end
+    """)
+    g.Filter("CHAT_MSG_SAY", "new message", "Bob", 12, "Player-1-OTHER")   # bu oturumda da 12 numaralı satır var
+    g.LinkUtil.handlers.tforever("tforever:999:12", "[TR]", None, lua.eval("{ frame = CHAT_FRAME }"))
+    frame = bridge.decode(screen(g))
+    assert frame and frame.text == "1\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
+    assert not [n for n in lines(g.NOTES) if "bellekte" in n]
+
+
+def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():
+    lua, g = boot()
+    box = g.NewEditBox("SAY")
+    box.text = "selam"
+    g.PreSend(box)
+    first = bridge.decode(screen(g))
+    assert first.kind == bridge.KIND_OUTGOING_AUTO and first.text == "Say\n/s\nselam"
+    drain(g)
+    g.RunTimers()                                    # 2,5 sn'de kare yinelenir; 7 sn'de hâlâ yanıt yok
+    again = bridge.decode(screen(g))
+    assert again.kind == bridge.KIND_OUTGOING_AUTO and again.text == "↻ Say\n/s\nselam", again
+    assert g.OPENED.text != "", "kaybolmasın: (çevrimdışı çevrilip) sohbet kutusuna geri konur"
+
+
 def test_tag_shows_my_language():
     _, g = boot()
     tf = g.TranslateForever
@@ -365,7 +400,7 @@ def test_tag_shows_my_language():
     assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[RU]|r |cffffd100Ivan:|r привет"
     assert tf.GetSetting("bridgeMy") == "ru"
     msg = g.Filter("CHAT_MSG_SAY", "hi again", "Ivan", 502, "Player-1-OTHER")[1]
-    assert msg.endswith("|Htforever:502|h[RU]|h|r"), msg
+    assert msg.endswith("|Htforever:0:502|h[RU]|h|r"), msg
     drain(g)
     g.Click(502)
     g.ReceiverPaste("[[TF:2:zh-CN]]你好")             # bölge eki etikette görünmez
@@ -1470,16 +1505,97 @@ def test_update_check_compares_versions():
     assert "## Version: " + updates.current_version() in toc, "kaynaktan çalışırken sürüm .toc'tan gelir"
 
 
+# ---- sol üst kare --------------------------------------------------------------------------
+def test_frames_are_always_the_top_left_block_even_on_wide_screens():
+    _, g = boot(strip=True)
+    assert g.TranslateForeverStrip is None, "üst kenar şeridi yok"
+    slash(g, "test")
+    frame = bridge.decode(screen(g))
+    assert frame and frame.text == "1\nmy:lang\n[test]\nThe connection works."
+    g.ReceiverPaste("[[TF:1:tr:s]]Bağlantı çalışıyor.")   # yeni köprünün şerit işareti bir şey değiştirmez
+    assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
+    drain(g)
+    slash(g, "test")
+    assert bridge.decode(screen(g)).text.startswith("2\nmy:lang"), "ikinci istek de büyük kare"
+
+
+def test_long_quest_parts_are_shown_as_blocks_one_after_another():
+    lua, g = boot(strip=True)
+    lua.execute('TranslateForever.Request("quest", "[q]", string.rep("x", 1000), function() end)')
+    seen = []
+    for _ in range(100):
+        frame = bridge.decode(screen(g))
+        if frame and (not seen or seen[-1] != frame):
+            seen.append(frame)
+        advance(g, 0.05)
+        if not g.TranslateForeverBridge.shown:
+            break
+    assert len(seen) == 3 and all(f.kind == bridge.KIND_PART for f in seen), seen
+
+
+def test_bridge_marks_replies_to_strip_requests():
+    import types
+    main = _bridge_main()
+    calls = []
+    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
+                                 _translate=lambda *args: calls.append(args))
+    fake._on_frame = lambda frame: main.App._on_frame(fake, frame)
+    fake._collect_part = lambda text: main.App._collect_part(fake, text)
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 1, "5\nmy:lang\n[x]\nhello", True))
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 2, "6\ngame\n[x]\nhi", True))
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 3, "7\nmy:lang\n[x]\nhey", False))
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_PART, 4, "8\n1\n1\n8\nquest\n[q]\ntext", True))
+    assert [c[-1] for c in calls] == ["5:tr:s", "6::s", "7:tr", "8:tr:s"], calls
+
+
+def test_bridge_skips_a_repeated_outgoing_frame_it_already_took():
+    import types
+    main = _bridge_main()
+    calls = []
+    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
+                                 _last_auto=None, _translate=lambda *args, **kw: calls.append((args, kw)))
+    auto = bridge.KIND_OUTGOING_AUTO
+    main.App._on_frame(fake, bridge.Frame(auto, 1, "Say\n/s\nselam"))
+    main.App._on_frame(fake, bridge.Frame(auto, 2, "↻ Say\n/s\nselam"))      # ilki alınmıştı: atlanır
+    assert len(calls) == 1
+    main.App._on_frame(fake, bridge.Frame(auto, 3, "↻ Say\n/s\nnasılsın"))   # ilki kaçırılmıştı: çevrilir
+    assert len(calls) == 2 and calls[1][0][2] == "[Say] sen" and calls[1][1]["prefix"] == "/s"
+    main.App._on_frame(fake, bridge.Frame(auto, 4, "Say\n/s\nselam"))              # aynı mesajı yeniden yazmak serbest
+    assert len(calls) == 3
+
+
 # ---- görev çevirisi ----------------------------------------------------------------------
 QUEST_SETUP = r"""
 QuestFrame = CreateFrame("Frame", "QuestFrame")
 QuestFrame.CloseButton = CreateFrame("Button")
+local function QuestFS(name, font)
+    local fs = QuestFrame:CreateFontString()
+    fs.font = { font, 13, "" }
+    function fs:GetFont() return unpack(self.font) end
+    function fs:SetFont(f, size, flags) self.font = { f, size, flags } end
+    _G[name] = fs
+end
+QuestFS("QuestInfoTitleHeader", "Fonts\\MORPHEUS.TTF")
+QuestFS("QuestInfoDescriptionText", "Fonts\\FRIZQT__.TTF")
+QuestFS("QuestInfoObjectivesText", "Fonts\\FRIZQT__.TTF")
+QuestFS("QuestProgressTitleText", "Fonts\\MORPHEUS.TTF")
+QuestFS("QuestProgressText", "Fonts\\FRIZQT__.TTF")
+PLAYER, QUEST_ID = "Sabri", 176
 QUEST_BODY = string.rep("Hogger and his gnolls have been raiding the farms of Elwynn. ", 14)
+function UnitName() return PLAYER end
+function GetQuestID() return QUEST_ID end
 function GetTitleText() return "Wanted: Hogger" end
-function GetQuestText() return QUEST_BODY .. "|nBring me his claw." end
+function GetQuestText() return QUEST_BODY .. "\n\nBring me his claw, " .. PLAYER .. "." end
 function GetObjectiveText() return "Kill Hogger." end
 function GetProgressText() return "Is Hogger dead yet?" end
+function QuestInfo_Display()                      -- oyunun yaptığı gibi yazıları doldurur
+    QuestInfoTitleHeader:SetText(GetTitleText())
+    QuestInfoDescriptionText:SetText(GetQuestText())
+    QuestInfoObjectivesText:SetText(GetObjectiveText())
+end
 """
+BODY_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Alegreya.ttf"
+TITLE_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Metamorphous-Regular.ttf"
 
 
 def _bridge_main():
@@ -1510,7 +1626,7 @@ def _fire(g, event):
 
 def _collect_frames(g):
     seen = []
-    for _ in range(200):
+    for _ in range(400):
         frame = bridge.decode(screen(g))
         if frame and (not seen or seen[-1] != frame):
             seen.append(frame)
@@ -1520,49 +1636,147 @@ def _collect_frames(g):
     return seen
 
 
-def test_quest_translation_is_sent_in_parts_and_shown_next_to_the_quest():
+def _assemble(frames):
     import types
-    lua, g = _quest_boot()
-    tf = g.TranslateForever
-    _fire(g, "QUEST_DETAIL")
-    button = tf.QuestButtons[1]
-    assert button.label.text == "[TR]"
-    button.scripts.OnClick(button)
-    panel = tf.QuestPanel()
-    assert panel.shown and panel.text.text == "Çevriliyor..."
-    assert g.ReceiverFocused(), "çeviri alıcı kutusuna geri yapıştırılacak"
-
-    frames = _collect_frames(g)
-    assert len(frames) >= 3 and all(f.kind == bridge.KIND_PART for f in frames), frames
     main = _bridge_main()
     fake = types.SimpleNamespace(_parts={})
     whole = None
     for frame in frames:
         whole = main.App._collect_part(fake, frame.text) or whole
+    return main, fake, whole
+
+
+ANSWER = ("Aranıyor: Hogger\n\nHogger ve gnollları |cff Elwynn çiftliklerine saldırıyor.\n\n"
+          "Pençesini getir, Sabri.\n\nHogger'ı öldür.\n")
+
+
+def test_quest_translation_replaces_the_quest_text_in_place():
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    lua.execute("QuestInfo_Display()")
+    _fire(g, "QUEST_DETAIL")
+    button = tf.QuestButtons[1]
+    assert button.label.text == "[TR]"
+    button.scripts.OnClick(button)
+    assert button.label.text == "[...]", "beklerken düğme gösterir"
+    assert tf.QuestPanel() is None, "yerinde çeviride panel açılmaz"
+    assert g.ReceiverFocused(), "çeviri alıcı kutusuna geri yapıştırılacak"
+
+    frames = _collect_frames(g)
+    assert len(frames) == 3 and all(f.kind == bridge.KIND_PART for f in frames), frames
+    main, fake, whole = _assemble(frames)
     request_id, target, meta, text = whole.split("\n", 3)
     assert (request_id, target, meta) == ("1", "quest", "[görev]")
     assert text.startswith("Wanted: Hogger\n\nHogger and his gnolls")
-    assert "\nBring me his claw." in text, "oyunun |n satır sonu korunur"
-    assert text.endswith("\n\nGörev hedefi: Kill Hogger.")
+    assert text.endswith("\n\nBring me his claw, Sabri.\n\nKill Hogger."), text[-80:]
     assert fake._parts == {}, "tamamlanan istek unutulur"
 
-    answer = main.quest_line("Aranıyor: Hogger\n\nHogger ve gnollları |cff Elwynn çiftliklerine saldırıyor.\n")
-    assert answer == "Aranıyor: Hogger<br><br>Hogger ve gnollları |cff Elwynn çiftliklerine saldırıyor."
+    answer = main.quest_line(ANSWER)
+    assert answer == ("Aranıyor: Hogger<br><br>Hogger ve gnollları |cff Elwynn çiftliklerine saldırıyor.<br><br>"
+                      "Pençesini getir, Sabri.<br><br>Hogger'ı öldür.")
     g.ReceiverPaste("[[TF:1:tr]]" + answer)
-    assert panel.text.text == "Aranıyor: Hogger\n\nHogger ve gnollları ||cff Elwynn çiftliklerine saldırıyor."
+    title, body, goal = g.QuestInfoTitleHeader, g.QuestInfoDescriptionText, g.QuestInfoObjectivesText
+    assert title.text == "Araniyor: Hogger", "oyunun yazı tipinde olmayan ı, ş, ğ en yakın harfle yazılır"
+    assert title.font[1] == "Fonts\\MORPHEUS.TTF" and title.font[2] == 13, "başlık oyunun kendi yazı tipiyle"
+    assert body.text == "Hogger ve gnolllari ||cff Elwynn çiftliklerine saldiriyor.\n\nPençesini getir, Sabri."
+    assert body.font[1] == "Fonts\\FRIZQT__.TTF" and body.font[2] == 13, "metin oyunun kendi yazı tipiyle"
+    assert goal.text == "Hogger'i öldür."
+    assert button.label.text == "[TR]" and tf.QuestPanel() is None, "çeviri yerinde: panel açılmaz"
     assert not g.ReceiverFocused()
 
-    button.scripts.OnClick(button)                   # aynı görev: önbellekten, köprüye yeniden sorulmaz
-    assert not g.TranslateForeverBridge.shown and panel.text.text.startswith("Aranıyor")
+    entry = g.TranslateForeverDB.quests.tr[176]          # görev kütüphanesi (hesap geneli)
+    assert entry.title == "Aranıyor: Hogger" and entry.who == "Sabri"
+    assert entry.objective == "Hogger'ı öldür."
 
-    g.QuestFrame.hooks.OnHide(g.QuestFrame)          # görev penceresi kapandı: panel de kapanır
-    assert not panel.shown
+    button.scripts.OnClick(button)                       # özgün metne dön
+    assert title.text == "Wanted: Hogger" and goal.text == "Kill Hogger."
+    assert body.font[1] == "Fonts\\FRIZQT__.TTF" and title.font[1] == "Fonts\\MORPHEUS.TTF"
+    assert g.TranslateForeverDB.questAuto is False
+
+    button.scripts.OnClick(button)                       # yeniden: kütüphaneden, köprüye sorulmaz
+    assert not g.TranslateForeverBridge.shown and title.text == "Araniyor: Hogger"
+
+    lua.execute('PLAYER = "Ali"; QuestInfo_Display()')   # başka karakter, aynı görev: çevrimdışı
+    g.RunTimers()                                        # çeviri bir sonraki karede yazılır
+    assert not g.TranslateForeverBridge.shown
+    assert body.text.endswith("Pençesini getir, Ali."), body.text
+    assert title.text == "Araniyor: Hogger"
+
+    lua.execute("QUEST_ID = 177; function GetTitleText() return 'Other quest' end; QuestInfo_Display()")
+    g.RunTimers()
+    assert title.text == "Other quest" and body.font[1] == "Fonts\\FRIZQT__.TTF", "bilinmeyen görev özgün kalır"
+
+    lua.execute("QUEST_ID = 176; function GetTitleText() return 'Wanted: Hogger' end; QuestInfo_Display()")
+    g.RunTimers()
+    assert title.text == "Araniyor: Hogger"
+    g.QuestFrame.hooks.OnHide(g.QuestFrame)              # pencere kapandı: özgün metin ve yazı tipi geri
+    assert title.text == "Wanted: Hogger" and body.font[1] == "Fonts\\FRIZQT__.TTF"
+
+
+def _translated_quest(lang="tr", setup=""):
+    lua, g = _quest_boot()
+    lua.execute(setup + "\nQuestInfo_Display()")
+    _fire(g, "QUEST_DETAIL")
+    g.RunTimers()
+    button = g.TranslateForever.QuestButtons[1]
+    button.scripts.OnClick(button)
+    _collect_frames(g)
+    g.ReceiverPaste("[[TF:1:" + lang + "]]" + _bridge_main().quest_line(ANSWER))
+    return lua, g, button
+
+
+def test_quest_library_is_only_used_for_the_same_text():
+    lua, g, _ = _translated_quest()
+    title, body = g.QuestInfoTitleHeader, g.QuestInfoDescriptionText
+    assert title.text == "Araniyor: Hogger"
+    lua.execute('QUEST_BODY = "The text changed in a patch."; QuestInfo_Display()')
+    g.RunTimers()
+    assert title.text == "Wanted: Hogger" and body.font[1] == "Fonts\\FRIZQT__.TTF", "başka metne eski çeviri yazılmaz"
+    lua.execute('QUEST_BODY = string.rep("Hogger and his gnolls have been raiding the farms of Elwynn. ", 14)')
+    lua.execute('PLAYER = "Sabrina"; QuestInfo_Display()')
+    g.RunTimers()
+    assert body.text.endswith("Pençesini getir, Sabrina."), body.text
+
+
+def test_quest_fonts_follow_my_language():
+    _, g, _ = _translated_quest("ru")                     # Metamorphous'ta Kiril harfleri yok
+    title, body = g.QuestInfoTitleHeader, g.QuestInfoDescriptionText
+    assert title.text == "Aranıyor: Hogger" and title.font[1] == "Fonts\\MORPHEUS.TTF"
+    assert body.font[1] == BODY_FONT
+    _, g, _ = _translated_quest("ja")                     # Çince, Japonca...: oyunun yazı tipi kalır
+    assert g.QuestInfoTitleHeader.font[1] == "Fonts\\MORPHEUS.TTF"
+    assert g.QuestInfoDescriptionText.font[1] == "Fonts\\FRIZQT__.TTF"
+    assert g.QuestInfoDescriptionText.text.startswith("Hogger ve gnollları")
+
+
+def test_quest_title_decoration_is_kept_and_not_translated():
+    deco = "|Hquest_decoration:1|h|A:questlog-questtypeicon-dungeon:16:16|a|h "
+    lua, g, button = _translated_quest(setup="function GetTitleText() return '" + deco + "Wanted: Hogger' end")
+    assert g.QuestInfoTitleHeader.text == deco + "Araniyor: Hogger"
+    button.scripts.OnClick(button)
+    assert g.QuestInfoTitleHeader.text == deco + "Wanted: Hogger"
+
+
+def test_quest_translation_with_changed_paragraphs_opens_the_panel():
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    lua.execute("QuestInfo_Display()")
+    _fire(g, "QUEST_DETAIL")
+    button = tf.QuestButtons[1]
+    button.scripts.OnClick(button)
+    _collect_frames(g)
+    g.ReceiverPaste("[[TF:1:tr]]Aranıyor: Hogger<br><br>Hepsi tek paragrafta.")
+    panel = tf.QuestPanel()
+    assert panel.shown and panel.text.text == "Aranıyor: Hogger\n\nHepsi tek paragrafta."
+    assert g.QuestInfoTitleHeader.text == "Wanted: Hogger", "yerine yazılamayan çeviri pencereye dokunmaz"
+    assert not g.TranslateForeverDB.quests, "parçaları tutmayan çeviri saklanmaz"
 
 
 def test_quest_progress_page_and_missing_bridge():
     lua, g = _quest_boot()
     tf = g.TranslateForever
     _fire(g, "QUEST_PROGRESS")
+    lua.execute("QuestProgressTitleText:SetText(GetTitleText()); QuestProgressText:SetText(GetProgressText())")
     button = tf.QuestButtons[1]
     button.scripts.OnClick(button)
     frames = _collect_frames(g)
@@ -1570,8 +1784,9 @@ def test_quest_progress_page_and_missing_bridge():
     g.RunTimers()                                    # köprü yanıt vermedi
     panel = tf.QuestPanel()
     assert "TranslateForever.exe" in panel.text.text, panel.text.text
+    assert button.label.text == "[TR]"
 
-    _fire(g, "QUEST_DETAIL")                         # yeni sayfa: eski panel kapanır
+    _fire(g, "QUEST_DETAIL")                         # yeni sayfa: eski not kapanır
     assert not panel.shown
 
 
@@ -1590,6 +1805,285 @@ def test_bridge_drops_stale_or_broken_parts():
     assert main.App._collect_part(fake, "7\nx\n2\nbad") is None
     assert main.App._collect_part(fake, "7\n3\n2\nbad") is None
     assert main.App._collect_part(fake, "7\n1\n2\nhello ") == "hello world"
+
+
+def _load_quest_pack(lua, addon_name):
+    """Gerçek LoadOnDemand görev paketini (Pack.lua + Data_*.lua) Lua 5.1 içinde yükler."""
+    pack_dir = os.path.join(ROOT, "addon", addon_name)
+    toc_path = os.path.join(pack_dir, addon_name + ".toc")
+    ns = lua.table()
+    with open(toc_path, encoding="utf-8") as f:
+        files = [line.strip() for line in f if line.strip().endswith(".lua") and not line.startswith("#")]
+    for fname in files:
+        with open(os.path.join(pack_dir, fname), encoding="utf-8") as f:
+            chunk = lua.eval("function(...) " + f.read() + "\nend")
+            chunk(addon_name, ns)
+    return True
+
+
+def test_every_quest_pack_loads_and_has_its_curseforge_settings():
+    packs = sorted(n for n in os.listdir(os.path.join(ROOT, "addon")) if n.startswith("TranslateForever_Quests_"))
+    assert {"TranslateForever_Quests_trTR", "TranslateForever_Quests_daDK", "TranslateForever_Quests_svSE",
+            "TranslateForever_Quests_hrHR", "TranslateForever_Quests_plPL", "TranslateForever_Quests_roRO"} <= set(packs)
+    for name in packs:
+        lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+        _load_quest_pack(lua, name)
+        short = name.rsplit("_", 1)[1][:2].lower()
+        pack = lua.globals().TranslateForeverQuestPacks[short]
+        assert pack and pack.count > 6000, name
+        quest = pack.Get(6)                                  # Bounty on Garrick Padfoot
+        text = quest and (quest.title or quest.description or quest.progress)  # Lehçede bazı alanlar eksik
+        assert text and not text.startswith("Bounty on Garrick"), (name, text)
+        assert os.path.isfile(os.path.join(ROOT, "addon", name, "LICENSES", "ForeverRosettaStone-MIT.md")), name
+        locale = name.rsplit("_", 1)[1]
+        with open(os.path.join(ROOT, ".pkgmeta-quests-" + locale), encoding="utf-8") as f:
+            meta = f.read()
+        assert "package-as: " + name in meta and "  - addon/TranslateForever\n" in meta, name
+    with open(os.path.join(ROOT, ".pkgmeta"), encoding="utf-8") as f:
+        main_meta = f.read()
+    assert '"addon/TranslateForever_Quests_*"' in main_meta and "  - tools" in main_meta
+
+
+def test_romanian_titles_use_the_gothic_font_with_a_close_letter():
+    lua, g = _quest_boot()
+    lua.execute("QuestInfo_Display()")
+    _fire(g, "QUEST_DETAIL")
+    g.RunTimers()
+    button = g.TranslateForever.QuestButtons[1]
+    button.scripts.OnClick(button)
+    _collect_frames(g)
+    answer = "Țintă: Hogger\n\nP1 ț.\n\nP2, Sabri.\n\nUcide-l.\n"
+    g.ReceiverPaste("[[TF:1:ro]]" + _bridge_main().quest_line(answer))
+    title = g.QuestInfoTitleHeader
+    assert title.text == "Ţintă: Hogger" and title.font[1] == TITLE_FONT, (title.text, title.font[1])
+    assert g.QuestInfoDescriptionText.text.startswith("P1 ț."), "metin yazı tipinde ț var"
+
+
+def test_the_only_installed_pack_sets_the_quest_language_without_the_bridge():
+    lua, g = _quest_boot()
+    g._py_load_addon = lambda name: name == "TranslateForever_Quests_daDK" and _load_quest_pack(lua, name)
+    lua.execute("""
+        function LoadAddOn(name) return _py_load_addon(name) end
+        function GetAddOnInfo(name)
+            if name == "TranslateForever_Quests_daDK" then return name, "x", "", true, "DEMAND_LOADED" end
+            return nil, nil, nil, false, "MISSING"
+        end
+        QUEST_ID = 6
+        function GetTitleText() return "Bounty on Garrick Padfoot" end
+        function GetQuestText() return "Garrick Padfoot is at the shack." end
+        function GetObjectiveText() return "Kill Garrick Padfoot." end
+        QuestInfo_Display()
+    """)
+    _fire(g, "QUEST_DETAIL")
+    g.RunTimers()
+    button = g.TranslateForever.QuestButtons[1]
+    assert button.label.text == "[DA]", button.label.text
+    # tıklamadan: paketteki görev açılır açılmaz yerinde çevrili, panel açılmaz
+    assert not g.TranslateForeverBridge.shown, "paket kurulu: köprüye sorulmaz"
+    assert g.QuestInfoTitleHeader.text not in ("Bounty on Garrick Padfoot", ""), g.QuestInfoTitleHeader.text
+    assert g.TranslateForever.QuestPanel() is None
+    assert not [n for n in lines(g.NOTES) if "TranslateQuest Forever" in n]
+
+    button.scripts.OnClick(button)                       # özgün metne dön: kendiliğinden çeviri kapanır
+    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot"
+    lua.execute("QuestInfo_Display()")
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "kapatılınca kendiliğinden çevrilmez"
+    button.scripts.OnClick(button)                       # yeniden aç
+    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot"
+    lua.execute("QUEST_ID = 999999; function GetTitleText() return 'Unknown quest' end; QuestInfo_Display()")
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text == "Unknown quest", "çevirisi olmayan görev özgün kalır"
+
+    # Ayarlar sayfası: "Görevleri kendiliğinden çevir" varsayılan açık; kapatınca açık görev özgün metne döner
+    lua.execute("QUEST_ID = 6; function GetTitleText() return 'Bounty on Garrick Padfoot' end; QuestInfo_Display()")
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot"
+    options = g.TranslateForeverOptions
+    options.scripts.OnShow(options)
+    check = [f for f in g.FRAMES.values() if f.key == "questAuto"]
+    assert len(check) == 1 and check[0].checked, "ayar sayfasında, işaretli"
+    check[0].checked = False
+    check[0].scripts.OnClick(check[0])
+    g.RunTimers()
+    assert g.TranslateForeverDB.questAuto is False
+    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "kapatılınca hemen özgün metin"
+    lua.execute("QuestInfo_Display()")
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "yeni açılan görev de özgün"
+    check[0].checked = True
+    check[0].scripts.OnClick(check[0])
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot", "açılınca hemen çevrili"
+
+
+def test_missing_quest_pack_is_recommended_once():
+    _, g, button = _translated_quest()                    # Türkçe paket kurulu değil: köprüye soruldu
+    hint = [n for n in lines(g.NOTES) if "TranslateQuest Forever TR" in n]
+    assert len(hint) == 1, lines(g.NOTES)
+    button.scripts.OnClick(button)
+    button.scripts.OnClick(button)
+    assert len([n for n in lines(g.NOTES) if "TranslateQuest Forever" in n]) == 1, "oturumda bir kez"
+
+
+def test_offline_quest_pack_loads_on_demand_and_expands_tokens():
+    lua, g = _quest_boot()
+    loaded_names = []
+
+    def fake_load_addon(name):
+        loaded_names.append(name)
+        if name == "TranslateForever_Quests_trTR":
+            return _load_quest_pack(lua, name)
+        return False
+
+    g._py_load_addon = fake_load_addon
+    lua.execute("""
+        function LoadAddOn(name) return _py_load_addon(name) end
+        PLAYER = "Sabri"
+        function UnitClass() return "Mage", "MAGE" end
+        function UnitRace() return "Human", "Human" end
+        function UnitSex() return 2 end
+        QUEST_ID = 6
+        function GetTitleText() return "Bounty on Garrick Padfoot" end
+        function GetQuestText() return "Garrick Padfoot is at the shack." end
+        function GetObjectiveText() return "Kill Garrick Padfoot." end
+        QuestInfo_Display()
+    """)
+    _fire(g, "QUEST_DETAIL")
+    button = g.TranslateForever.QuestButtons[1]
+    button.scripts.OnClick(button)
+
+    assert loaded_names == ["TranslateForever_Quests_trTR"], loaded_names
+    assert not g.TranslateForeverBridge.shown, "çevrimdışı paketten gelince köprü açılmaz"
+    assert g.QuestInfoTitleHeader.text == "Garrick Padfoot'un Basina Ödül"
+    assert "Ama dikkatli ol, Sabri." in g.QuestInfoDescriptionText.text, g.QuestInfoDescriptionText.text
+    assert "{name}" not in g.QuestInfoDescriptionText.text
+    assert "\n\n" in g.QuestInfoDescriptionText.text
+    assert "Garrick Padfoot'u öldür" in g.QuestInfoObjectivesText.text
+
+    # İlerleme / ödül sayfasında $n / $N yer tutucusu da açılır (Horde görev #788)
+    _fire(g, "QUEST_COMPLETE")
+    lua.execute("""
+        QUEST_ID = 788
+        QuestInfoRewardText = QuestFrame:CreateFontString()
+        QuestInfoRewardText.font = { "Fonts\\\\FRIZQT__.TTF", 13, "" }
+        function QuestInfoRewardText:GetFont() return unpack(self.font) end
+        function QuestInfoRewardText:SetFont(f, s, fl) self.font = { f, s, fl } end
+        function GetTitleText() return "Cutting Teeth" end
+        function GetRewardText() return "Hmmm, not bad, Sabri." end
+        QuestInfoTitleHeader:SetText(GetTitleText())
+        QuestInfoRewardText:SetText(GetRewardText())
+    """)
+    g.RunTimers()
+    assert g.QuestInfoTitleHeader.text == "Dis Bileme"
+    assert "Sabri" in g.QuestInfoRewardText.text and "$n" not in g.QuestInfoRewardText.text
+
+
+def test_options_quest_tab_shows_the_pack_and_clears_the_library():
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    options = g.TranslateForeverOptions
+    options.scripts.OnShow(options)
+
+    def shown(prefix):
+        return [fs.text for fs in g.FONTSTRINGS.values() if isinstance(fs.text, str) and fs.text.startswith(prefix)]
+
+    # paket kurulu değil: hangi eklentinin kurulacağı söylenir
+    tf.SelectOptionsTab("quests")
+    assert shown("Kurulu değil: CurseForge'dan \"TranslateQuest Forever TR\""), shown("Kurulu")
+    assert shown("Görev dili: Türkçe (TR)") and shown("Yazı tipi: oyunun kendi yazı tipi; ")
+
+    # Danca paket kurulu (eklenti listesi oturumda bir kez okunur: yeni oturum): sekme açılınca paket
+    # yüklenir, sayısı görünür; kütüphanede bu dilde iki görev var
+    lua2, g2 = _quest_boot()
+    g2._py_load_addon = lambda name: name == "TranslateForever_Quests_daDK" and _load_quest_pack(lua2, name)
+    lua2.execute("""
+        function LoadAddOn(name) return _py_load_addon(name) end
+        function GetAddOnInfo(name)
+            if name == "TranslateForever_Quests_daDK" then return name, "x", "", true, "DEMAND_LOADED" end
+            return nil, nil, nil, false, "MISSING"
+        end
+        TranslateForeverDB.quests = { da = { [6] = { title = "A" }, [7] = { title = "B" } }, tr = { [8] = { title = "C" } } }
+    """)
+    g, tf, options = g2, g2.TranslateForever, g2.TranslateForeverOptions
+    options.scripts.OnShow(options)
+    tf.SelectOptionsTab("quests")
+    assert shown("Görev dili: Dansk (DA)") and "kurulu tek görev paketi" in shown("Görev dili: ")[0]
+    pack = shown("Kurulu: TranslateQuest Forever DA  ·  ")
+    assert pack and " görev  ·  WoW Forever 1.60" in pack[0], pack
+    assert shown("Yazı tipi: oyunun kendi yazı tipi.") and shown("Bu dilde kayıtlı: 2 görev")
+
+    clear = [f for f in g.FRAMES.values() if f.text == "Kütüphaneyi temizle"]
+    assert len(clear) == 1 and clear[0].on
+    clear[0].scripts.OnClick(clear[0])                    # ilk tıklama sorar, silmez
+    assert clear[0].text == "Emin misiniz? Yine tıklayın" and sorted(g.TranslateForeverDB.quests.da.keys()) == [6, 7]
+    clear[0].scripts.OnClick(clear[0])                    # ikinci tıklama siler
+    assert g.TranslateForeverDB.quests.da is None and g.TranslateForeverDB.quests.tr[8].title == "C", "yalnızca bu dil"
+    assert shown("Bu dilde kayıtlı: 0 görev") and not clear[0].on and clear[0].text == "Kütüphaneyi temizle"
+    assert lines(g.NOTES)[-1].startswith("Görev kütüphanesi temizlendi: 2 görev silindi.")
+
+
+def test_window_has_the_quest_option_and_opens_the_quest_settings():
+    lua, g = boot()
+    tf = g.TranslateForever
+    tf.ToggleWindow()
+    check = [f for f in g.FRAMES.values() if f.key == "questAuto"]
+    assert len(check) == 1 and check[0].checked, "pencerede, varsayılan açık"
+    check[0].checked = False
+    check[0].scripts.OnClick(check[0])
+    assert g.TranslateForeverDB.questAuto is False
+    tf.SetSetting("questAuto", True)                     # görev penceresindeki düğme de aynı ayarı değiştirir
+    assert check[0].checked is True
+    button = [f for f in g.FRAMES.values() if f.text == "Görev ayarları"]
+    assert len(button) == 1
+    button[0].scripts.OnClick(button[0], "LeftButton")
+    assert g.OPENED_CATEGORY == 7
+
+
+def test_offline_quest_pack_respects_user_library_and_retail_guard():
+    lua, g = _quest_boot()
+    lua.execute("""
+        PLAYER = "Sabri"
+        function UnitClass() return "Warrior", "WARRIOR" end
+        function UnitRace() return "Orc", "Orc" end
+        function UnitSex() return 3 end
+        TranslateForeverQuestPacks = {
+            tr = {
+                flavors = { forever = true, classic = true },
+                Get = function(id)
+                    if id == 176 then
+                        return {
+                            title = "Paket Baslik",
+                            description = "Selam {name}, {class} {race} $Gbay:bayan; $N!",
+                            objective = "Paket Hedef",
+                        }
+                    end
+                end,
+            },
+        }
+        QuestInfo_Display()
+    """)
+    _fire(g, "QUEST_DETAIL")
+    button = g.TranslateForever.QuestButtons[1]
+    button.scripts.OnClick(button)
+    assert g.QuestInfoTitleHeader.text == "Paket Baslik"
+    assert g.QuestInfoDescriptionText.text == "Selam Sabri, Warrior Orc bayan Sabri!"
+
+    # Kullanıcının kendi kayıtlı çevirisi çevrimdışı paketten önceliklidir
+    lua.execute("""
+        TranslateForeverDB.quests = { tr = { [176] = {
+            title = "Kendi Cevirim",
+            description = "Kendi Aciklamam",
+            objective = "Kendi Hedefim",
+            who = "Sabri",
+        } } }
+    """)
+    g.TranslateForever.QuestRefresh()
+    assert g.QuestInfoTitleHeader.text == "Kendi Cevirim"
+
+    # Retail istemcide Forever/Classic paketi kullanılmaz
+    lua.execute("TranslateForeverDB.quests = nil; WOW_PROJECT_ID = 1; WOW_PROJECT_MAINLINE = 1")
+    assert g.TranslateForever.QuestPack("tr") is None
 
 
 if __name__ == "__main__":

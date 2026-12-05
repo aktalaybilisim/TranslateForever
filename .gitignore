@@ -11,3 +11,11 @@ build/
 
 __pycache__/
 *.pyc
+
+# Görev verisinin büyük kısmı (tools/build_quest_data.py yeniden üretir); belgeler ve lisanslar depoda kalır
+data/quests/locales/
+data/quests/factions/
+data/quests/index.json
+
+# Çalışma notu
+docs/HANDOFF_OFFLINE_QUESTS.md

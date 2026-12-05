@@ -1,0 +1,10 @@
+TranslateForever - Quests (Polish / pl-PL)
+Built from data/quests/locales/pl-PL/quests.json (WoW Forever build 1.60.1.71139, 6845 quests).
+
+License: MIT (ForeverRosettaStoneAI)
+Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.
+Full source audit: data/quests/SOURCES_AND_LICENSES.md in the TranslateForever repository.
+Credits: PlusWorks Studio (TranslateForever), Raphaël / rphlmr (Forever Rosetta Stone),
+AllTheThings WoW Addon (MIT), Rusty Key / Spoken (MIT), qqytqqyt / WoWTranslator (MIT),
+Ninsew / Världen av Krigskraft (MIT), z4mbo / WOW Forver - Italiano (MIT).
+World of Warcraft and related trademarks/game content are (c) Blizzard Entertainment, Inc.

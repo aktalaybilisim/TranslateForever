@@ -35,6 +35,8 @@ local LOCATOR = { 7, 0, 4, 2, 1, 0, 7, 0 }      -- beyaz, siyah, kırmızı, ye�
 local HEADER_BYTES, CRC_BYTES = 4, 2
 local MAX_PAYLOAD = math.floor((COLS * MAX_ROWS - #LOCATOR) * 3 / 8) - HEADER_BYTES - CRC_BYTES
 local HOLD = 0.30                               -- bir karenin ekranda kalma süresi (sn)
+-- Kare her zaman oyun penceresinin sol üst köşesinde, oyundaki bütün çerçevelerin üstünde gösterilir.
+-- (Önceki sürümlerdeki üst kenar şeridi bazen okunamıyordu; köprü onu eski eklentiler için hâlâ okur.)
 
 local KIND_INCOMING = 1          -- "etiket\nyazan\nmetin": çevir, masaüstü penceresinde göster
 local KIND_OUTGOING = 2          -- "etiket\nmetin": çevir, panoya koy
@@ -50,8 +52,11 @@ local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna d
 local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
 local RETURN_WAIT = 4            -- geri dönüş en fazla bu kadar beklenir (sn)
 local LONG_WAIT = 15             -- uzun metin (görev) çevirisi, parçalar gösterildikten sonra en fazla bu kadar beklenir
-local LONG_LIMIT = 2400          -- uzun istekte gönderilen en fazla bayt (yaklaşık 7 kare, 2 saniye)
-local TYPE_WAIT = 6              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
+local LONG_LIMIT = 2400          -- uzun istekte gönderilen en fazla bayt
+local TYPE_WAIT = 7              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
+local RETRY_AT = 2.5             -- köprü bu sürede yazmadıysa giden mesajın karesi bir kez daha gösterilir
+local OUT_HOLD = 0.6             -- giden mesajın karesi daha uzun görünür: köprünün kaçırma olasılığı azalır
+local RETRY_MARK = "\226\134\187 "    -- "↻ ": yinelenen karenin etiketinin başında
 local PASTE_WAIT = 45            -- pano modunda çeviriyi elle yapıştırmak için tanınan süre (sn)
 local APP_RETRY = 60             -- yanıt vermeyen uygulama bu süre boyunca yeniden denenmez (sn)
 
@@ -135,7 +140,7 @@ TF.LONG_LIMIT = LONG_LIMIT
 --------------------------------------------------------------------------------------------
 local bridge = CreateFrame("Frame", "TranslateForeverBridge", UIParent)
 bridge:SetFrameStrata("TOOLTIP")
-bridge:SetFrameLevel(200)
+bridge:SetFrameLevel(9000)                          -- başka eklentilerin ipucu ve pencereleri kareyi örtmesin
 bridge:Hide()
 
 local textures = {}
@@ -147,35 +152,42 @@ local seq = 0
 local function Layout()
     local _, height = GetPhysicalScreenSize()
     if not height or height <= 0 then return end
-    bridge:SetScale((768 / height) / UIParent:GetEffectiveScale())
+    local scale = (768 / height) / UIParent:GetEffectiveScale()
+    bridge:SetScale(scale)
     bridge:ClearAllPoints()
     bridge:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
 end
 
-local function Cell(i)
-    local tex = textures[i]
+local function Texture(owner, list, i, cols, size, relayout)
+    local tex = list[i]
     if not tex then
-        tex = bridge:CreateTexture(nil, "ARTWORK")
+        tex = owner:CreateTexture(nil, "ARTWORK")
         if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
         if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
-        tex:SetSize(CELL, CELL)
-        tex:SetPoint("TOPLEFT", bridge, "TOPLEFT", ((i - 1) % COLS) * CELL, -math.floor((i - 1) / COLS) * CELL)
-        textures[i] = tex
+        tex:SetSize(size, size)
+        list[i] = tex
+        relayout = true
+    end
+    if relayout then
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", owner, "TOPLEFT", ((i - 1) % cols) * size, -math.floor((i - 1) / cols) * size)
     end
     return tex
 end
 
-local function Paint(cells)
-    local rows = math.ceil(#cells / COLS)
-    local total = rows * COLS
-    bridge:SetSize(COLS * CELL, rows * CELL)
+local function Paint(owner, list, cells, cols, size)
+    local rows = math.ceil(#cells / cols)
+    local total = rows * cols
+    local relayout = list.cols ~= cols          -- pencere genişliği değişti: hücreler yeniden dizilir
+    list.cols = cols
+    owner:SetSize(cols * size, rows * size)
     for i = 1, total do
         local v = cells[i] or 0
-        local tex = Cell(i)
+        local tex = Texture(owner, list, i, cols, size, relayout)
         tex:SetColorTexture(v >= 4 and 1 or 0, v % 4 >= 2 and 1 or 0, v % 2, 1)
         tex:Show()
     end
-    for i = total + 1, #textures do textures[i]:Hide() end
+    for i = total + 1, #list do list[i]:Hide() end
 end
 
 local function ShowNext()
@@ -184,9 +196,10 @@ local function ShowNext()
         bridge:Hide()
         return
     end
-    Paint(item.cells)
+    Paint(bridge, textures, item.cells, COLS, CELL)
     remaining = item.hold
     bridge:Show()
+    bridge:Raise()
 end
 
 bridge:SetScript("OnUpdate", function(_, elapsed)
@@ -194,6 +207,7 @@ bridge:SetScript("OnUpdate", function(_, elapsed)
     if remaining <= 0 then ShowNext() end
 end)
 
+-- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
 local function SendToApp(kind, payload, hold)
     seq = seq % 255 + 1
     queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
@@ -201,6 +215,11 @@ local function SendToApp(kind, payload, hold)
         Layout()
         ShowNext()
     end
+end
+
+-- Bir karenin en çok ne kadar ekranda kalacağı (istek bekleme süreleri için).
+local function FrameTime()
+    return HOLD
 end
 
 -- Tek kareye sığmayan isteği UTF-8 karakterlerini bölmeden parçalara ayırıp sırayla gösterir.
@@ -381,7 +400,7 @@ end
 -- "[[TF:12]]çeviri" ya da "[[TF:12:ru]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
 -- Dil kodu köprüde seçili "kendi dilim"dir; gelen mesajlardaki etiket onu gösterir ([RU] gibi).
 local function HandleReturn(text)
-    local id, lang, result = text:match("%[%[TF:(%d+):?([%a%-]*)%]%](.*)$")
+    local id, lang, flag, result = text:match("%[%[TF:(%d+):?([%a%-]*)(:?s?)%]%](.*)$")
     if not id then return false end
     if lang ~= "" and DB then DB.bridgeMy = lang end
     BridgeUp()
@@ -429,7 +448,7 @@ function TF.Request(target, meta, text, callback)
     local wait = RETURN_WAIT
     if target == "quest" then
         local parts = SendLong(id, id .. "\nquest\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, LONG_LIMIT))
-        wait = LONG_WAIT + parts * HOLD
+        wait = LONG_WAIT + parts * FrameTime()
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
         local wire = target == "my" and "my:lang" or target
@@ -459,7 +478,13 @@ end
 -- Gelen mesajlar: kendi dilimin kodunu gösteren bağlantı ([TR], [RU]...)
 --------------------------------------------------------------------------------------------
 local LINK_TYPE = "tforever"
-local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":%d|h[%s]|h|r"
+-- Bağlantı "tforever:<oturum>:<satır>" biçimindedir. Satır numaraları her oturumda baştan başlar; sohbet
+-- geçmişini saklayan istemci ya da eklentiler eski satırları yeniden gösterince eski bağlantı yeni bir
+-- mesajla karışmasın diye oturum numarası da yazılır. Başka oturumun satırı bellekte değildir: metni
+-- sohbet penceresindeki satırın kendisinden okunur.
+local SESSION = tostring(math.floor((type(time) == "function" and time() or 0) % 1000000))
+local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":" .. SESSION .. ":%d|h[%s]|h|r"
+TF.LinkSession = SESSION
 
 -- Etikette görünen dil: çevirinin yapılacağı "kendi dilim" ([TR], [RU], [DE]...). Köprü kullanılıyorsa
 -- köprünün bildirdiği dil; çevrimdışı çeviride sözlüğün "benim dilim" ayarı.
@@ -523,10 +548,50 @@ local function ShowOffline(m, chatFrame)
         .. " |cff999999(" .. note .. " " .. from:upper() .. ">" .. my:upper() .. ")|r")
 end
 
+-- Sohbet satırından mesaj: yazanın adı oyuncu bağlantısından, metin ondan sonraki ": " işaretinden
+-- sonrası (sondaki dil bağlantısı çıkarılır). Kanal türü oyuncu bağlantısında yazar.
+local function ParseChatLine(line)
+    line = line:gsub("%s*|c%x%x%x%x%x%x%x%x|H" .. LINK_TYPE .. ":[%d:]+|h.-|h|r", "")
+    local _, stop, data, shown = line:find("|H%a*player:([^|]*)|h(.-)|h")
+    local body = line:sub((stop or 0) + 1):match("^.-:%s(.*)$")
+    if not body or not body:find("%S") then return nil end
+    local kind = data and data:match("^[^:]*:[^:]*:([%u_]+)")
+    local author = shown and Clean(shown):gsub("^%[(.*)%]$", "%1") or ""
+    return {
+        label = Utf8Cut(LABELS[kind] or T("Sohbet"), 40),
+        author = Utf8Cut(author, 40),
+        text = Utf8Cut(Clean(body), 255),
+    }
+end
+
+local function FromChatLine(chatFrame, needle)
+    local frames = {}
+    if type(chatFrame) == "table" then frames[1] = chatFrame end
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+        local f = _G["ChatFrame" .. i]
+        if type(f) == "table" and f ~= chatFrame then frames[#frames + 1] = f end
+    end
+    for _, f in ipairs(frames) do
+        if type(f.GetNumMessages) == "function" and type(f.GetMessageInfo) == "function" then
+            local ok, count = pcall(f.GetNumMessages, f)
+            for i = (ok and tonumber(count) or 0), 1, -1 do
+                local found, line = pcall(f.GetMessageInfo, f, i)
+                if found and type(line) == "string" and not IsSecret(line) and line:find(needle, 1, true) then
+                    return ParseChatLine(line)
+                end
+            end
+        end
+    end
+end
+
 local function OnLinkClicked(link, chatFrame)
-    local lineID = tonumber(tostring(link):match("^" .. LINK_TYPE .. ":(%d+)"))
+    link = tostring(link)
+    local session, lineID = link:match("^" .. LINK_TYPE .. ":(%d+):(%d+)")
+    if not session then lineID = link:match("^" .. LINK_TYPE .. ":(%d+)") end   -- önceki sürümün bağlantısı
+    lineID = tonumber(lineID)
     if not lineID then return false end
-    local m = store[lineID]
+    local m = (session == nil or session == SESSION) and store[lineID] or nil
+    if not m then m = FromChatLine(chatFrame, "|H" .. link .. "|h") end
     if not m then
         Print(T("Bu mesaj artık bellekte değil."))
         return true
@@ -717,9 +782,16 @@ local function OnPreSendText(_, box)
     end
     box:SetText("")
     if DB.autosend and prefix then
-        SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. Utf8Cut(prefix, 60) .. "\n" .. Clean(text))
+        local body = Utf8Cut(prefix, 60) .. "\n" .. Clean(text)
+        SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
         local deadline = GetTime() + TYPE_WAIT
         passUntil = deadline
+        -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir.
+        -- İşaretli kareyi köprü, ilkini zaten aldıysa atlar.
+        C_Timer.After(RETRY_AT, function()
+            if passUntil ~= deadline then return end
+            SendToApp(KIND_OUTGOING_AUTO, RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+        end)
         C_Timer.After(TYPE_WAIT, function()
             if passUntil ~= deadline then return end  -- çeviri geldi ya da yeni bir mesaj yazıldı
             passUntil = nil
@@ -1201,6 +1273,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if arg1 ~= ADDON_NAME then return end
         TranslateForeverDB = TranslateForeverDB or {}
         DB = TranslateForeverDB
+        DB.stripOK = nil                                 -- önceki sürümün şerit kaydı (artık kullanılmıyor)
         if DB.uiLanguage ~= "tr" and DB.uiLanguage ~= "en" then
             local fresh = next(DB) == nil
             DB.uiLanguage = fresh and "en" or "tr"       -- önceki sürümden gelenler Türkçe kalır
@@ -1216,6 +1289,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.chatBarLocked == nil then DB.chatBarLocked = true end
         if DB.fixFont == nil then DB.fixFont = true end
         if DB.offlineAlways == nil then DB.offlineAlways = false end
+        if DB.questAuto == nil then DB.questAuto = true end   -- görevler kendiliğinden çevrilir (ayarlardan kapatılır)
         local offlineLanguages = TF.Offline and TF.Offline.IS_LANG or {}
         if not offlineLanguages[DB.offlineMy] then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
         if not offlineLanguages[DB.offlineGame] then DB.offlineGame = "en" end

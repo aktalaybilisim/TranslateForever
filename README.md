@@ -67,8 +67,10 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
   hareketle "Hazırım", "Mana bekleyin", "Teşekkürler" gibi mesajlar gönderilir. Mesajların simgesi,
   yazısı ve metni düzenlenebilir.
 - **Görevleri çevirir.** Görev penceresinde ve görev günlüğünde kendi dilinizin düğmesi (`[TR]`)
-  çıkar; tıklayınca görevin başlığı, metni ve hedefi kendi dilinize çevrilip pencerenin yanında açılır.
-  Ayrıntı: [Görev çevirisi](#görev-çevirisi).
+  çıkar; tıklayınca görevin başlığı, metni ve hedefi görev penceresinin içinde, parşömenin üstünde
+  kendi dilinizde yazılır. Türkçe, Danca, İsveççe, Hırvatça, Lehçe ve Rumencede ücretsiz görev
+  paketiyle WoW Forever görevlerinin neredeyse hepsi masaüstü programı olmadan da çevrilir. Ayrıntı:
+  [Görev çevirisi](#görev-çevirisi).
 - **Oyun dışında da çevirir.** Herhangi bir programda (tarayıcı, Discord, Word...) metni seçip
   **Ctrl+Shift+Space**'e basın: çevirisi küçük bir pencerede açılır; kopyalayabilir ya da seçili metnin
   yerine yazdırabilirsiniz. Ayrıntı: [Oyun dışında çeviri](#oyun-dışında-çeviri).
@@ -80,7 +82,8 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
   konuşması gibi çeviri için kendi anahtarınızla Groq, Google Gemini, xAI Grok, bilgisayarınızdaki
   bir model (Ollama) ya da OpenAI uyumlu başka bir servis kullanılabilir.
 - **Oyunla uyumlu arayüz.** Oyunun kendi pencere, düğme, sohbet sekmesi ve çark çizimlerini kullanır;
-  Options > AddOns listesinde ayar sayfası vardır.
+  Options > AddOns listesinde üç sekmeli bir ayar sayfası vardır: Sohbet, Görevler (görev paketinin
+  durumu, kendiliğinden çeviri, görev kütüphanesi) ve Hazır mesajlar.
 
 ## Ekran görüntüleri
 
@@ -91,12 +94,19 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 
 <img src="docs/screenshots/02-ceviri-balonu.png" width="760" alt="Aynı mesajın İngilizce çevirisi sohbette ve karakterin konuşma balonunda">
 
-**Oyun içi pencere ve masaüstü köprüsü.** Oyundaki pencerede gelen mesajın çevirisi, yazıp çevirme
-kutusu ve hazır mesajlar durur; köprünün penceresi gönderilen mesajı ve çevirisini gösterir.
+**Oyun içi pencere ve masaüstü köprüsü.** Oyundaki pencere (`/tf`) dört sekmelidir: **Çeviri** (gelen
+mesajın çevirisi, yazıp çevirme kutusu), **Mesajlar** (hazır mesajlar ve çark tuşu), **Görevler** (görev
+çevirisi, görev paketi ve kütüphanesi) ve **Ayarlar**. Köprünün penceresi gönderilen mesajı ve çevirisini
+gösterir.
 
-<img src="docs/screenshots/03-oyun-penceresi.png" width="420" alt="TranslateForever oyun içi penceresi: gelen mesaj, çevirisi, hazır mesajlar ve ayar kutuları">
+<img src="docs/screenshots/10-window-quests-en.png" width="420" alt="Oyun içi pencerenin Görevler sekmesi: görevleri kendiliğinden çevirme, açık görevi çevir ve görev ayarları düğmeleri, kurulu görev paketi ve görev kütüphanesi"> <img src="docs/screenshots/11-window-settings-en.png" width="420" alt="Oyun içi pencerenin Ayarlar sekmesi: sohbet seçenekleri, masaüstü programı ve çevrimdışı sözlük düğmeleri">
 
 <img src="docs/screenshots/04-masaustu-penceresi.png" width="760" alt="Solda masaüstü köprüsünün penceresi, sağda oyun içi pencere ve bir hazır mesajın ipucu">
+
+**Ayar sayfası.** `/tf ayar` ya da Options > AddOns > TranslateForever: Sohbet, Görevler ve Hazır
+mesajlar sekmeleri.
+
+<img src="docs/screenshots/09-settings-chat-en.png" width="640" alt="Oyunun Options penceresinde TranslateForever ayar sayfasının Sohbet sekmesi: sohbet çevirisi, sohbet düğmeleri, çevrimdışı sözlük ve masaüstü programı bölümleri">
 
 **Çeviri ayarları.** Diller, çeviri servisi ve kendi API anahtarınız köprünün ayar penceresinden
 seçilir.
@@ -110,8 +120,8 @@ kendi başına mesaj gönderemez. Bu yüzden TranslateForever iki parçadır:
 
 | Parça | Ne yapar |
 |---|---|
-| **Eklenti** (`addon/TranslateForever`) | Oyun içi pencere, `[TR]` bağlantıları, çark, sohbet düğmeleri. Çevrilecek metni oyun penceresinin sol üst köşesinde yaklaşık 0,3 saniye görünen küçük renkli bir piksel karesine kodlar. |
-| **Köprü** (`TranslateForever.exe`) | O kareyi ekrandan okur, metni çevirir ve sonucu panoya koyup oyuna `Ctrl+V` ve `Enter` yollayarak geri yazar. Oyun açıkken arka planda çalışmalıdır. |
+| **Eklenti** (`addon/TranslateForever`) | Oyun içi pencere, `[TR]` bağlantıları, çark, sohbet düğmeleri. Çevrilecek metni oyun penceresinin sol üst köşesinde bir an görünen küçük bir renkli piksel karesine kodlar (256 x 64 piksel, oyundaki bütün pencerelerin üstünde). |
+| **Köprü** (`TranslateForever.exe`) | O pikselleri ekrandan okur, metni çevirir ve sonucu panoya koyup oyuna `Ctrl+V` ve `Enter` yollayarak geri yazar. Oyun açıkken arka planda çalışmalıdır. |
 
 Köprü oyunun belleğini okumaz ve oyun dosyalarına dokunmaz. Tuşları yalnızca oyun penceresi
 öndeyken ve sizin başlattığınız bir işlem (bir `[TR]` tıklaması, Shift+Enter ya da bir hazır mesaj)
@@ -227,27 +237,82 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 
 Görev metinlerini anlamayan oyuncular için: görevi kendi dilinizde okuyun.
 
+<p align="center"><img src="docs/screenshots/12-quest-before-after.png" width="640" alt="Aynı görev dünya haritasındaki görev ayrıntısında: solda özgün İngilizce metin, sağda parşömenin üstünde Türkçe çevirisi"></p>
+
 - **Nerede:** bir NPC ile konuşurken açılan **görev penceresinde** kapatma düğmesinin yanında, kendi
   dilinizin kodunu gösteren mavi bir düğme çıkar (`[TR]`, `[DE]`, `[RU]`...). Aynı düğme **görev
   günlüğünde** de vardır: Classic Era'da görev günlüğü penceresinde, WoW Forever ve Retail'de dünya
   haritasındaki görev ayrıntısında (Geri düğmesinin yanında).
-- **Nasıl:** düğmeye tıklayın ya da `/tf görev` yazın. Görevin başlığı, metni ve hedefi masaüstü
-  programına gönderilir; çeviri birkaç saniye içinde görev penceresinin yanındaki panelde açılır. Uzun
-  metin fare tekerleğiyle kaydırılır. Görev penceresi kapanınca ya da başka bir görev seçilince panel de
-  kapanır.
+- **Nasıl:** düğmeye tıklayın ya da `/tf görev` yazın. Çeviri, görev penceresindeki başlığın, metnin
+  ve hedefin yerine yazılır; parşömen ve oyunun kendi yazı tipleri olduğu gibi kalır. Oyunun yazı
+  tiplerinde ş, ğ, ı, İ harfleri olmadığı için bunlar s, g, i, I olarak yazılır (ç, ö, ü yerinde
+  kalır; kütüphanede metin doğru harfleriyle saklanır). Harfleri oyunun yazı tiplerinde çok eksik
+  olan diller (Lehçe, Çekçe, Macarca, Hırvatça, Romence) açık lisanslı (SIL OFL) Alegreya ve
+  Metamorphous yazı tipleriyle yazılır. Görev çevirisi kendiliğinden açıktır: paketteki
+  ve daha önce çevrilmiş görevler tıklamadan çevrili açılır. Dil düğmesine tıklayınca özgün metne dönülür ve kendiliğinden çeviri
+  kapanır; yeniden tıklayınca açılır. Aynı seçenek ayarlar sayfasının Görevler sekmesinde (`/tf ayar`)
+  "Görevleri kendiliğinden çevir" olarak da var: görevleri çevirmeden okumak isteyenler kapatabilir.
+  Aynı sekme kurulu görev paketini (görev sayısı, sürüm) ve görev kütüphanesini gösterir; kütüphane
+  oradan temizlenebilir.
 - **Hangi sayfalar:** görevi alırken (metin ve hedef), görevi teslim ederken (ilerleme ve ödül metni)
   ve NPC'nin karşılama metni.
-- **Aynı görev yeniden sorulmaz:** oyun açık kaldıkça çevrilen görevler hatırlanır; ikinci tıklamada
-  çeviri hemen gelir.
-- **Gerekenler:** masaüstü programı **1.6.5 ya da daha yenisi** açık olmalı ve tuş gönderimi açık
-  kalmalı (`/tf gonder`); çeviri, sohbet çevirisindeki gibi eklentinin gizli alıcı kutusuna geri
-  yazılır. Savaş sırasında çeviri istenmez. Çevrimdışı sözlük görev metinlerini çeviremez.
+- **Görev kütüphanesi:** çevrilen her görev, görev numarasıyla bütün hesabınız için saklanır. Öteki
+  karakterlerinizde aynı görev köprüye sorulmadan, çevrimdışı gelir. Oyun bunu çıkışta ya da
+  `/reload` ile diske yazar.
 - **Çeviri servisi:** köprünün **Ayarlar**'da seçtiğiniz servis kullanılır. Yapay zekâ servisleri
   (Groq, Gemini...) görev metnine özel bir yönergeyle çevirir: anlatının tonu korunur, karakter, yer ve
   eşya adları değiştirilmez. Yapay zekâ yanıt vermezse Google Translate devreye girer.
-- **Ne kadar sürer:** uzun bir görev metni oyunun sol üst köşesinde birkaç renkli kare olarak (en
-  çok 2 saniye kadar) gösterilir, sonra servisin yanıtı beklenir. Bu sürede klavye eklentinin gizli
-  alıcı kutusundadır; Esc beklemeyi iptal eder.
+
+### Kaç görev, hangi dillerde
+
+| Dil | Görev paketi (masaüstü programı gerekmez) | Paketteki görevler |
+|---|---|---|
+| **Türkçe** | TranslateQuest Forever TR | 6.898 görevden 6.886'sı (%99,8), görevin bütün metinleri |
+| **Danca** | TranslateQuest Forever DA | 6.855 (%99,4) |
+| **İsveççe** | TranslateQuest Forever SV | 6.855 (%99,4) |
+| **Hırvatça** | TranslateQuest Forever HR | 6.855 (%99,4) |
+| **Rumence** | TranslateQuest Forever RO | 6.853 (%99,3) |
+| **Lehçe** | TranslateQuest Forever PL | 6.845 (%99,2); başlıkların yaklaşık onda biri eksik, o görevleri masaüstü programı çevirir |
+| **Öteki 29 dil** | yok (oyunun kendisi Almanca, Fransızca, İspanyolca, Portekizce, Rusça, Korece, Çince ve İtalyanca çevrilmiştir) | masaüstü programı her görevi açtığınız anda çevirir |
+
+- **Görev paketleri** ayrı, ücretsiz eklentilerdir: kendi dilinizinkini TranslateForever'ın yanına
+  kurun (CurseForge uygulaması TranslateForever'ı da birlikte kurar). Elle kurulumda paketin zip'i
+  (`TranslateForever-quests-<dil>-<sürüm>.zip`) GitHub sürümünde, eklentinin zip'inin yanındadır.
+  Paket yalnızca diliniz o dilken ve bir görev açtığınızda yüklenir; öteki durumlarda belleğe hiç
+  girmez. WoW Forever görevleri için hazırlanmıştır, Classic Era'da da yüklenir, Retail'de
+  kullanılmaz. Dilinizin paketi varsa ama kurulu değilse görev düğmesinin ipucu hangi eklentiyi
+  kuracağınızı söyler.
+- Masaüstü programıyla kendi çevirdiğiniz görevler her zaman önce gelir. Karakter adı, sınıfı, ırkı ve
+  cinsiyete göre değişen sözcükler (`$N`, `$C`, `$R`, `$G`) kendi karakterinize göre doldurulur.
+- **Paketin dışındaki görevler ve paketi olmayan diller için** masaüstü programı **1.6.5 ya da daha
+  yenisi** açık olmalı ve tuş gönderimi açık kalmalı (`/tf gonder`); çeviri, sohbet çevirisindeki gibi
+  eklentinin gizli alıcı kutusuna geri yazılır. Savaş sırasında çeviri istenmez. Çevrimdışı sohbet
+  sözlüğü görev metinlerini çeviremez.
+- **Ne kadar sürer:** uzun bir görev metni oyunun sol üst köşesinde birkaç kare olarak (bir saniyeden az)
+  gösterilir, sonra servisin yanıtı beklenir. Bu sürede klavye eklentinin gizli alıcı kutusundadır;
+  Esc beklemeyi iptal eder.
+- **Yeni dil paketi üretmek:** `python tools/build_quest_packs.py --lang da-DK` paketi
+  `data/quests/locales/<dil>/quests.json` dosyasından `addon/TranslateForever_Quests_<dil>/` altına
+  yazar ve CurseForge ayarını (`.pkgmeta-quests-<dil>`) oluşturur. Büyük görev verisi depoda değildir:
+  önce `python tools/build_quest_data.py` onu kaynaklardan `data/quests/` altına indirip üretir.
+
+### Görev metinleri nereden geliyor
+
+- **Forever Rosetta Stone:** metinlerin çoğu, Raphaël'in (`rphlmr`)
+  [Forever Rosetta Stone](https://github.com/rphlmr/forever-rosetta-stone) projesinde MIT lisansıyla ve
+  açık yeniden dağıtım izniyle paylaştığı yapay zekâ çevirileridir. İsveççe pakette Världen av
+  Krigskraft (MIT) çevirileri de vardır.
+- **PlusWorks Studio:** Türkçede geri kalan **1.122 görev** (1.049 açıklama, 72 başlık, 40 teslim, 1 ilerleme
+  metni), başka hiçbir Türkçe çeviri kullanılmadan doğrudan İngilizce metinden, yapay zekâ destekli
+  olarak Türkçeye çevrildi (MIT). Yer tutucular ve paragraf yapısı otomatik olarak doğrulandı.
+- **Başka lisanslı projeler kullanılmadı:** GPL (WoWLang, ClassicUA, CMaNGOS/VMaNGOS), CC BY-SA
+  (ForeverTR), ticari olmayan kullanım lisansları (Czech Forever, Forever Translated Polish, QuestIT),
+  tüm hakları saklı projeler (QuestieDB, MultiLanguage) ve Wowhead gibi sitelerden hiçbir metin
+  alınmadı. Görevlerin taraf ve bölge bilgisi [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings)
+  projesinden (MIT) gelir.
+- **Lisans metinleri:** kaynakların MIT lisans metinleri her paketin `LICENSES` klasöründedir. Ayrıntılı
+  kaynak ve lisans dökümü: [data/quests/SOURCES_AND_LICENSES.md](data/quests/SOURCES_AND_LICENSES.md).
+  Özgün World of Warcraft metinleri ve ticari markaları Blizzard Entertainment, Inc.'e aittir.
 
 ## Oyun dışında çeviri
 
@@ -381,12 +446,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.6.5.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.6.5.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.6.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.6.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.5.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.6.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -402,13 +467,13 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   tahmin edilebilir.
 - World of Warcraft **Forever** (1.60), **Classic Era** (1.15) ve **Retail** (12.x) istemcilerinde ve
   yalnızca Windows'ta çalışır. Aynı anda yalnızca bir oyun açık olmalı.
-- Oyun penceresinin sol üst köşesi başka bir pencereyle kapatılmamalıdır. HDR açıkken renkler
+- Oyun penceresinin sol üst köşesi başka bir pencereyle (Discord gibi katmanlar da) kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
 - Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli
   alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder.
 - Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
-- Görev çevirisi görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir) ve
-  masaüstü programı gerektirir.
+- Görev çevirisi, görev paketinde ya da görev kütüphanesinde olmayan görevlerde masaüstü
+  programı gerektirir ve görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir).
 - Çeviri oyuna yazılırken pano kısa süre kullanılır; panoda metin varsa geri konur, resim gibi başka
   içerik varsa kaybolur.
 - Oyunun sohbeti eklentilerden gizlediği anlarda (Retail'de zindan, raid, Mythic+ ve PvP sırasında)
@@ -459,5 +524,14 @@ TranslateForever ücretsizdir. İşinize yaradıysa geliştirmeye
 ## Lisans
 
 [MIT](LICENSE) © 2026 PlusWorks Studio
+
+MIT lisansı kodu kapsar: kodu kendi projenizde kullanabilir, değiştirebilir ve dağıtabilirsiniz;
+telif satırını ve lisans metnini korumanız yeterlidir. **TranslateForever adı ve logosu** bu lisansın
+kapsamında değildir, PlusWorks Studio'ya aittir. Değiştirilmiş kopyalar ve çatallar başka bir ad ve
+logo kullanmalı, PlusWorks Studio'nun resmî sürümü gibi sunulmamalıdır.
+
+Çevrimdışı görev veritabanı ve dil paketlerinin ayrıntılı kaynak, çeviri yöntemi ve MIT lisans kopyaları
+[data/quests/SOURCES_AND_LICENSES.md](data/quests/SOURCES_AND_LICENSES.md) ile `data/quests/LICENSES/`
+altındadır.
 
 World of Warcraft ve Blizzard Entertainment, sahiplerinin ticari markalarıdır.

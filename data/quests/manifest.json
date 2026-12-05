@@ -1,0 +1,301 @@
+{
+  "game": "World of Warcraft: Forever",
+  "clientBuild": "1.60.1.71139",
+  "generatedAtUtc": "2026-12-04T23:54:43Z",
+  "totalPlayableQuests": 6898,
+  "excludedUsageStatus": {
+    "test": 5,
+    "notImplemented": 75,
+    "placeholder": 39,
+    "unused": 100,
+    "temporarilyDisabled": 1
+  },
+  "factions": {
+    "horde": 1844,
+    "alliance": 2146,
+    "both": 2308,
+    "unknown": 600
+  },
+  "factionSources": {
+    "AllTheThings/Camelot": 5285,
+    "unclassified": 600,
+    "AreaTable.FactionGroupMask": 20,
+    "AllTheThings/VanillaSOD": 916,
+    "AllTheThings/Vanilla": 77
+  },
+  "locales": {
+    "en-US": {
+      "language": "English (US)",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6883,
+      "fields": {
+        "title": 6879,
+        "objective": 11,
+        "description": 6631,
+        "progress": 3587,
+        "reward": 4627
+      },
+      "missingQuestsVsEnUS": 0
+    },
+    "tr-TR": {
+      "language": "Turkish",
+      "licenseTier": "mit-permissive",
+      "quests": 6886,
+      "fields": {
+        "title": 6886,
+        "objective": 5879,
+        "description": 6644,
+        "progress": 3587,
+        "reward": 4628
+      },
+      "missingQuestsVsEnUS": 0
+    },
+    "zh-CN": {
+      "language": "Chinese (Simplified)",
+      "licenseTier": "mit+blizzard-official",
+      "quests": 6886,
+      "fields": {
+        "title": 6886,
+        "objective": 5892,
+        "description": 6662,
+        "progress": 4346,
+        "reward": 5257
+      },
+      "missingQuestsVsEnUS": 31
+    },
+    "zh-TW": {
+      "language": "Chinese (Traditional)",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6854,
+        "objective": 17,
+        "description": 6634,
+        "progress": 3587,
+        "reward": 4596
+      },
+      "missingQuestsVsEnUS": 65
+    },
+    "de-DE": {
+      "language": "German",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 12,
+        "description": 6633,
+        "progress": 3587,
+        "reward": 4626
+      },
+      "missingQuestsVsEnUS": 34
+    },
+    "es-ES": {
+      "language": "Spanish (Spain)",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6852,
+        "objective": 14,
+        "description": 6634,
+        "progress": 3587,
+        "reward": 4622
+      },
+      "missingQuestsVsEnUS": 41
+    },
+    "es-MX": {
+      "language": "Spanish (Latin America)",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6838,
+        "objective": 16,
+        "description": 6634,
+        "progress": 3587,
+        "reward": 4620
+      },
+      "missingQuestsVsEnUS": 58
+    },
+    "fr-FR": {
+      "language": "French",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6852,
+        "objective": 213,
+        "description": 6633,
+        "progress": 3587,
+        "reward": 4625
+      },
+      "missingQuestsVsEnUS": 38
+    },
+    "it-IT": {
+      "language": "Italian",
+      "licenseTier": "mit-permissive+blizzard-official",
+      "quests": 6855,
+      "fields": {
+        "title": 6837,
+        "objective": 5945,
+        "description": 6644,
+        "progress": 3587,
+        "reward": 4613
+      },
+      "missingQuestsVsEnUS": 64
+    },
+    "ko-KR": {
+      "language": "Korean",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 14,
+        "description": 6639,
+        "progress": 3587,
+        "reward": 4599
+      },
+      "missingQuestsVsEnUS": 61
+    },
+    "pt-BR": {
+      "language": "Portuguese (Brazil)",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6838,
+        "objective": 18,
+        "description": 6634,
+        "progress": 3587,
+        "reward": 4616
+      },
+      "missingQuestsVsEnUS": 62
+    },
+    "ru-RU": {
+      "language": "Russian",
+      "licenseTier": "blizzard-official+mit",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 16,
+        "description": 6634,
+        "progress": 3587,
+        "reward": 4614
+      },
+      "missingQuestsVsEnUS": 47
+    },
+    "da-DK": {
+      "language": "Danish",
+      "licenseTier": "mit-permissive",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 5988,
+        "description": 6644,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 72
+    },
+    "hr-HR": {
+      "language": "Croatian",
+      "licenseTier": "mit-permissive",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 5988,
+        "description": 6644,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 72
+    },
+    "lt-LT": {
+      "language": "Lithuanian",
+      "licenseTier": "mit-permissive",
+      "quests": 6854,
+      "fields": {
+        "title": 6854,
+        "objective": 5983,
+        "description": 6621,
+        "progress": 3587,
+        "reward": 4629
+      },
+      "missingQuestsVsEnUS": 50
+    },
+    "pl-PL": {
+      "language": "Polish",
+      "licenseTier": "mit-permissive",
+      "quests": 6845,
+      "fields": {
+        "title": 6134,
+        "objective": 5526,
+        "description": 6374,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 810
+    },
+    "ro-RO": {
+      "language": "Romanian",
+      "licenseTier": "mit-permissive",
+      "quests": 6853,
+      "fields": {
+        "title": 6853,
+        "objective": 5983,
+        "description": 6623,
+        "progress": 3587,
+        "reward": 4629
+      },
+      "missingQuestsVsEnUS": 48
+    },
+    "sv-SE": {
+      "language": "Swedish",
+      "licenseTier": "mit-permissive",
+      "quests": 6855,
+      "fields": {
+        "title": 6855,
+        "objective": 5988,
+        "description": 6644,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 72
+    },
+    "th-TH": {
+      "language": "Thai",
+      "licenseTier": "mit-permissive",
+      "quests": 6853,
+      "fields": {
+        "title": 6853,
+        "objective": 5983,
+        "description": 6623,
+        "progress": 3587,
+        "reward": 4629
+      },
+      "missingQuestsVsEnUS": 48
+    },
+    "cs-CZ": {
+      "language": "Czech",
+      "licenseTier": "mit-permissive",
+      "quests": 6248,
+      "fields": {
+        "title": 728,
+        "objective": 1089,
+        "description": 3907,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 6212
+    },
+    "uk-UA": {
+      "language": "Ukrainian",
+      "licenseTier": "mit-permissive",
+      "quests": 6406,
+      "fields": {
+        "title": 1385,
+        "objective": 1478,
+        "description": 3894,
+        "progress": 3586,
+        "reward": 4588
+      },
+      "missingQuestsVsEnUS": 5503
+    }
+  }
+}

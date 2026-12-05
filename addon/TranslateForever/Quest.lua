@@ -1,12 +1,17 @@
 -- TranslateForever görev çevirisi: görev penceresine (NPC ile konuşurken) ve görev günlüğüne kendi dilimin
 -- etiketiyle ([TR], [DE]...) küçük bir düğme koyar. Tıklayınca görevin başlığı, metni ve hedefi masaüstü
--- köprüsüne gönderilir; çeviri görev penceresinin yanındaki panelde gösterilir.
+-- köprüsüne gönderilir; çeviri görev penceresindeki yazıların yerine yazılır (parşömen ve başlık yazı
+-- tipi korunur). Yeniden tıklayınca özgün metin geri gelir.
+--
+-- Görev kütüphanesi: çeviriler görev numarasıyla TranslateForeverDB.quests içinde saklanır (hesap
+-- geneli). Başka bir karakterle aynı görev açılınca çeviri köprüye sorulmadan, çevrimdışı gelir.
 --
 -- Oyunlar arasındaki farklar:
 --   Görev penceresi (QuestFrame): üç oyunda da var; açık sayfa QUEST_DETAIL / QUEST_PROGRESS /
---     QUEST_COMPLETE / QUEST_GREETING olaylarından bilinir, metinler oyunun Get...Text işlevlerinden alınır.
---   Görev günlüğü: Classic Era'da QuestLogFrame; WoW Forever ve Retail'de dünya haritasındaki
---     QuestMapFrame.DetailsFrame.
+--     QUEST_COMPLETE / QUEST_GREETING olaylarından bilinir. Metin yazıları QuestInfo* (ayrıntı ve
+--     ödül), QuestProgress* (ilerleme) ve GreetingText (karşılama).
+--   Görev günlüğü: Classic Era'da QuestLogFrame (QuestLogQuest* yazıları); WoW Forever ve Retail'de
+--     dünya haritasındaki QuestMapFrame.DetailsFrame (QuestInfo* yazıları).
 
 local TF = _G.TranslateForever
 local T = TF.T
@@ -18,10 +23,29 @@ local BLUE = { 0.37, 0.71, 0.84 }
 local GOLD, WHITE, GREY = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
 local CACHE_LIMIT = 60
 
-local page = "detail"            -- görev penceresinde açık sayfa
-local panel                      -- çeviri paneli
-local cache, cacheOrder = {}, {} -- "dil|metin" -> çeviri (bu oturum boyunca)
-local buttons = {}
+-- Çeviri oyunun kendi görev yazı tipleriyle (metin: Friz Quadrata, başlık: Morpheus) yazılır. Bu yazı
+-- tiplerinde yalnızca Batı Avrupa harfleri var: Türkçenin ş, ğ, ı, İ harfleri görünüşü en yakın harfle
+-- (s, g, i, I) yazılır. Harfleri böyle yazılamayacak kadar çok eksik olan diller (Lehçe, Çekçe...) açık
+-- lisanslı yazı tipleriyle yazılır (SIL Open Font License, Fonts/OFL.txt): metin Alegreya, başlık
+-- Metamorphous (oyunun gotik başlıklarına yakın).
+local BODY_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Alegreya.ttf"
+local TITLE_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Metamorphous-Regular.ttf"
+local BODY_GROW = 1              -- Alegreya aynı boyda Friz'den küçük görünür
+-- Yazı tiplerinin harflerini içerdiği diller (kendi dilim). Diğerlerinde oyunun yazı tipi bırakılır:
+-- onun alfabe yedekleri (Kiril, Çince...) yazı tipi değiştirilince kaybolur.
+local NO_BODY = { ar = true, fa = true, he = true, hi = true, th = true, zh = true, ja = true, ko = true }
+local TITLE_LANGS = { tr = true, en = true, de = true, fr = true, es = true, pt = true, it = true, pl = true,
+                      nl = true, sv = true, da = true, no = true, fi = true, cs = true, hu = true, hr = true,
+                      id = true, ro = true }
+-- Başlık yazı tipinde olmayan ama görünüşü neredeyse aynı harfle yazılabilen harfler.
+local TITLE_LETTERS = { ro = { ["ț"] = "ţ", ["Ț"] = "Ţ" } }
+-- Oyunun yazı tipi kalan diller: bütün harfleri oyunun yazı tipinde olanlar (boş tablo) ve eksik harfleri
+-- en yakın harfle yazılanlar.
+local GAME_FONT_LETTERS = {
+    tr = { ["ş"] = "s", ["Ş"] = "S", ["ğ"] = "g", ["Ğ"] = "G", ["ı"] = "i", ["İ"] = "I" },
+    en = {}, de = {}, fr = {}, es = {}, pt = {}, it = {}, nl = {}, sv = {}, da = {}, no = {}, fi = {}, id = {},
+}
+local QuestLang                  -- görev çevirisinin dili ("tr", "da"...); aşağıda tanımlanır
 
 local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -30,56 +54,559 @@ local function Call(fn, ...)
     return nil
 end
 
+-- Oyun, eklentiyle gelen bir yazı tipini ilk kullanıldığı anda yükler; o ilk çizimde metin boş görünür.
+-- Yazı tipi girişte ekran dışındaki görünmez bir yazıyla önceden yüklenir. Yüklenemezse (eklenti oyun
+-- açıkken güncellendi, yeni dosyalar için oyun yeniden başlatılmalı) çeviri oyunun yazı tipiyle yazılır.
+local loaded = {}
+for i, file in ipairs({ BODY_FONT, TITLE_FONT }) do
+    local preload = UIParent:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
+    preload:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 50 * i, -50)
+    local ok = Call(preload.SetFont, preload, file, 13, "")
+    local now = Call(preload.GetFont, preload)
+    if ok or (type(now) == "string" and now:lower():find("translateforever", 1, true)) then
+        loaded[file] = true
+        preload:SetText("Aa ŞşĞğİı ÇçÖöÜü")
+    end
+end
+
+-- Rol için kullanılacak yazı tipi, büyütme ve harf değişimleri. Yazı tipi nil ise oyunun yazı tipi kalır
+-- (harf değişimleri yine uygulanır).
+local function FontFor(role)
+    local lang = QuestLang()
+    if GAME_FONT_LETTERS[lang] then return nil, 0, GAME_FONT_LETTERS[lang] end
+    if role == "title" then
+        if TITLE_LANGS[lang] and loaded[TITLE_FONT] then return TITLE_FONT, 0, TITLE_LETTERS[lang] end
+    elseif not NO_BODY[lang] and loaded[BODY_FONT] then
+        return BODY_FONT, BODY_GROW
+    end
+    return nil
+end
+
+local page = "detail"            -- görev penceresinde açık sayfa (olaylardan; paneller görünüyorsa onlardan)
+local panel                      -- not paneli (hata ya da yerine yazılamayan çeviri)
+local cache, cacheOrder = {}, {} -- numarasız metinler (karşılama) için oturum önbelleği: "dil|metin" -> çeviriler
+local buttons = {}
+local applied = {}               -- yerine çeviri yazılan yazı -> { orig, shown, file, size, flags }
+local active = {}                -- çevirisi gösterilen kaynak ("dialog", "map", "log") -> anahtar
+local waiting                    -- köprüden beklenen isteğin anahtarı
+
 local function Plain(s)
     if type(s) ~= "string" then return "" end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", "")
+    s = s:gsub("|A.-|a", ""):gsub("|K.-|k", "")       -- zindan/baskın simgesi gibi süsler çevrilmez
     s = s:gsub("|n", "\n"):gsub("\r", "")
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- Başlık ve paragrafları tek metinde birleştirir (boş olanları atlar).
-local function Join(...)
+-- Metni paragraflara ayırır (boş satırla ayrılmış bölümler).
+local function Paragraphs(s)
     local out = {}
-    for i = 1, select("#", ...) do
-        local part = Plain((select(i, ...)))
-        if part ~= "" then out[#out + 1] = part end
+    s = s:gsub("\r", ""):gsub("\n[ \t]*\n%s*", "\1")
+    for p in s:gmatch("[^\1]+") do
+        p = p:gsub("^%s+", ""):gsub("%s+$", "")
+        if p ~= "" then out[#out + 1] = p end
     end
-    return table.concat(out, "\n\n")
+    return out
 end
 
 local function Shown(frame)
-    return frame and frame.IsShown and frame:IsShown()
+    return frame and frame.IsShown and frame:IsShown() and true or false
 end
 
---------------------------------------------------------------------------------------------
--- Metinler
---------------------------------------------------------------------------------------------
-local function DialogText()
-    local title = Call(GetTitleText)
-    if page == "progress" then return Join(title, Call(GetProgressText)) end
-    if page == "complete" then return Join(title, Call(GetRewardText)) end
-    if page == "greeting" then return Join(Call(GetGreetingText)) end
-    local objective = Plain(Call(GetObjectiveText))
-    return Join(title, Call(GetQuestText), objective ~= "" and (T("Görev hedefi:") .. " " .. objective) or "")
+local function Text(fs)
+    if not fs then return nil end
+    local rec = applied[fs]
+    if rec then return rec.orig end
+    local text = Call(fs.GetText, fs)
+    return type(text) == "string" and text or nil
 end
 
-local function LogText()
-    local title
-    if C_QuestLog and C_QuestLog.GetSelectedQuest then
-        local id = Call(C_QuestLog.GetSelectedQuest)
-        if id and id ~= 0 and C_QuestLog.GetTitleForQuestID then title = Call(C_QuestLog.GetTitleForQuestID, id) end
+local function PlayerName()
+    local name = Call(UnitName, "player")
+    return type(name) == "string" and name or ""
+end
+
+local function PlayerClass()
+    local name = Call(UnitClass, "player")
+    return type(name) == "string" and name or ""
+end
+
+local function PlayerRace()
+    local name = Call(UnitRace, "player")
+    return type(name) == "string" and name or ""
+end
+
+local function PlayerSex()
+    local sex = tonumber(Call(UnitSex, "player"))
+    return sex == 3 and 3 or 2
+end
+
+-- Metindeki adı (bütün sözcük olarak) değiştirir: "Ana" adı "Anadolu"ya dokunmaz.
+local function IsLetter(byte)
+    return byte ~= nil and (byte >= 128 or string.char(byte):match("%w") ~= nil)
+end
+
+local function Swap(s, from, to)
+    if type(from) ~= "string" or from == "" then return s end
+    local out, pos = {}, 1
+    while true do
+        local a, b = s:find(from, pos, true)
+        if not a then break end
+        out[#out + 1] = s:sub(pos, a - 1)
+        if IsLetter(s:byte(a - 1)) or IsLetter(s:byte(b + 1)) then
+            out[#out + 1] = from
+        else
+            out[#out + 1] = to
+        end
+        pos = b + 1
     end
-    if not title and GetQuestLogSelection and GetQuestLogTitle then
-        local index = Call(GetQuestLogSelection)
-        if index and index > 0 then title = Call(GetQuestLogTitle, index) end
+    out[#out + 1] = s:sub(pos)
+    return table.concat(out)
+end
+
+-- Özgün metnin parmak izi (karakter adı ayıklanmış): kütüphanedeki çeviri yalnızca aynı metne yazılır.
+local function Hash(s)
+    s = Swap(s, PlayerName(), "$N")
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    return h
+end
+
+--------------------------------------------------------------------------------------------
+-- Kaynaklar: görev penceresi, harita ayrıntısı, Classic görev günlüğü
+--------------------------------------------------------------------------------------------
+local function FS(name)
+    local fs = _G[name]
+    if type(fs) == "table" and fs.GetText then return fs end
+    return nil
+end
+
+local function DialogApi(role)
+    if role == "title" then return Call(GetTitleText) end
+    if role == "description" then return Call(GetQuestText) end
+    if role == "objective" then return Call(GetObjectiveText) end
+    if role == "progress" then return Call(GetProgressText) end
+    if role == "reward" then return Call(GetRewardText) end
+    if role == "greeting" then return Call(GetGreetingText) end
+end
+
+local function LogApi(role, id)
+    if role == "title" then
+        if id and C_QuestLog and C_QuestLog.GetTitleForQuestID then
+            local title = Call(C_QuestLog.GetTitleForQuestID, id)
+            if title then return title end
+        end
+        local index = tonumber(Call(GetQuestLogSelection))
+        if index and index > 0 then return Call(GetQuestLogTitle, index) end
+        return nil
     end
     local description, objective = Call(GetQuestLogQuestText)
-    objective = Plain(objective)
-    return Join(title, description, objective ~= "" and (T("Görev hedefi:") .. " " .. objective) or "")
+    if role == "description" then return description end
+    if role == "objective" then return objective end
+end
+
+-- Açık sayfa: oyun paneli olayımızdan önce gösterir, bu yüzden önce görünen panele bakılır.
+local function CurrentPage()
+    if Shown(_G.QuestFrameProgressPanel) then return "progress" end
+    if Shown(_G.QuestFrameRewardPanel) then return "complete" end
+    if Shown(_G.QuestFrameGreetingPanel) then return "greeting" end
+    if Shown(_G.QuestFrameDetailPanel) then return "detail" end
+    return page
+end
+
+local function DialogSource()
+    local parts
+    local page = CurrentPage()
+    if page == "progress" then
+        parts = { { "title", "QuestProgressTitleText" }, { "progress", "QuestProgressText" } }
+    elseif page == "complete" then
+        parts = { { "title", "QuestInfoTitleHeader" }, { "reward", "QuestInfoRewardText" } }
+    elseif page == "greeting" then
+        parts = { { "greeting", "GreetingText" } }
+    else
+        parts = { { "title", "QuestInfoTitleHeader" }, { "description", "QuestInfoDescriptionText" },
+                  { "objective", "QuestInfoObjectivesText" } }
+    end
+    local id = page ~= "greeting" and tonumber(Call(GetQuestID)) or nil
+    return { name = "dialog", anchor = QuestFrame, side = "right", id = id ~= 0 and id or nil, parts = parts,
+             api = DialogApi }
+end
+
+local function MapSource()
+    local details = QuestMapFrame and QuestMapFrame.DetailsFrame
+    local id = details and tonumber(details.questID)
+    if not id and C_QuestLog and C_QuestLog.GetSelectedQuest then id = tonumber(Call(C_QuestLog.GetSelectedQuest)) end
+    return { name = "map", anchor = details, side = "map", id = id ~= 0 and id or nil,
+             parts = { { "title", "QuestInfoTitleHeader" }, { "objective", "QuestInfoObjectivesText" },
+                       { "description", "QuestInfoDescriptionText" } },
+             api = function(role) return LogApi(role, id) end }
+end
+
+local function LogSource()
+    local index = tonumber(Call(GetQuestLogSelection))
+    local id
+    if index and index > 0 and GetQuestLogTitle then
+        local ok, _, _, _, _, _, _, _, questID = pcall(GetQuestLogTitle, index)
+        id = ok and tonumber(questID) or nil
+    end
+    return { name = "log", anchor = QuestLogFrame, side = "right", id = id ~= 0 and id or nil,
+             parts = { { "title", "QuestLogQuestTitle" }, { "objective", "QuestLogObjectivesText" },
+                       { "description", "QuestLogQuestDescription" } },
+             api = function(role) return LogApi(role, id) end }
+end
+
+local SOURCES = { dialog = DialogSource, map = MapSource, log = LogSource }
+
+local function OpenSources()
+    local list = {}
+    if Shown(QuestFrame) then list[#list + 1] = "dialog" end
+    if QuestMapFrame and Shown(QuestMapFrame.DetailsFrame) then list[#list + 1] = "map" end
+    if Shown(QuestLogFrame) then list[#list + 1] = "log" end
+    return list
+end
+
+-- Kaynağın çevrilecek parçaları: { rol, yazı, metin, paragraf sayısı }, gönderilecek metin ve anahtar.
+-- inPlace: her parçanın oyunda bir yazısı var, çeviri yerine yazılabilir.
+local function Collect(source)
+    local items, texts, inPlace = {}, {}, true
+    for _, part in ipairs(source.parts) do
+        local fs = FS(part[2])
+        local text = Plain(Text(fs))
+        if text == "" then
+            fs = nil
+            text = Plain(source.api(part[1]))
+        end
+        if text ~= "" then
+            if not fs then inPlace = false end
+            items[#items + 1] = { role = part[1], fs = fs, text = text, count = math.max(1, #Paragraphs(text)) }
+            texts[#texts + 1] = text
+        end
+    end
+    local text = table.concat(texts, "\n\n")
+    return items, text, (source.id or "") .. "|" .. text, inPlace
 end
 
 --------------------------------------------------------------------------------------------
--- Panel
+-- Görev kütüphanesi (kalıcı) ve oturum önbelleği
+--------------------------------------------------------------------------------------------
+local function Library(create)
+    local db = _G.TranslateForeverDB
+    if type(db) ~= "table" then return nil end
+    if create and type(db.quests) ~= "table" then db.quests = {} end
+    local all = db.quests
+    if type(all) ~= "table" then return nil end
+    local lang = QuestLang()
+    if create and type(all[lang]) ~= "table" then all[lang] = {} end
+    return all[lang]
+end
+
+local function Remember(key, value)
+    if not cache[key] then
+        cacheOrder[#cacheOrder + 1] = key
+        if #cacheOrder > CACHE_LIMIT then cache[table.remove(cacheOrder, 1)] = nil end
+    end
+    cache[key] = value
+end
+
+-- Kütüphane kaydı: rol -> çeviri; src[rol] özgün metnin parmak izi; by[rol] çeviren karakter
+-- (metinde karakterin adı geçebilir).
+local function Store(source, items, text, translated)
+    if source.id then
+        local library = Library(true)
+        local entry = library[source.id] or {}
+        if type(entry.src) ~= "table" then entry.src = {} end
+        if type(entry.by) ~= "table" then entry.by = {} end
+        local me = PlayerName()
+        for _, item in ipairs(items) do
+            if translated[item.role] then
+                entry[item.role] = translated[item.role]
+                entry.src[item.role] = Hash(item.text)
+                entry.by[item.role] = me
+            end
+        end
+        entry.who = me
+        library[source.id] = entry
+    end
+    Remember(QuestLang() .. "|" .. text, translated)
+end
+
+-- Çevrimdışı görev paketleri (isteğe bağlı LoadOnDemand alt eklentileri: TranslateForever_Quests_<dil>).
+-- Retail'de (WOW_PROJECT_MAINLINE) eski görev numaraları Cataclysm sonrası değişmiş olabileceği için
+-- Forever/Classic paketleri yalnızca uyumlu istemcilerde kullanılır.
+local PACK_ADDONS = {
+    tr = "TranslateForever_Quests_trTR", ["tr-tr"] = "TranslateForever_Quests_trTR",
+    ["zh-cn"] = "TranslateForever_Quests_zhCN", zh = "TranslateForever_Quests_zhCN",
+    sv = "TranslateForever_Quests_svSE", ["sv-se"] = "TranslateForever_Quests_svSE",
+    it = "TranslateForever_Quests_itIT", ["it-it"] = "TranslateForever_Quests_itIT",
+    da = "TranslateForever_Quests_daDK", ["da-dk"] = "TranslateForever_Quests_daDK",
+    hr = "TranslateForever_Quests_hrHR", ["hr-hr"] = "TranslateForever_Quests_hrHR",
+    lt = "TranslateForever_Quests_ltLT", ["lt-lt"] = "TranslateForever_Quests_ltLT",
+    pl = "TranslateForever_Quests_plPL", ["pl-pl"] = "TranslateForever_Quests_plPL",
+    ro = "TranslateForever_Quests_roRO", ["ro-ro"] = "TranslateForever_Quests_roRO",
+    th = "TranslateForever_Quests_thTH", ["th-th"] = "TranslateForever_Quests_thTH",
+    cs = "TranslateForever_Quests_csCZ", ["cs-cz"] = "TranslateForever_Quests_csCZ",
+    uk = "TranslateForever_Quests_ukUA", ["uk-ua"] = "TranslateForever_Quests_ukUA",
+}
+local packTried = {}
+
+local function IsRetailClient()
+    return type(WOW_PROJECT_ID) == "number" and type(WOW_PROJECT_MAINLINE) == "number"
+        and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+end
+
+-- CurseForge'da ayrı eklenti olarak yayınlanan paketler (dil -> eklenti adındaki dil adı).
+local PACK_NAMES = { tr = "Türkçe", da = "Dansk", sv = "Svenska", hr = "Hrvatski", pl = "Polski", ro = "Română" }
+
+-- Kurulu (ve açık) görev paketlerinin dilleri; eklenti listesi oturum boyunca değişmez.
+local installedPacks
+local function InstalledPacks()
+    if installedPacks then return installedPacks end
+    installedPacks = {}
+    local info = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo
+    if type(info) ~= "function" then return installedPacks end
+    for lang in pairs(PACK_NAMES) do
+        local ok, name, _, _, _, reason = pcall(info, PACK_ADDONS[lang])
+        if ok and name and reason ~= "MISSING" and reason ~= "DISABLED" then
+            installedPacks[#installedPacks + 1] = lang
+        end
+    end
+    table.sort(installedPacks)
+    return installedPacks
+end
+
+-- Görev çevirisinin dili: masaüstü programında seçilen "kendi dilim"; yoksa kurulu tek görev paketinin
+-- dili (masaüstü programı olmayan oyuncu, sözlükte olmayan Danca gibi bir dili de böyle kullanır);
+-- yoksa çevrimdışı sözlük dili.
+local function ActiveLangKey()
+    local db = type(_G.TranslateForeverDB) == "table" and _G.TranslateForeverDB or {}
+    local bridge = not db.offlineAlways and db.bridgeMy
+    if type(bridge) == "string" and bridge ~= "" then return bridge:lower() end
+    local installed = InstalledPacks()
+    if #installed == 1 then return installed[1] end
+    if type(db.offlineMy) == "string" and db.offlineMy ~= "" then return db.offlineMy:lower() end
+    return TF.MyTag():lower()
+end
+
+QuestLang = function() return (ActiveLangKey():match("^%a+") or "tr"):lower() end
+
+local function QuestPack(lang)
+    local key = (type(lang) == "string" and lang ~= "" and lang:lower()) or ActiveLangKey()
+    local short = key:match("^%a+") or key
+    local packs = _G.TranslateForeverQuestPacks
+    local pack = type(packs) == "table" and (packs[key] or packs[short]) or nil
+    if not pack then
+        local addon = PACK_ADDONS[key] or PACK_ADDONS[short]
+        if addon and not packTried[addon] then
+            packTried[addon] = true
+            local loader = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+            if type(loader) == "function" then Call(loader, addon) end
+            packs = _G.TranslateForeverQuestPacks
+            pack = type(packs) == "table" and (packs[key] or packs[short]) or nil
+        end
+    end
+    if type(pack) ~= "table" or type(pack.Get) ~= "function" then return nil end
+    if IsRetailClient() and type(pack.flavors) == "table" and not pack.flavors.retail then return nil end
+    return pack
+end
+
+-- Dilim için yayınlanmış bir görev paketi var ama kurulu değilse, kurulacak eklentinin adı.
+local function MissingPack()
+    local key = ActiveLangKey()
+    local name = PACK_NAMES[key] or PACK_NAMES[key:match("^%a+") or key]
+    if not name or IsRetailClient() or QuestPack() then return nil end
+    return "TranslateQuest Forever " .. (key:match("^%a+") or key):upper()      -- CurseForge'daki adı
+end
+
+local packHinted = false
+local function PackHint()
+    local missing = MissingPack()
+    if missing and not packHinted then
+        packHinted = true
+        TF.Print(T("Görevlerin çoğu masaüstü programı olmadan da çevrilebilir: CurseForge'dan \"%s\" eklentisini kurun."):format(missing))
+    end
+end
+
+local function GsubSafe(s) return (s:gsub("%%", "%%%%")) end
+
+-- Çevrimdışı görev metinlerindeki yer tutucuları ({name}, {class}, {race}, $N, $C, $R, $G...;) doldurur.
+local function ExpandTokens(value)
+    if type(value) ~= "string" then return value end
+    local name, class, race = PlayerName(), PlayerClass(), PlayerRace()
+    local sex = PlayerSex()
+    if name ~= "" then
+        local rep = GsubSafe(name)
+        value = value:gsub("{name}", rep)
+        value = value:gsub("%$[Nn]([^%a])", rep .. "%1"):gsub("%$[Nn]$", rep)
+    end
+    if class ~= "" then
+        local rep = GsubSafe(class)
+        value = value:gsub("{class}", rep)
+        value = value:gsub("%$[Cc]([^%a])", rep .. "%1"):gsub("%$[Cc]$", rep)
+    end
+    if race ~= "" then
+        local rep = GsubSafe(race)
+        value = value:gsub("{race}", rep)
+        value = value:gsub("%$[Rr]([^%a])", rep .. "%1"):gsub("%$[Rr]$", rep)
+    end
+    value = value:gsub("%$[Gg]([^:;]+):([^;]+);", function(male, female)
+        local word = sex == 3 and female or male
+        return (word:gsub("^%s+", ""):gsub("%s+$", ""))   -- "$g efendim : hanımefendi;" boşluklu yazılmış olabilir
+    end)
+    return value
+end
+
+-- Çeviri başka bir karakterle yapıldıysa metindeki adı bu karakterin adıyla değiştirir.
+local function Rename(value, who)
+    local me = PlayerName()
+    if type(who) ~= "string" or who == "" or me == "" or who == me then return value end
+    return Swap(value, who, me)
+end
+
+local function Lookup(source, items, text)
+    local found = cache[QuestLang() .. "|" .. text]
+    if found then return found end
+    local library = source.id and Library(false)
+    local entry = library and library[source.id]
+    if type(entry) == "table" then
+        local out, ok = {}, true
+        for _, item in ipairs(items) do
+            local value = entry[item.role]
+            local src = type(entry.src) == "table" and entry.src[item.role]
+            if type(value) ~= "string" or (src and src ~= Hash(item.text)) then
+                ok = false
+                break
+            end
+            local who = type(entry.by) == "table" and entry.by[item.role] or entry.who
+            out[item.role] = Rename(value, who)
+        end
+        if ok then return out end
+    end
+    local pack = source.id and QuestPack()
+    local packed = pack and pack.Get(source.id)
+    if type(packed) == "table" then
+        local out = {}
+        for _, item in ipairs(items) do
+            local value = packed[item.role]
+            if type(value) ~= "string" or value == "" then return nil end
+            out[item.role] = ExpandTokens(value)
+        end
+        return out
+    end
+    return nil
+end
+
+-- Gelen çeviriyi parçalara böler: paragraf sayısı tutmazsa nil.
+local function Split(items, result)
+    local chunks, total = Paragraphs(result), 0
+    for _, item in ipairs(items) do total = total + item.count end
+    if #chunks ~= total then return nil end
+    local out, i = {}, 1
+    for _, item in ipairs(items) do
+        out[item.role] = table.concat(chunks, "\n\n", i, i + item.count - 1)
+        i = i + item.count
+    end
+    return out
+end
+
+--------------------------------------------------------------------------------------------
+-- Yerinde çeviri
+--------------------------------------------------------------------------------------------
+-- Metin uzayıp kısalınca kaydırma alanları yeniden ölçülür (yoksa metnin sonuna inilemez).
+local SCROLLS = { "QuestLogDetailScrollFrame", "QuestDetailScrollFrame", "QuestRewardScrollFrame",
+                  "QuestProgressScrollFrame", "QuestGreetingScrollFrame" }
+local function Rescroll()
+    for _, name in ipairs(SCROLLS) do
+        local frame = _G[name]
+        if type(frame) == "table" then Call(frame.UpdateScrollChildRect, frame) end
+    end
+    local details = QuestMapFrame and QuestMapFrame.DetailsFrame
+    local scroll = type(details) == "table" and details.ScrollFrame
+    if type(scroll) == "table" then Call(scroll.UpdateScrollChildRect, scroll) end
+end
+
+local function PutBack(fs, rec)
+    if Call(fs.GetText, fs) == rec.shown then fs:SetText(rec.orig) end
+    if not rec.swapped then return end
+    if type(rec.object) == "table" then Call(fs.SetFontObject, fs, rec.object) end   -- alfabe yedekleriyle
+    if type(rec.file) == "string" and tonumber(rec.size) then
+        local file, size = Call(fs.GetFont, fs)
+        if file ~= rec.file or size ~= rec.size then fs:SetFont(rec.file, rec.size, rec.flags or "") end
+    end
+    if rec.color then Call(fs.SetTextColor, fs, rec.color[1], rec.color[2], rec.color[3], rec.color[4]) end
+end
+
+-- Yazıları özgün metnine ve yazı tipine döndürür. Oyun yazıya bu arada yeni metin koyduysa metne
+-- dokunulmaz, yalnızca yazı tipi geri alınır.
+local function Restore(name)
+    local changed = false
+    for fs, rec in pairs(applied) do
+        if not name or rec.source == name then
+            PutBack(fs, rec)
+            applied[fs] = nil
+            changed = true
+        end
+    end
+    for key in pairs(active) do
+        if not name or key == name then active[key] = nil end
+    end
+    if changed then Rescroll() end
+end
+
+local function Apply(source, items, translated, key)
+    Restore(source.name)
+    for _, item in ipairs(items) do
+        local fs, value = item.fs, translated[item.role]
+        if fs and value then
+            -- Harita ve görev penceresi aynı yazıları kullanır: öteki kaynağın çevirisi önce geri alınır,
+            -- yoksa çeviri "özgün metin" diye saklanırdı.
+            local other = applied[fs]
+            if other then
+                PutBack(fs, other)
+                applied[fs] = nil
+                active[other.source] = nil
+            end
+            local orig = Call(fs.GetText, fs)
+            local rec = { source = source.name, orig = orig }
+            local font, grow, letters = FontFor(item.role)
+            local okFont, file, size, flags = pcall(fs.GetFont, fs)
+            if font and not (okFont and type(file) == "string" and tonumber(size)) then font = nil end
+            if letters then
+                for from, to in pairs(letters) do value = value:gsub(from, to) end
+            end
+            if font then
+                local okObject, object = pcall(fs.GetFontObject, fs)
+                local okColor, r, g, b, a = pcall(fs.GetTextColor, fs)
+                rec.file, rec.size, rec.flags, rec.swapped = file, size, flags, true
+                rec.object = okObject and object or nil
+                rec.color = okColor and tonumber(r) and { r, g, b, a } or nil
+                fs:SetFont(font, size + grow, flags or "")
+                if rec.color then Call(fs.SetTextColor, fs, r, g, b, a) end
+            end
+            if item.role == "title" and type(orig) == "string" then     -- zindan/baskın simgesi kalır
+                local deco = orig:match("^(|H.-|h.-|h%s*)") or orig:match("^(|A.-|a%s*)")
+                if deco and deco:find("|A", 1, true) then value = deco .. value end
+            end
+            fs:SetText(value)
+            rec.shown = Call(fs.GetText, fs)
+            applied[fs] = rec
+        end
+    end
+    active[source.name] = key
+    Rescroll()
+    -- Yazı tipi bu anda yükleniyor olabilir: bir an sonra metin yeniden yazılır ki boş kalmasın.
+    C_Timer.After(0.05, TF.Safe(function()
+        for fs, rec in pairs(applied) do
+            if rec.source == source.name and Call(fs.GetText, fs) == rec.shown then
+                fs:SetText("")
+                fs:SetText(rec.shown)
+            end
+        end
+        Rescroll()
+    end))
+end
+
+--------------------------------------------------------------------------------------------
+-- Not paneli: hata iletileri ve yerine yazılamayan çeviriler
 --------------------------------------------------------------------------------------------
 local function Scroll(delta)
     local frame = panel.scroll
@@ -126,18 +653,41 @@ local function BuildPanel()
     panel.hint:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
 end
 
--- Paneli görev penceresinin yanına yerleştirir. side "left": dünya haritasındaki görev ayrıntısında
--- panel haritanın üstüne, ayrıntının soluna açılır; diğerlerinde pencerenin sağına.
+-- Bir kenarın konumu, UIParent ölçüsünde (pencerelerin ölçeği farklı olabilir).
+local function Edge(frame, method)
+    local value = tonumber(Call(frame[method], frame))
+    if not value then return nil end
+    local scale = tonumber(Call(frame.GetEffectiveScale, frame)) or 1
+    local base = tonumber(Call(UIParent.GetEffectiveScale, UIParent)) or 1
+    return value * scale / base
+end
+
+-- Paneli pencerenin dışına, ekranda yer olan tarafa yerleştirir: önce sağa, sığmazsa sola. side "map":
+-- dünya haritasındaki görev ayrıntısı; panel haritanın tamamının dışına açılır, haritayı örtmez. Harita
+-- ekranı kaplıyorsa (iki yanda yer yoksa) ayrıntının soluna, haritanın üstüne açılır.
 local function Place(anchor, side)
     panel:ClearAllPoints()
-    if side == "left" then
+    local outer = anchor
+    if side == "map" and WorldMapFrame and Shown(WorldMapFrame) then outer = WorldMapFrame end
+    local screen = tonumber(Call(UIParent.GetRight, UIParent)) or tonumber(Call(GetScreenWidth)) or 0
+    local right, left = Edge(outer, "GetRight"), Edge(outer, "GetLeft")
+    if right and right + PANEL_WIDTH + 4 <= screen then
+        panel:SetPoint("TOPLEFT", outer, "TOPRIGHT", 2, 0)
+    elseif left and left - PANEL_WIDTH - 4 >= 0 then
+        panel:SetPoint("TOPRIGHT", outer, "TOPLEFT", -2, 0)
+    elseif side == "map" then
         panel:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 0)
     else
         panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, 0)
     end
 end
 
-local function SetBody(text, color, hint)
+local function Note(source, text, color, hint)
+    if not panel then BuildPanel() end
+    Place(source.anchor, source.side)
+    panel.source = source.anchor
+    panel.title:SetText(T("Görev çevirisi") .. "  |cff5fb4d6[" .. QuestLang():upper() .. "]|r")
+    panel:Show()
     panel.text:SetText(text)
     local c = color or WHITE
     panel.text:SetTextColor(c[1], c[2], c[3])
@@ -148,152 +698,247 @@ local function SetBody(text, color, hint)
     panel.hint:SetText(hint or (overflow and T("Fare tekerleğiyle kaydırın.") or ""))
 end
 
-local function Remember(key, value)
-    if not cache[key] then
-        cacheOrder[#cacheOrder + 1] = key
-        if #cacheOrder > CACHE_LIMIT then cache[table.remove(cacheOrder, 1)] = nil end
-    end
-    cache[key] = value
+local function HideNote()
+    if panel then panel:Hide() end
 end
 
 --------------------------------------------------------------------------------------------
--- Çeviri
+-- Düğmeler ve çeviri
 --------------------------------------------------------------------------------------------
-local function Translate(anchor, side, text)
-    if not panel then BuildPanel() end
-    Place(anchor, side)
-    panel.source = anchor
-    panel.title:SetText(T("Görev çevirisi") .. "  |cff5fb4d6[" .. TF.MyTag() .. "]|r")
-    panel:Show()
-    if text == "" then
-        SetBody(T("Çevrilecek görev metni bulunamadı. Görev penceresini ya da günlükte bir görevi açın."), GREY)
-        return
+-- Görev çevirisi kendiliğinden açık: paketteki ve daha önce çevrilmiş görevler açılır açılmaz çevrili
+-- gösterilir. Düğmeyle özgün metne dönülünce kapanır, yeniden tıklayınca açılır (DB.questAuto).
+local function On()
+    local db = _G.TranslateForeverDB
+    return type(db) == "table" and db.questAuto ~= false
+end
+
+local function SetOn(value)
+    local db = _G.TranslateForeverDB
+    if type(db) ~= "table" then return end
+    db.questOn = nil                                     -- önceki sürümün ayarı (varsayılan kapalıydı)
+    if TF.SetSetting then TF.SetSetting("questAuto", value) else db.questAuto = value end
+end
+
+local function UpdateButtons()
+    for _, button in ipairs(buttons) do
+        if waiting and waiting.source == button.source then
+            button.label:SetText("[...]")
+        else
+            button.label:SetText("[" .. QuestLang():upper() .. "]")
+        end
+        local c = active[button.source] and GOLD or BLUE
+        button.label:SetTextColor(c[1], c[2], c[3])
     end
-    local key = TF.MyTag() .. "|" .. text
-    if cache[key] then
-        SetBody(cache[key])
-        return
+end
+
+-- Kütüphanede ya da önbellekte çevirisi varsa yerine yazar.
+local function FromLibrary(source)
+    local items, text, key, inPlace = Collect(source)
+    if text == "" or not inPlace then return false end
+    local translated = Lookup(source, items, text)
+    if not translated then return false end
+    Apply(source, items, translated, key)
+    return true
+end
+
+-- Açık görev yazıları değişti (yeni görev, yeni sayfa): eski çeviri kalkar; görev çevirisi açıksa
+-- kütüphanede bulunan görevler kendiliğinden çevrilir.
+local function Refresh()
+    Restore()
+    if On() then
+        for _, name in ipairs(OpenSources()) do FromLibrary(SOURCES[name]()) end
     end
-    SetBody(T("Çevriliyor..."), GREY, T("Masaüstü programı çeviriyor; birkaç saniye sürebilir."))
-    panel.waiting = key
+    UpdateButtons()
+end
+
+local pending = false
+local function RefreshSoon()
+    if pending then return end
+    pending = true
+    C_Timer.After(0, TF.Safe(function()
+        pending = false
+        Refresh()
+    end))
+end
+
+local function Request(source, items, text, key, inPlace)
+    waiting = { key = key, source = source.name }
+    if inPlace then
+        HideNote()
+    else
+        Note(source, T("Çevriliyor..."), GREY, T("Masaüstü programı çeviriyor; birkaç saniye sürebilir."))
+    end
+    UpdateButtons()
     local ok, reason, code = TF.Request("quest", T("[görev]"), text, function(result, why)
-        if panel.waiting ~= key then return end          -- bu arada başka bir görev açıldı
-        panel.waiting = nil
+        if not waiting or waiting.key ~= key then return end    -- bu arada başka bir görev açıldı
+        waiting = nil
         if result and result ~= "" then
             result = TF.Escape(result):gsub("%s*<br>%s*", "\n")
-            Remember(key, result)
-            SetBody(result)
+            local translated = Split(items, result)
+            if translated then Store(source, items, text, translated) end
+            local now = SOURCES[source.name]()
+            local nowItems, _, nowKey, nowInPlace = Collect(now)
+            if translated and nowInPlace and nowKey == key and Shown(now.anchor) then
+                HideNote()
+                Apply(now, nowItems, translated, key)
+            elseif nowKey == key then
+                Note(source, result)                     -- yerine yazılamadı: panelde göster
+            end
         elseif why == "nobridge" then
-            SetBody(T("Masaüstü programı yanıt vermedi. Görev çevirisi için bilgisayarda TranslateForever.exe (1.6.5 ya da daha yeni) çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli."), GREY)
+            Note(source, T("Masaüstü programı yanıt vermedi. Görev çevirisi için bilgisayarda TranslateForever.exe (1.6.5 ya da daha yeni) çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli."), GREY)
         else
-            SetBody(T("Çeviri gelmedi. Yeniden denemek için görev penceresindeki dil düğmesine tıklayın."), GREY)
+            Note(source, T("Çeviri gelmedi. Yeniden denemek için görev penceresindeki dil düğmesine tıklayın."), GREY)
         end
+        UpdateButtons()
     end)
     if not ok then
-        panel.waiting = nil
+        waiting = nil
         if code == "down" then
-            SetBody(T("Masaüstü programı az önce yanıt vermedi; biraz sonra yeniden deneyin. Görev çevirisi için TranslateForever.exe çalışıyor olmalı."), GREY)
+            Note(source, T("Masaüstü programı az önce yanıt vermedi; biraz sonra yeniden deneyin. Görev çevirisi için TranslateForever.exe çalışıyor olmalı."), GREY)
         else
-            SetBody(T("Şu an çevrilemiyor: ") .. tostring(reason) .. ".", GREY)
+            Note(source, T("Şu an çevrilemiyor: ") .. tostring(reason) .. ".", GREY)
         end
+        UpdateButtons()
     end
 end
 
--- /tf görev: açık olan görev penceresini ya da günlükte seçili görevi çevirir.
+-- Düğme: çeviri gösteriliyorsa özgün metne döner; değilse kütüphaneden ya da köprüden çevirir.
+local function Toggle(name)
+    local source = SOURCES[name]()
+    if active[name] then
+        SetOn(false)
+        Restore(name)
+        HideNote()
+        UpdateButtons()
+        return
+    end
+    local items, text, key, inPlace = Collect(source)
+    if text == "" then
+        Note(source, T("Çevrilecek görev metni bulunamadı. Görev penceresini ya da günlükte bir görevi açın."), GREY)
+        return
+    end
+    SetOn(true)
+    local translated = Lookup(source, items, text)
+    if translated and inPlace then
+        HideNote()
+        Apply(source, items, translated, key)
+        UpdateButtons()
+    elseif translated then
+        local parts = {}
+        for _, item in ipairs(items) do parts[#parts + 1] = translated[item.role] end
+        Note(source, table.concat(parts, "\n\n"))
+    elseif not (waiting and waiting.key == key) then
+        PackHint()                                       -- paket kurulu olsaydı köprüye gerek kalmazdı
+        Request(source, items, text, key, inPlace)
+    end
+end
+
+-- /tf görev: açık olan görev penceresini ya da günlükte seçili görevi çevirir (ya da özgün metne döner).
 function TF.TranslateQuest()
-    if Shown(QuestFrame) then
-        Translate(QuestFrame, "right", DialogText())
-    elseif QuestMapFrame and Shown(QuestMapFrame.DetailsFrame) then
-        Translate(QuestMapFrame.DetailsFrame, "left", LogText())
-    elseif Shown(QuestLogFrame) then
-        Translate(QuestLogFrame, "right", LogText())
+    local name = OpenSources()[1]
+    if name then
+        Toggle(name)
     else
         TF.Print(T("Açık bir görev yok: önce bir NPC'nin görev penceresini ya da görev günlüğünü açın."))
     end
 end
 
---------------------------------------------------------------------------------------------
--- Düğmeler
---------------------------------------------------------------------------------------------
-local function TagButton(parent, getText, side)
+local function TagButton(parent, name)
     local button = CreateFrame("Button", nil, parent)
+    button.source = name
     button:SetSize(40, 20)
     button:SetFrameLevel((tonumber(parent.GetFrameLevel and parent:GetFrameLevel()) or 1) + 10)
     button.label = ui.Label(button, "[TR]", 14, BLUE)
     button.label:SetPoint("CENTER", 0, 0)
-    button:SetScript("OnShow", function(self) self.label:SetText("[" .. TF.MyTag() .. "]") end)
+    button:SetScript("OnShow", function() UpdateButtons() end)
     button:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
-    button:SetScript("OnLeave", function(self) self.label:SetTextColor(BLUE[1], BLUE[2], BLUE[3]) end)
-    button:SetScript("OnClick", TF.Safe(function() Translate(parent, side, getText()) end))
+    button:SetScript("OnLeave", function() UpdateButtons() end)
+    button:SetScript("OnClick", TF.Safe(function() Toggle(name) end))
     ui.AddTip(button, function()
-        return { T("Görevi çevir"), T("Görevin metnini masaüstü programıyla kendi dilinize çevirir."),
-                 T("Çeviri görev penceresinin yanında açılır.") }
+        if active[name] then
+            return { T("Özgün metin"), T("Görevin özgün metnine döner.") }
+        end
+        local tip = { T("Görevi çevir"), T("Görevin metnini kendi dilinize çevirip penceredeki yazının yerine koyar."),
+                      T("Çevrilen görevler saklanır: başka karakterle aynı görev çevrimdışı çevrilir.") }
+        local missing = MissingPack()
+        if missing then
+            tip[#tip + 1] = "|cff5fb4d6" .. T("Masaüstü programı olmadan çeviri için CurseForge'dan \"%s\" eklentisini kurun."):format(missing) .. "|r"
+        end
+        return tip
     end)
     buttons[#buttons + 1] = button
     return button
 end
 
--- Kaynak pencere kapanınca ya da başka bir göreve geçilince panel kapanır.
-local function FollowSource(frame)
+-- Kaynak pencere kapanınca çeviri geri alınır ve not paneli kapanır.
+local function FollowSource(frame, name)
     if frame and frame.HookScript then
         frame:HookScript("OnHide", function()
-            if panel and panel.source == frame then
-                panel.waiting = nil
-                panel:Hide()
-            end
+            Restore(name)
+            if waiting and waiting.source == name then waiting = nil end
+            if panel and panel.source == frame then panel:Hide() end
+            UpdateButtons()
         end)
     end
+end
+
+local function HookShow(frame)
+    if frame and frame.HookScript then frame:HookScript("OnShow", function() RefreshSoon() end) end
 end
 
 local attached = {}
 local function Attach()
     if QuestFrame and not attached.dialog then
         attached.dialog = true
-        local button = TagButton(QuestFrame, DialogText, "right")
+        local button = TagButton(QuestFrame, "dialog")
         local close = QuestFrame.CloseButton or _G.QuestFrameCloseButton
         if close then
             button:SetPoint("RIGHT", close, "LEFT", -2, 0)
         else
             button:SetPoint("TOPRIGHT", QuestFrame, "TOPRIGHT", -40, -8)
         end
-        FollowSource(QuestFrame)
+        FollowSource(QuestFrame, "dialog")
+        for _, panelName in ipairs({ "QuestFrameDetailPanel", "QuestFrameProgressPanel", "QuestFrameRewardPanel",
+                                     "QuestFrameGreetingPanel" }) do
+            HookShow(_G[panelName])                       -- sayfa metni oyunca yazıldıktan sonra
+        end
     end
     if QuestMapFrame and QuestMapFrame.DetailsFrame and not attached.map then
         attached.map = true
         local details = QuestMapFrame.DetailsFrame
-        local button = TagButton(details, LogText, "left")
+        local button = TagButton(details, "map")
         if details.BackFrame then
             button:SetPoint("RIGHT", details.BackFrame, "RIGHT", -10, 4)
         else
             button:SetPoint("TOPRIGHT", details, "TOPRIGHT", -10, -10)
         end
-        FollowSource(details)
+        FollowSource(details, "map")
     end
     if QuestLogFrame and not attached.log then
         attached.log = true
-        local button = TagButton(QuestLogFrame, LogText, "right")
+        local button = TagButton(QuestLogFrame, "log")
         local close = QuestLogFrame.CloseButton or _G.QuestLogFrameCloseButton
         if close then
             button:SetPoint("RIGHT", close, "LEFT", -2, 0)
         else
             button:SetPoint("TOPRIGHT", QuestLogFrame, "TOPRIGHT", -40, -8)
         end
-        FollowSource(QuestLogFrame)
+        FollowSource(QuestLogFrame, "log")
     end
 end
 
--- Günlükte başka bir görev seçilince eski çeviri kapanır.
-local function HookSelection()
-    local function Closer()
-        if panel and panel:IsShown() and panel.source ~= QuestFrame then
-            panel.waiting = nil
-            panel:Hide()
-        end
-    end
-    for _, name in ipairs({ "QuestLog_SetSelection", "QuestMapFrame_ShowQuestDetails" }) do
+-- Oyun görev yazılarını yeniden doldurunca (başka görev seçildi, sayfa yenilendi) çeviri tazelenir.
+-- Yazılar oyunun kendi işleyişinin içinde değil, bir sonraki karede değiştirilir (taint ve aynı
+-- tıklamada defalarca çalışma olmasın). Karşılama sayfası OnShow olmadan da yeniden doldurulur.
+local function HookDisplay()
+    for _, name in ipairs({ "QuestInfo_Display", "QuestLog_UpdateQuestDetails", "QuestMapFrame_ShowQuestDetails",
+                            "QuestFrameGreetingPanel_OnShow" }) do
         if type(_G[name]) == "function" and not attached[name] then
             attached[name] = true
-            hooksecurefunc(name, Closer)
+            hooksecurefunc(name, function()
+                if panel and panel:IsShown() and panel.source ~= QuestFrame then panel:Hide() end
+                RefreshSoon()
+            end)
         end
     end
 end
@@ -309,18 +954,86 @@ end
 events:SetScript("OnEvent", TF.Safe(function(_, event)
     if PAGES[event] then
         page = PAGES[event]
-        if panel and panel.source == QuestFrame then     -- yeni sayfa: eski çeviri kapanır
-            panel.waiting = nil
-            panel:Hide()
-        end
-        for _, button in ipairs(buttons) do button.label:SetText("[" .. TF.MyTag() .. "]") end
+        if panel and panel.source == QuestFrame then panel:Hide() end   -- yeni sayfa: eski not kapanır
+        if waiting and waiting.source == "dialog" then waiting = nil end
+        RefreshSoon()                                   -- oyun sayfanın metnini yazdıktan sonra
     elseif event == "QUEST_FINISHED" then
+        Restore("dialog")
         if panel and panel.source == QuestFrame then panel:Hide() end
+        UpdateButtons()
     else                                                 -- giriş ya da harita gibi sonradan yüklenen arayüz
         Attach()
-        HookSelection()
+        HookDisplay()
     end
 end))
 
+-- Ayarlar sayfasında "Görevleri kendiliğinden çevir" değişince açık görev hemen çevrilir ya da özgün
+-- metnine döner.
+local lastOn
+TF.On("settings", function()
+    local now = On()
+    if now ~= lastOn then
+        lastOn = now
+        RefreshSoon()
+    end
+end)
+
+-- Ayarlar sayfasının "Görevler" bölümü için durum. load: kurulu paket henüz yüklenmediyse yüklenir
+-- (görev açılınca zaten yüklenecek olan paket; sayısı ve sürümü ancak yüklenince bilinir).
+function TF.QuestStatus(load)
+    local db = type(_G.TranslateForeverDB) == "table" and _G.TranslateForeverDB or {}
+    local key = ActiveLangKey()
+    local lang = QuestLang()
+    local status = { lang = lang, auto = On(), retail = IsRetailClient(), installed = InstalledPacks() }
+    local bridge = not db.offlineAlways and db.bridgeMy
+    if type(bridge) == "string" and bridge ~= "" then
+        status.from = "bridge"
+    elseif #status.installed == 1 then
+        status.from = "pack"
+    else
+        status.from = "offline"
+    end
+    status.name = PACK_NAMES[lang] or TF.LanguageName(lang)
+    if PACK_NAMES[lang] then status.packName = "TranslateQuest Forever " .. lang:upper() end
+    for _, code in ipairs(status.installed) do
+        if code == lang then status.packInstalled = true end
+    end
+    local packs = _G.TranslateForeverQuestPacks
+    local pack = type(packs) == "table" and (packs[key] or packs[lang]) or nil
+    if not pack and load and status.packInstalled then pack = QuestPack() end
+    if type(pack) == "table" then
+        status.count, status.build = tonumber(pack.count), pack.build
+    end
+    -- yazı tipi: oyunun kendisi (eksik harfler en yakın harfle) ya da açık lisanslı yazı tipi
+    local letters = GAME_FONT_LETTERS[lang]
+    if letters then
+        status.font = next(letters) and "game-letters" or "game"
+    elseif NO_BODY[lang] then
+        status.font = "game"
+    else
+        status.font = "open"
+    end
+    local library = type(db.quests) == "table" and db.quests[lang]
+    local count = 0
+    if type(library) == "table" then
+        for _ in pairs(library) do count = count + 1 end
+    end
+    status.library = count
+    return status
+end
+
+-- Görev kütüphanesinden bu dildeki kayıtlı çevirileri siler (paketteki çeviriler kalır).
+function TF.ClearQuestLibrary()
+    local db = _G.TranslateForeverDB
+    local removed = TF.QuestStatus().library
+    if type(db) == "table" and type(db.quests) == "table" then db.quests[QuestLang()] = nil end
+    for k in pairs(cache) do cache[k] = nil end
+    for i = #cacheOrder, 1, -1 do cacheOrder[i] = nil end
+    Refresh()
+    return removed
+end
+
 TF.QuestPanel = function() return panel end              -- testler için
 TF.QuestButtons = buttons
+TF.QuestRefresh = Refresh
+TF.QuestPack = QuestPack

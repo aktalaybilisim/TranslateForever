@@ -1,5 +1,8 @@
 """Oyun penceresinin sol üst köşesindeki piksel karesini ekrandan okur ve çözer.
 
+İki biçim okunur: eski büyük kare (64 sütun, 4 piksellik hücreler) ve ince şerit (pencerenin en üst
+kenarı boyunca tüm genişlikte, 2 piksellik hücreler, en çok 2 satır). İçerik ve sağlama aynıdır.
+
 Protokol addon/TranslateForever/Core.lua ile birebir aynı olmalı. Oyunun belleği okunmaz,
 oyuna hiçbir girdi gönderilmez; yalnızca ekranın küçük bir bölgesi kopyalanır.
 """
@@ -18,6 +21,9 @@ LOCATOR = (7, 0, 4, 2, 1, 0, 7, 0)
 HEADER_BYTES, CRC_BYTES = 4, 2
 MAX_PAYLOAD = (COLS * MAX_ROWS - len(LOCATOR)) * 3 // 8 - HEADER_BYTES - CRC_BYTES
 WIDTH, HEIGHT = COLS * CELL, MAX_ROWS * CELL
+STRIP_CELL, STRIP_ROWS = 2, 2
+STRIP_ROW_CELLS = COLS * MAX_ROWS          # tek satırda bütün kare: 2048 pikselden geniş pencerelerde
+STRIP_WIDTH, STRIP_HEIGHT = STRIP_ROW_CELLS * STRIP_CELL + 2, STRIP_ROWS * STRIP_CELL + 2   # 1 piksel kayma payı
 KIND_INCOMING, KIND_OUTGOING, KIND_PING, KIND_OUTGOING_AUTO, KIND_REQUEST, KIND_APP_TOGGLE, KIND_TYPE = range(1, 8)
 KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin parçası (görev çevirisi)
 KINDS = tuple(range(1, 9))
@@ -31,16 +37,48 @@ class Frame:
     kind: int
     seq: int
     text: str
+    strip: bool = False      # ince şeritten okundu (eklenti yeni: yanıtta ":s" ile bildirilir)
+
+
+def _pixel(pixels, width: int, x: int, y: int) -> int:
+    o = (y * width + x) * 4
+    return ((pixels[o + 2] > 127) << 2) | ((pixels[o + 1] > 127) << 1) | (pixels[o] > 127)
 
 
 def decode(pixels) -> Frame | None:
-    """pixels: WIDTH x HEIGHT, yukarıdan aşağı BGRA bayt dizisi."""
+    """Büyük kare. pixels: WIDTH x HEIGHT, yukarıdan aşağı BGRA bayt dizisi."""
 
     def symbol(index: int) -> int:
         col, row = index % COLS, index // COLS
-        o = ((row * CELL + CELL // 2) * WIDTH + col * CELL + CELL // 2) * 4
-        return ((pixels[o + 2] > 127) << 2) | ((pixels[o + 1] > 127) << 1) | (pixels[o] > 127)
+        return _pixel(pixels, WIDTH, col * CELL + CELL // 2, row * CELL + CELL // 2)
 
+    return _decode(symbol, COLS * MAX_ROWS)
+
+
+def decode_strip(pixels, client_width: int = 0) -> Frame | None:
+    """İnce şerit. pixels: STRIP_WIDTH x STRIP_HEIGHT. Şerit pencerenin tüm genişliğindedir: kare tek
+    satıra sığıyorsa sütun sayısı önemsizdir; sığmıyorsa (dar pencere) sütun sayısı pencere genişliğinin
+    yarısıdır. Şerit bir piksel kaymış olsa da okunur."""
+    layouts = [STRIP_ROW_CELLS]
+    base = client_width // STRIP_CELL
+    for cols in (base, base - 1, base + 1, 512):
+        if 0 < cols < STRIP_ROW_CELLS and cols not in layouts:
+            layouts.append(cols)
+    for cols in layouts:
+        rows = 1 if cols >= STRIP_ROW_CELLS else STRIP_ROWS
+        for oy in (0, 1):
+            for ox in (0, 1):
+                def symbol(index: int, ox=ox, oy=oy, cols=cols) -> int:
+                    col, row = index % cols, index // cols
+                    return _pixel(pixels, STRIP_WIDTH, ox + col * STRIP_CELL, oy + row * STRIP_CELL)
+
+                frame = _decode(symbol, cols * rows)
+                if frame:
+                    return Frame(frame.kind, frame.seq, frame.text, True)
+    return None
+
+
+def _decode(symbol, cells: int) -> Frame | None:
     for i, expected in enumerate(LOCATOR):
         if symbol(i) != expected:
             return None
@@ -55,6 +93,8 @@ def decode(pixels) -> Frame | None:
     head = read(HEADER_BYTES)
     kind, seq, length = head[0], head[1], int.from_bytes(head[2:4], "big")
     if kind not in KINDS or length > MAX_PAYLOAD:
+        return None
+    if len(LOCATOR) + -(-(HEADER_BYTES + length + CRC_BYTES) * 8 // 3) > cells:
         return None
     body = read(HEADER_BYTES + length + CRC_BYTES)
     if binascii.crc_hqx(body[:-CRC_BYTES], 0xFFFF) != int.from_bytes(body[-CRC_BYTES:], "big"):
@@ -192,6 +232,13 @@ def find_game_window(title: str = "World of Warcraft") -> int | None:
     user32.EnumWindows(WNDENUMPROC(visit), 0)
     found = by_title or by_exe
     return max(found)[1] if found else None
+
+
+def client_width(hwnd: int) -> int:
+    rect = wintypes.RECT()
+    if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
+        return 0
+    return rect.right - rect.left
 
 
 def client_origin(hwnd: int) -> tuple[int, int]:
@@ -365,6 +412,7 @@ class BridgeReader(threading.Thread):
 
     def run(self) -> None:
         capture = Capture()
+        strip = Capture(STRIP_WIDTH, STRIP_HEIGHT)
         last_search = 0.0
         last_key = None
         misses = 0
@@ -379,16 +427,21 @@ class BridgeReader(threading.Thread):
                     self.on_status(reported)
             frame = None
             if self.hwnd and not user32.IsIconic(self.hwnd):
-                pixels = capture.grab(*client_origin(self.hwnd))
+                origin = client_origin(self.hwnd)
+                pixels = strip.grab(*origin)
                 if pixels is not None:
-                    frame = decode(pixels)
+                    frame = decode_strip(pixels, client_width(self.hwnd))
+                if frame is None:
+                    pixels = capture.grab(*origin)
+                    if pixels is not None:
+                        frame = decode(pixels)
             if frame is None:
                 misses += 1
                 if misses >= MISSES_TO_RESET:
                     last_key = None
             else:
                 misses = 0
-                key = (frame.kind, frame.seq, frame.text)
+                key = (frame.kind, frame.seq, frame.text)      # şerit ve ardından gelen büyük kare aynıdır
                 if key != last_key:
                     last_key = key
                     self.on_frame(frame)

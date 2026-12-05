@@ -79,6 +79,9 @@ EN["Çevrimdışı çeviri: "] = "Offline translation: "
 EN["Kullanım: |cffffffff/tf offline tr en|r  (diller: en, tr, de, fr, es, it, pt, ru)"] =
     "Usage: |cffffffff/tf offline tr en|r  (languages: en, tr, de, fr, es, it, pt, ru)"
 EN["Her zaman çevrimdışı çevir"] = "Always translate offline"
+EN["Görevleri kendiliğinden çevir"] = "Translate quests automatically"
+EN["Açık: paketteki ve daha önce çevrilmiş görevler açılınca çevrili görünür. Kapalı: görevler özgün metniyle açılır; görev penceresindeki dil düğmesiyle istediğinizi çevirebilirsiniz."] =
+    "On: quests in your quest pack and quests already translated open translated. Off: quests open with their original text; translate the ones you want with the language button in the quest window."
 EN["Her zaman çevrimdışı çevir (masaüstü programı olmadan)"] = "Always translate offline (without the desktop program)"
 EN["Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır."] =
     "When on, the dictionary built into the addon translates (8 languages, game phrases). When off, it is used only if the desktop program does not answer."
@@ -249,8 +252,57 @@ EN["Şu an çeviri alınamıyor ("] = "Translation is unavailable right now ("
 EN["Soldaki yazıyı oyun diline çevirip mesaj kutusuna yazar."] = "Translates the label on the left into the game language and fills the message box."
 EN["Yukarı taşı"] = "Move up"
 EN["Aşağı taşı"] = "Move down"
-EN["Sohbet çevirisi. Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"] =
-    "Chat translation. Window: /tf  ·  Wheel: /tf wheel  ·  This page: /tf settings"
+EN["Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"] = "Window: /tf  ·  Wheel: /tf wheel  ·  This page: /tf settings"
+-- Ayar sayfasının sekmeleri ve bölümleri
+EN["Sohbet"] = "Chat"
+EN["Görevler"] = "Quests"
+EN["Sohbet çevirisi"] = "Chat translation"
+EN["Sohbet düğmeleri ve yazı"] = "Chat buttons and text"
+EN["Masaüstü programı yanıt vermezse ya da \"Her zaman çevrimdışı\" açıkken"] =
+    "When the desktop program does not answer, or when \"Always translate offline\" is on"
+EN["Masaüstü programı"] = "Desktop program"
+EN["Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."] =
+    "The desktop program (TranslateForever.exe) translates chat and quests that are not in a pack. Its window must not cover the top-left corner of the game."
+EN["Açıkken paketteki ve daha önce çevrilmiş görevler, görev penceresi açılır açılmaz kendi dilinizde görünür. Görev penceresindeki mavi dil düğmesi açık görevi çevirir ya da özgün metne döndürür."] =
+    "When on, quests in your pack and quests translated before show in your language as soon as the quest window opens. The blue language button on the quest window translates the open quest or shows its original text."
+EN["Görev paketi"] = "Quest pack"
+EN["Masaüstü programı olmadan çeviri"] = "Translation without the desktop program"
+EN["Görev dili: "] = "Quest language: "
+EN["masaüstü programındaki \"Benim dilim\""] = "\"My language\" in the desktop program"
+EN["kurulu tek görev paketi"] = "the only quest pack installed"
+EN["çevrimdışı sözlükteki \"Benim dilim\""] = "\"My language\" of the offline dictionary"
+EN["Retail'de görev paketleri kullanılmaz; görevler masaüstü programıyla çevrilir."] =
+    "Quest packs are not used on Retail; quests are translated by the desktop program."
+EN["Kurulu: "] = "Installed: "
+EN[" görev"] = " quests"
+EN["Kurulu değil: CurseForge'dan \"%s\" eklentisini kurun; görevlerin çoğu masaüstü programı olmadan çevrilir."] =
+    "Not installed: install the \"%s\" addon from CurseForge; most quests are then translated without the desktop program."
+EN["Bu dil için görev paketi yok; görevler masaüstü programıyla çevrilir."] =
+    "There is no quest pack for this language; quests are translated by the desktop program."
+EN["Kurulu görev paketleri: "] = "Installed quest packs: "
+EN["  (hangisinin kullanılacağını görev dili belirler)"] = "  (the quest language decides which one is used)"
+EN["Yazı tipi: oyunun kendi yazı tipi; yazı tipinde olmayan harfler en yakın harfle yazılır (ş, ğ, ı: s, g, i)."] =
+    "Font: the game's own font; letters the font does not have are written with the closest letter."
+EN["Yazı tipi: oyunun kendi yazı tipi."] = "Font: the game's own font."
+EN["Yazı tipi: dilin bütün harflerini içeren açık lisanslı yazı tipi (Alegreya, Metamorphous)."] =
+    "Font: an open-licensed font with every letter of the language (Alegreya, Metamorphous)."
+EN["Görev kütüphanesi"] = "Quest library"
+EN["Görevleri çevir"] = "Translate quests"
+EN["Açık: paketteki ve daha önce çevrilmiş görevler çevrili açılır."] = "On: quests in your pack and quests translated before open translated."
+EN["Kapalı: görevler özgün metniyle açılır; görev penceresindeki dil düğmesi çevirir."] =
+    "Off: quests open with their original text; the language button on the quest window translates them."
+EN["Görev ayarları"] = "Quest settings"
+EN["Görev paketinin durumu, yazı tipi ve görev kütüphanesi."] = "Your quest pack, the font and the quest library."
+EN["Masaüstü programıyla çevrilen görevler burada saklanır (hesap geneli): aynı görev başka bir karakterle açılınca yeniden çevrilmez, hemen gelir."] =
+    "Quests translated by the desktop program are kept here (account-wide): the same quest on another character is not translated again, it shows at once."
+EN["Bu dilde kayıtlı: "] = "Saved in this language: "
+EN["Kütüphaneyi temizle"] = "Clear the library"
+EN["Emin misiniz? Yine tıklayın"] = "Sure? Click again"
+EN["Görev kütüphanesi temizlendi: "] = "Quest library cleared: "
+EN[" görev silindi. Paketteki çeviriler duruyor."] = " quests removed. The translations in your quest pack stay."
+EN["Bu dildeki kayıtlı görev çevirilerini siler."] = "Removes the saved quest translations in this language."
+EN["Görev paketindeki çeviriler silinmez."] = "The translations in the quest pack are not removed."
+EN["Silmek için iki kez tıklayın."] = "Click twice to remove."
 EN["Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirir. Açık: tam tersi."] = "Off: Enter sends as typed, Shift+Enter translates. On: the other way round."
 EN["Gelen mesajlara dil bağlantısı ekle"] = "Language link on incoming messages"
 EN["Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır."] = "Clicking the link writes the message's translation into chat."
@@ -277,7 +329,6 @@ EN["Yazıyı kendi dilinizde girin, sonra satırdaki Çevir ile oyun dilindeki k
 EN["Ayar sayfası: Esc > Options > AddOns > TranslateForever"] = "Settings page: Esc > Options > AddOns > TranslateForever"
 
 -- Görev çevirisi (Quest.lua)
-EN["Görev hedefi:"] = "Objective:"
 EN["Fare tekerleğiyle kaydırın."] = "Scroll with the mouse wheel."
 EN["Görev çevirisi"] = "Quest translation"
 EN["Çevrilecek görev metni bulunamadı. Görev penceresini ya da günlükte bir görevi açın."] =
@@ -295,5 +346,34 @@ EN["Şu an çevrilemiyor: "] = "Cannot translate right now: "
 EN["Açık bir görev yok: önce bir NPC'nin görev penceresini ya da görev günlüğünü açın."] =
     "No open quest: open an NPC's quest window or your quest log first."
 EN["Görevi çevir"] = "Translate the quest"
-EN["Görevin metnini masaüstü programıyla kendi dilinize çevirir."] = "Translates the quest text into your language with the desktop program."
-EN["Çeviri görev penceresinin yanında açılır."] = "The translation opens next to the quest window."
+EN["Görevin metnini kendi dilinize çevirip penceredeki yazının yerine koyar."] = "Translates the quest text into your language and puts it in place of the text in the window."
+EN["Çevrilen görevler saklanır: başka karakterle aynı görev çevrimdışı çevrilir."] = "Translated quests are kept: the same quest on another character is translated offline."
+EN["Masaüstü programı olmadan çeviri için CurseForge'dan \"%s\" eklentisini kurun."] =
+    "To translate without the desktop program, install the \"%s\" addon from CurseForge."
+EN["Görevlerin çoğu masaüstü programı olmadan da çevrilebilir: CurseForge'dan \"%s\" eklentisini kurun."] =
+    "Most quests can be translated without the desktop program: install the \"%s\" addon from CurseForge."
+EN["Özgün metin"] = "Original text"
+EN["Görevin özgün metnine döner."] = "Shows the quest's original text again."
+
+-- Ana pencerenin sekmeleri (UI.lua)
+EN["Çeviri"] = "Translate"
+EN["Mesajlar"] = "Messages"
+EN["Sohbetteki mesajlar Ayarlar sekmesindeki seçeneklere göre Enter ile ya da Shift+Enter ile çevrilip gönderilir."] =
+    "Chat messages are translated and sent with Enter or Shift+Enter, depending on the options in the Settings tab."
+EN["Tık: gönder  ·  Shift+tık: sohbet kutusuna  ·  Shift+sağ tık: sil"] = "Click: send  ·  Shift+click: to the chat box  ·  Shift+right click: delete"
+EN["Mesajları düzenle"] = "Edit messages"
+EN["Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın ya da tuşa basıp mesaja tıklayın. Sağ tık ya da Esc vazgeçer."] =
+    "In game: hold the key, move the mouse to a message and let go, or press the key and click a message. Right click or Esc cancels."
+EN["Görev penceresindeki mavi dil düğmesi ([TR]) açık görevi çevirir ya da özgün metne döndürür."] =
+    "The blue language button ([TR]) in the quest window translates the open quest or shows the original text again."
+EN["Açık görevi çevir"] = "Translate open quest"
+EN["Her zaman çevrimdışı"] = "Always offline"
+EN["Açık: çeviriyi eklentinin içindeki sözlük yapar."] = "On: the dictionary inside the addon translates."
+EN["Kapalı: sözlük yalnızca masaüstü programı yanıt vermezse kullanılır."] = "Off: the dictionary is used only when the desktop program does not answer."
+EN["Türkçe harfleri düzelt"] = "Fix missing letters"
+EN["Sohbet yazma kutusunda ya da konuşma balonlarında harfler kutucuk çıkıyorsa"] = "If letters show as boxes in the chat box or in speech bubbles,"
+EN["sohbetin yazı tipini kullanır."] = "uses the chat font."
+EN["Tüm ayarlar"] = "All settings"
+EN["Ayar sayfası: sohbet, görevler ve hazır mesajlar."] = "Settings page: chat, quests and ready messages."
+EN["Yaz ve çevir"] = "Write and translate"
+EN["/1, /p, /w İsim öneki yazılabilir"] = "a /1, /p or /w Name prefix works"

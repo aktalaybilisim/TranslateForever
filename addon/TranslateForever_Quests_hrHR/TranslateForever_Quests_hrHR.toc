@@ -1,0 +1,28 @@
+## Interface: 16001, 11509
+## Title: TranslateQuest Forever HR (Hrvatski)
+## Notes: Offline Croatian quest translations for TranslateForever (6855 WoW Forever quests, build 1.60.1.71139).
+## Notes-trTR: TranslateForever için çevrimdışı Hrvatski görev çeviri paketi (6855 WoW Forever görevi).
+## Version: 1.6.6
+## Author: PlusWorks Studio
+## Dependencies: TranslateForever
+## LoadOnDemand: 1
+## X-License: MIT
+## X-Website: https://github.com/aktalaybilisim/TranslateForever
+## IconTexture: Interface\Icons\INV_Scroll_03
+## X-Curse-Project-ID: 1852593
+Pack.lua
+Data_01.lua
+Data_02.lua
+Data_03.lua
+Data_04.lua
+Data_05.lua
+Data_06.lua
+Data_07.lua
+Data_08.lua
+Data_09.lua
+Data_10.lua
+Data_11.lua
+Data_12.lua
+Data_13.lua
+Data_14.lua
+Data_15.lua

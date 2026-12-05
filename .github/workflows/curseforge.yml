@@ -1,12 +1,18 @@
-# GitHub'da bir sürüm (release) yayınlanınca eklentiyi paketleyip CurseForge'a yükler.
+# GitHub'da bir sürüm (release) yayınlanınca ana eklentiyi ve her görev paketini ayrı ayrı paketleyip
+# CurseForge'daki kendi projelerine yükler.
 #
 # Gerekenler:
 #   - Depo ayarlarında "CF_API_TOKEN" adlı gizli değer (CurseForge > hesap > API tokens).
-#   - addon/TranslateForever/TranslateForever.toc içinde "## X-Curse-Project-ID: <numara>".
-# İkisinden biri yoksa paket yine oluşturulur ama CurseForge'a yükleme atlanır.
+#   - Her eklentinin .toc dosyasında "## X-Curse-Project-ID: <numara>":
+#       ana eklenti: addon/TranslateForever/TranslateForever.toc
+#       görev paketleri: addon/TranslateForever_Quests_<dil>/TranslateForever_Quests_<dil>.toc
+# Numarası olmayan eklentinin paketi yine oluşturulur ama CurseForge'a yükleme atlanır.
 #
-# GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve
-# TranslateForever-addon-<sürüm>.zip orada elle yüklenmeye devam eder.
+# Hangi eklentilerin paketleneceği kökteki .pkgmeta (ana eklenti) ve .pkgmeta-quests-<dil> dosyalarından
+# (tools/build_quest_packs.py yazar) okunur; yeni bir dil paketi için iş akışını değiştirmek gerekmez.
+#
+# GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve zip'ler orada
+# elle yüklenmeye devam eder.
 name: CurseForge
 
 on:
@@ -14,8 +20,22 @@ on:
     types: [published]
 
 jobs:
-  curseforge:
+  list:
     runs-on: ubuntu-latest
+    outputs:
+      pkgmeta: ${{ steps.files.outputs.pkgmeta }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: files
+        run: echo "pkgmeta=$(ls -a | grep -E '^\.pkgmeta(-quests-[A-Za-z]+)?$' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  curseforge:
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false            # bir paketin yüklemesi başarısız olursa ötekiler yine yüklenir
+      matrix:
+        pkgmeta: ${{ fromJSON(needs.list.outputs.pkgmeta) }}
     env:
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
     steps:
@@ -24,3 +44,5 @@ jobs:
           fetch-depth: 0   # değişiklik notu için önceki sürüm etiketi gerekiyor
 
       - uses: BigWigsMods/packager@v2
+        with:
+          args: -m ${{ matrix.pkgmeta }}

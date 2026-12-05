@@ -5,7 +5,7 @@
 #      tek dosyalık exe'ler antivirüslerin yapay zekâ tahminlerinde sık yanlış alarm verir.
 #   2. Aynı klasörden kurulum programını (TranslateForever-setup-<sürüm>.exe, Inno Setup) derler:
 #      Program Files'a ya da kullanıcının klasörüne kurar, Başlat menüsüne ve Uygulamalar listesine kaldırma ekler.
-#   3. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
+#   3. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) ve her görev paketinin zip'ini (TranslateForever-quests-<dil>-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
 #   4. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
 #      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows-<sürüm>.zip -R aktalaybilisim/TranslateForever
 #   5. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).

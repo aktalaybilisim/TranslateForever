@@ -1,5 +1,7 @@
-# BigWigs packager ayarı (CurseForge yüklemesi için).
-# Depoda eklenti addon/TranslateForever altında; pakete yalnızca o klasör ve LICENSE girer.
+# BigWigs packager ayarı: ana eklenti (CurseForge 1844802).
+# Paketleyici taşınan klasörü paketin köküyle birleştirir; bu yüzden pakete girmemesi gereken her şey
+# aşağıda göz ardı edilir (nokta ile başlayan dosyalar zaten girmez). Görev paketleri ayrı eklentilerdir:
+# her birinin ayarı .pkgmeta-quests-<dil> dosyasındadır (tools/build_quest_packs.py yazar).
 package-as: TranslateForever
 
 move-folders:
@@ -7,8 +9,12 @@ move-folders:
 
 ignore:
   - app
+  - data
   - tests
   - docs
+  - tools
+  - installer
+  - "addon/TranslateForever_Quests_*"
   - README.md
   - Baslat.bat
   - Derle.bat

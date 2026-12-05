@@ -84,6 +84,8 @@ RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3   # eklenti geri dönüşü 4
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
+RETRY_MARK = "↻ "                                # eklenti giden mesajın karesini yinelerken etiketin başına koyar
+RETRY_KEEP_SECONDS = 15                              # yinelenen kare, aynı mesaj bu süre içinde alındıysa atlanır
 LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
 
 # World of Warcraft arayüzünün renkleri (theme.py): koyu zemin, bronz kenar, altın başlık, parşömen yazı
@@ -364,6 +366,7 @@ class App:
         self.events: queue.Queue = queue.Queue()
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
+        self._last_auto: tuple[str, float] | None = None  # son giden mesaj (önek + metin) ve alındığı an
         self.collapsed = False
         self.hidden = False
         self._ticks = 0
@@ -952,17 +955,27 @@ class App:
             self._translate(text, game, f"[{label}] " + tr("sen"), "clipboard")
         elif frame.kind == bridge.KIND_OUTGOING_AUTO:
             label, prefix, text = (frame.text.split("\n", 2) + ["", ""])[:3]
+            now, key = time.monotonic(), prefix + "\n" + text
+            if label.startswith(RETRY_MARK):            # eklenti yanıt alamayınca kareyi yineledi
+                label = label[len(RETRY_MARK):]
+                last = self._last_auto
+                if last and last[0] == key and now - last[1] < RETRY_KEEP_SECONDS:
+                    trace.info("yinelenen kare atlandı (mesaj zaten alınmıştı)")
+                    return
+            self._last_auto = (key, now)
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:
-                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole))
+                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole, frame.strip))
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
             if target in (LANGUAGE_TARGET, QUEST_TARGET):    # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
+            if frame.strip:                              # eklenti şeridi kullanıyor: okunduğunu bildir
+                request_id += ":s" if ":" in request_id else "::s"
             if target == QUEST_TARGET:
                 self._translate(text, my, meta, "quest", request_id)
                 return
