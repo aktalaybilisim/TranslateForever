@@ -506,8 +506,9 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
   [Inno Setup 6](https://jrsoftware.org/isinfo.php) kuruluysa `dist/TranslateForever-setup-<sürüm>.exe` de).
 - CurseForge: GitHub'da bir sürüm yayınlanınca `.github/workflows/curseforge.yml` eklentiyi
   [BigWigs packager](https://github.com/BigWigsMods/packager) ile paketleyip CurseForge'a yükler
-  (`CF_API_TOKEN` gizli değeri ve TOC'taki `X-Curse-Project-ID` gerekir). Proje sayfasının metni
-  `docs/curseforge.md` dosyasındadır.
+  (`CF_API_TOKEN` gizli değeri ve TOC'taki `X-Curse-Project-ID` gerekir). Ana eklenti her sürümde,
+  görev paketleri yalnızca verileri önceki sürümden bu yana değiştiyse yüklenir
+  (`tools/curseforge_targets.py`). Proje sayfasının metni `docs/curseforge.md` dosyasındadır.
 - Eklentiyi değiştirdikten sonra klasörü oyunun `Interface/AddOns` klasörüne kopyalayıp `/reload`
   yazın; yeni dosya eklendiyse oyunu yeniden başlatın.
 

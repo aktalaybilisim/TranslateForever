@@ -10,6 +10,8 @@
 #
 # Hangi eklentilerin paketleneceği kökteki .pkgmeta (ana eklenti) ve .pkgmeta-quests-<dil> dosyalarından
 # (tools/build_quest_packs.py yazar) okunur; yeni bir dil paketi için iş akışını değiştirmek gerekmez.
+# Görev paketi yalnızca klasörü önceki sürüm etiketinden bu yana değiştiyse yüklenir (.toc'taki
+# "## Version:" satırı sayılmaz); öteki paketler CurseForge'da eski dosyalarıyla kalır.
 #
 # GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve zip'ler orada
 # elle yüklenmeye devam eder.
@@ -26,8 +28,12 @@ jobs:
       pkgmeta: ${{ steps.files.outputs.pkgmeta }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # önceki sürüm etiketiyle karşılaştırmak için
+      # Ana eklenti her zaman; görev paketleri yalnızca verileri önceki sürümden bu yana değiştiyse
+      # (tools/curseforge_targets.py). CurseForge benzer projelere aynı anda çok yükleme istemiyor.
       - id: files
-        run: echo "pkgmeta=$(ls -a | grep -E '^\.pkgmeta(-quests-[A-Za-z]+)?$' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+        run: echo "pkgmeta=$(python3 tools/curseforge_targets.py '${{ github.event.release.tag_name }}')" >> "$GITHUB_OUTPUT"
 
   curseforge:
     needs: list
