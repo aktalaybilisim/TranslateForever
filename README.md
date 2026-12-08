@@ -454,12 +454,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.6.6.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.6.6.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.6.7.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.6.7.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.6.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.6.7.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
