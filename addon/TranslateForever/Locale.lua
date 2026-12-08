@@ -377,3 +377,31 @@ EN["Tüm ayarlar"] = "All settings"
 EN["Ayar sayfası: sohbet, görevler ve hazır mesajlar."] = "Settings page: chat, quests and ready messages."
 EN["Yaz ve çevir"] = "Write and translate"
 EN["/1, /p, /w İsim öneki yazılabilir"] = "a /1, /p or /w Name prefix works"
+
+-- Sözlük cümlesi ve çeviri belleği (Core.lua, UI.lua)
+EN["bellek"] = "memory"
+EN["sözlük"] = "dictionary"
+EN["Çeviri belleği"] = "Translation memory"
+EN["Aynı mesaj servise yeniden sorulmaz"] = "The same message is not sent to the service again"
+EN["Belleği temizle"] = "Clear memory"
+EN["Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj yeniden yazılınca ya da tıklanınca servise sorulmadan buradan gelir."] =
+    "Short messages translated by the desktop program are kept for your whole account; when the same message is typed or clicked again, the translation comes from here without asking the service."
+EN["Sözlükteki kısa cümleler de servise sorulmadan sözlükle çevrilir."] = "Short sentences in the dictionary are also translated by the dictionary, without asking the service."
+EN["Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez."] =
+    "Clearing removes translations that were kept wrong. Entries added to the dictionary stay."
+EN["Çeviri belleği zaten boş."] = "The translation memory is already empty."
+EN["Çeviri belleğindeki "] = "Delete the "
+EN[" çeviri silinsin mi?"] = " translations in the translation memory?"
+EN["Sözlüğe eklenenler silinmez."] = "Entries added to the dictionary stay."
+EN["Sözlüğe ekle"] = "Add to dictionary"
+EN["Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."] =
+    "The translation memory is empty: translate a few messages with the desktop program first."
+EN[" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."] =
+    " translations added to the dictionary. They are translated even when the desktop program is closed."
+EN["Bellekteki çevirilerin hepsi zaten sözlükte."] = "All translations in the memory are already in the dictionary."
+EN["Bellekteki çeviriler kendi sözlüğünüze eklenir: masaüstü programı kapalıyken de çevrilir ve Sözlük penceresinde görünür."] =
+    "The translations in the memory are added to your own dictionary: they are translated even when the desktop program is closed, and they show in the Dictionary window."
+EN["Belleği temizleseniz de sözlükte kalır."] = "They stay in the dictionary even if you clear the memory."
+EN["sözlükte: "] = "in dictionary: "
+EN["Kayıtlı: "] = "Saved: "
+EN[" çeviri"] = " translations"

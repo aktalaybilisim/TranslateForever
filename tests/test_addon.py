@@ -104,6 +104,8 @@ function ChatFontNormal:GetFont() return "Fonts\\ARIALN.TTF", 14, "" end
 GameTooltip = Mock({})
 function CreateFont() return Mock({}) end
 UISpecialFrames = {}
+StaticPopupDialogs, POPUPS, YES, NO = {}, {}, "Yes", "No"
+function StaticPopup_Show(name, text) POPUPS[#POPUPS + 1] = { name = name, text = text } end
 function GetPhysicalScreenSize() return 2560, 1440 end
 CURSOR_X, CURSOR_Y = 640, 640
 function GetCursorPosition() return CURSOR_X, CURSOR_Y end
@@ -379,21 +381,21 @@ def test_old_chat_history_line_is_translated_from_the_line_itself():
 def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():
     lua, g = boot()
     box = g.NewEditBox("SAY")
-    box.text = "selam"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)
     first = bridge.decode(screen(g))
-    assert first.kind == bridge.KIND_OUTGOING_AUTO and first.text == "Say\n/s\nselam"
+    assert first.kind == bridge.KIND_OUTGOING_AUTO and first.text == "Say\n/s\nkale kapısında buluşalım"
     drain(g)
     g.RunTimers()                                    # 2,5 sn'de kare yinelenir; 7 sn'de hâlâ yanıt yok
     again = bridge.decode(screen(g))
-    assert again.kind == bridge.KIND_OUTGOING_AUTO and again.text == "↻ Say\n/s\nselam", again
+    assert again.kind == bridge.KIND_OUTGOING_AUTO and again.text == "↻ Say\n/s\nkale kapısında buluşalım", again
     assert g.OPENED.text != "", "kaybolmasın: (çevrimdışı çevrilip) sohbet kutusuna geri konur"
 
 
 def test_tag_shows_my_language():
     _, g = boot()
     tf = g.TranslateForever
-    msg = g.Filter("CHAT_MSG_SAY", "hello", "Ivan", 501, "Player-1-OTHER")[1]
+    msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Ivan", 501, "Player-1-OTHER")[1]
     assert msg.endswith("|h[TR]|h|r"), "köprü dilini söylemeden önce sözlüğün dili"
     g.Click(501)
     g.ReceiverPaste("[[TF:1:ru]]привет")             # köprü: kendi dilim Rusça
@@ -497,14 +499,14 @@ def test_missing_bridge_puts_ready_messages_in_the_chat_box():
 def test_missing_bridge_gives_back_the_outgoing_message():
     lua, g = boot()
     box = g.NewEditBox("PARTY")
-    box.text = "merhaba"
+    box.text = "tekrar merhaba"                       # sözlük cümlesi değil ama sözlük çevirebilir
     g.PreSend(box)
     assert box.text == ""
     g.RunTimers()                                    # köprü çeviriyi yazmadı
-    assert g.OPENED.text == "hello", "mesaj kaybolmamalı: sözlükle çevrilip kutuya konur"
+    assert g.OPENED.text == "again hello", "mesaj kaybolmamalı: sözlükle çevrilip kutuya konur"
     assert "github.com" in lines(g.NOTES)[-1]
     g.PreSend(g.OPENED)                              # Enter: kutudaki çeviri olduğu gibi gider
-    assert g.OPENED.text == "hello"
+    assert g.OPENED.text == "again hello"
 
     drain(g)
     box.text = "tekrar"                              # köprü az önce yanıt vermedi: beklemeden sözlükle
@@ -538,7 +540,7 @@ def test_missing_bridge_gives_back_the_outgoing_message():
 
     _, ok = boot()                                   # köprü zamanında yazdıysa geri konmaz
     box = ok.NewEditBox("SAY")
-    box.text = "merhaba"
+    box.text = "tekrar merhaba"                       # sözlük cümlesi değil ama sözlük çevirebilir
     ok.PreSend(box)
     box.text = "hello"
     ok.PreSend(box)
@@ -625,7 +627,7 @@ def test_offline_dictionary_translates_game_phrases():
     assert tr("üç healer lazım", "tr", "en") == ("need three healer", 1)
     assert tr("UC nerede", "tr", "en") == ("Where is Undercity", 1) and tr("uc portalı açık", "tr", "en")[0] == "undercity portal up"
     assert tr("dont pull", "en", "tr") == ("pull yapma", 1) and tr("skull first", "en", "de") == ("totenkopf zuerst", 1)
-    _, _, glosses, unknown, _ = offline.Translate("this zone feels dead lol", "en", "tr")
+    _, _, glosses, unknown, _, _ = offline.Translate("this zone feels dead lol", "en", "tr")
     assert unknown == 2, "tanınmayan sözcük sayısı da döner (zone, feels)"
     assert [tuple(glosses[i].values()) for i in range(1, len(glosses) + 1)] == [("this", "bu"), ("dead", "ölü")], \
         "aynı yazılan (lol) anlam listesine girmez"
@@ -799,7 +801,7 @@ def test_desktop_button_says_when_the_program_is_not_running():
 
 def test_receiver_swallows_typing_and_enter_cancels():
     _, g = boot()
-    g.Filter("CHAT_MSG_SAY", "hi", "Bob", 1, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
     assert g.ReceiverType("w") == "" and g.ReceiverType("ş") == "", "yazılan harfler yutulmalı"
     r = g.TranslateForeverReceiver
@@ -810,7 +812,7 @@ def test_receiver_swallows_typing_and_enter_cancels():
 
 def test_stray_return_in_chat_box_is_never_sent():
     _, g = boot()
-    g.Filter("CHAT_MSG_SAY", "hi", "Bob", 1, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
     box = g.NewEditBox("GUILD")
     box.text = "taslak [[TF:1]]selam"                # yanıt, kullanıcının açtığı sohbet kutusuna düştü
@@ -861,7 +863,7 @@ def test_outgoing_is_typed_by_the_bridge_with_channel_prefix():
         box.text = "hi, how are you?"                # köprü yazdı ve Enter'a bastı
         g.PreSend(box)
         assert box.text == "hi, how are you?", "köprünün yazdığı çeviri olduğu gibi gitmeli"
-        box.text = "yarın görüşürüz"                 # sonraki mesaj yine yakalanır
+        box.text = "kale kapısında buluşalım"                 # sonraki mesaj yine yakalanır
         g.PreSend(box)
         assert box.text == ""
 
@@ -869,7 +871,7 @@ def test_outgoing_is_typed_by_the_bridge_with_channel_prefix():
 def test_pass_window_expires():
     lua, g = boot()
     box = g.NewEditBox("SAY")
-    box.text = "merhaba"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)
     lua.execute("NOW = NOW + 7")                     # köprü 6 sn içinde yazmadı
     box.text = "tekrar merhaba"
@@ -881,12 +883,40 @@ def test_clipboard_mode_when_key_sending_is_off():
     _, g = boot()
     slash(g, "gonder")
     box = g.NewEditBox("SAY")
-    box.text = "merhaba"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING, 1, "Say\nmerhaba")
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING, 1, "Say\nkale kapısında buluşalım")
     box.text = "hello"                               # kullanıcı Enter, Ctrl+V, Enter yaptı
     g.PreSend(box)
     assert box.text == "hello", "elle yapıştırılan çeviri olduğu gibi gitmeli"
+
+
+def test_item_and_quest_links_are_not_translated():
+    item = "|cff0070dd|Hitem:15210::::::::12:::::::|h[Speedsteel Rapier]|h|r"
+    quest = "|cnIQ1:|Hquest:783:1|h[A Threat Within]|h|r"
+    _, g = boot()
+    box = g.NewEditBox("GUILD")
+    box.text = item                                  # yalnızca bağlantı: çevrilmeden olduğu gibi gider
+    g.PreSend(box)
+    assert box.text == item
+    assert screen(g) is None or bridge.decode(screen(g)) is None, "köprüye istek gitmemeli"
+
+    box.text = "bu kılıç kimde var " + item + " ve " + quest + " görevi"
+    g.PreSend(box)
+    assert box.text == ""
+    frame = bridge.decode(screen(g))
+    assert "[Speedsteel Rapier]" in frame.text and "|H" not in frame.text, frame
+    box.text = "who has this sword [Speedsteel Rapier] and the [A Threat Within] quest"
+    g.PreSend(box)                                   # köprünün yazdığı çeviri: adlar yine bağlantı olur
+    assert box.text == "who has this sword " + item + " and the " + quest + " quest", box.text
+
+    tf = g.TranslateForever
+    assert tf.RestoreLinks("[Speedsteel Rapier] lazım", item + " needed") == item + " lazım"
+    assert tf.RestoreLinks("translated name", item) == "translated name"
+
+    # Gelen mesaj: yalnızca bağlantıysa dil bağlantısı eklenmez, metin varsa eklenir.
+    assert g.Filter("CHAT_MSG_GUILD", item, "Bob", 51, "Player-1-OTHER") is False
+    assert g.Filter("CHAT_MSG_GUILD", "selling " + item, "Bob", 52, "Player-1-OTHER") is not False
 
 
 def test_raw_prefix_auto_off_and_non_chat_types():
@@ -935,6 +965,143 @@ def test_window_translate_and_put_in_chat():
     box = g.OPENED
     g.PreSend(box)
     assert box.text == "wait a minute"
+
+
+def test_dictionary_sentences_are_not_sent_to_the_service():
+    _, g = boot()
+    offline = g.TranslateForever.Offline
+    phrase = lambda text, a="tr", b="en": offline.Translate(text, a, b)[5]
+    for text in ("selam", "selam, nasılsın", "teşekkürler", "inv atar mısın", "çantam dolu", "tank ve healer lazım"):
+        assert phrase(text), text
+    assert phrase("need tank for sm", "en", "tr") and phrase("ty", "en", "tr")
+    for text in ("ben çok iyi", "bir dakika bekleyin", "tekrar merhaba", "Ahmet gel", "kale kapısında buluşalım"):
+        assert not phrase(text), "sözcük sözcük dizilen ya da bilinmeyen sözcüklü çeviri: " + text
+
+    # giden: köprü açıkken de sözlükle, beklemeden
+    box = g.NewEditBox("PARTY")
+    box.text = "selam, nasılsın"
+    g.PreSend(box)
+    assert box.text == "hello, how are you" and bridge.decode(screen(g)) is None
+
+    # gelen: tıklanınca köprüye sorulmaz
+    g.Filter("CHAT_MSG_SAY", "need tank for sm", "Bob", 31, "Player-1-OTHER")
+    g.Click(31)
+    assert bridge.decode(screen(g)) is None and not g.ReceiverFocused()
+    assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[TR]|r |cffffd100Bob:|r sm için tank lazım |cff999999(sözlük)|r"
+
+    # pencere ve hazır mesaj da
+    got = []
+    assert g.TranslateForever.TranslateOutgoing("teşekkürler", lambda result, *rest: got.append(result)) == "offline"
+    assert got == ["thanks"]
+
+    # köprünün dili sözlükte yoksa sözlük cümlesi kullanılmaz (kendi dilim başka)
+    g.TranslateForever.SetSetting("bridgeMy", "ja")
+    box.text = "selam"
+    g.PreSend(box)
+    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
+
+
+def test_bridge_translations_are_kept_in_the_memory():
+    _, g = boot()
+    tf = g.TranslateForever
+    plain = "kale kapısında buluşalım"
+    box = g.NewEditBox("SAY")
+    box.text = plain
+    g.PreSend(box)
+    assert box.text == "" and bridge.decode(screen(g)).text == "Say\n/s\n" + plain
+    box.text = "let's meet at the castle gate"     # köprü yazdı
+    g.PreSend(box)
+    assert tf.MemoryCount() == 1
+    drain(g)
+
+    box.text = "Kale  kapısında buluşalım "          # büyük harf ve boşluk farkı aynı mesajdır
+    g.PreSend(box)
+    assert box.text == "let's meet at the castle gate" and bridge.decode(screen(g)) is None, "servise sorulmaz"
+
+    # gelen mesaj: köprünün çevirisi saklanır, aynı mesaj başka satırda bellekten gelir
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 41, "Player-1-OTHER")
+    g.Click(41)
+    g.ReceiverPaste("[[TF:1]]bugün hava tuhaf")
+    drain(g)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Ann", 42, "Player-1-OTHER")
+    g.Click(42)
+    assert bridge.decode(screen(g)) is None
+    assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[TR]|r |cffffd100Ann:|r bugün hava tuhaf |cff999999(bellek)|r"
+    assert tf.MemoryCount() == 2
+
+    # pencereden çevrilen de
+    got = []
+    tf.TranslateOutgoing("akşam baskına katılacak mısın", lambda result, *rest: got.append(result))
+    g.ReceiverPaste("[[TF:2]]will you join the raid tonight")
+    drain(g)
+    assert tf.TranslateOutgoing("akşam baskına katılacak mısın", lambda result, *rest: got.append(result)) == "offline"
+    assert got == ["will you join the raid tonight"] * 2 and tf.MemoryCount() == 3
+
+    # bağlantı içeren mesaj saklanmaz
+    link = "|cff1eff00|Hitem:123::|h[Arcanite Bar]|h|r"
+    box.text = "kalede " + link + " satan var mı acaba ki"
+    g.PreSend(box)
+    box.text = "anyone selling " + link
+    g.PreSend(box)
+    assert tf.MemoryCount() == 3
+
+    # pencerenin Ayarlar sekmesinde sayısı ve iki tıklamayla temizleme
+    slash(g, "")
+    frame = g.TranslateForeverFrame
+    frame.RefreshPages()
+    assert frame.memory.text == "Kayıtlı: 3 çeviri"
+    frame.clearMemory.scripts.OnClick(frame.clearMemory, "LeftButton")
+    assert tf.MemoryCount() == 3, "tıklama yalnızca onay penceresini açar"
+    popup = g.POPUPS[len(g.POPUPS)]
+    assert popup.name == "TRANSLATEFOREVER_CLEAR_MEMORY" and "3 çeviri silinsin mi?" in popup.text
+    g.StaticPopupDialogs[popup.name].OnAccept()
+    assert tf.MemoryCount() == 0 and frame.memory.text == "Kayıtlı: 0 çeviri"
+
+    # pencere açıkken yeni çeviri kaydedilince sayaç kendiliğinden güncellenir
+    box.text = plain
+    g.PreSend(box)
+    box.text = "let's meet at the castle gate"
+    g.PreSend(box)
+    assert frame.memory.text == "Kayıtlı: 1 çeviri"
+
+
+def test_memory_can_be_added_to_the_dictionary():
+    _, g = boot()
+    tf = g.TranslateForever
+    plain = "kale kapısında buluşalım"
+    box = g.NewEditBox("SAY")
+    box.text = plain
+    g.PreSend(box)
+    box.text = "let's meet at the castle gate"     # köprü yazdı
+    g.PreSend(box)
+    drain(g)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 41, "Player-1-OTHER")
+    g.Click(41)
+    g.ReceiverPaste("[[TF:1]]bugün hava tuhaf")
+    drain(g)
+    assert tf.MemoryCount() == 2
+
+    slash(g, "")
+    frame = g.TranslateForeverFrame
+    frame.addMemory.scripts.OnClick(frame.addMemory, "LeftButton")
+    assert tf.UserPhraseCount() == 2 and tf.MemoryCount() == 2, "bellek de kalır"
+    assert frame.memory.text.startswith("Kayıtlı: 2 çeviri") and "sözlükte: 2" in frame.memory.text
+    frame.addMemory.scripts.OnClick(frame.addMemory, "LeftButton")
+    assert tf.UserPhraseCount() == 2, "aynısı iki kez eklenmez"
+
+    # bellek temizlense de sözlükten çevrilir (masaüstü programı kapalıyken de)
+    tf.ClearMemory()
+    offline = tf.Offline
+    assert offline.Translate("Kale kapısında buluşalım", "tr", "en")[0] == "Let's meet at the castle gate"
+    assert offline.Incoming("the weather is weird today", "tr")[0] == "bugün hava tuhaf"
+    assert any(item[1] == plain for item in lines(offline.List("tr", "en", "kale kapısında").phrases))
+
+    # kayıt yeniden yüklenince de sözlükte (SavedVariables)
+    saved = g.TranslateForeverDB.userPhrases
+    offline.SetUserPhrases(None)
+    assert offline.Translate(plain, "tr", "en")[0] != "let's meet at the castle gate"
+    offline.SetUserPhrases(saved)
+    assert offline.Translate(plain, "tr", "en")[0] == "let's meet at the castle gate"
 
 
 def test_test_command_and_app_toggle():
@@ -1229,14 +1396,14 @@ def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
     assert g.TranslateForever.GetSetting("auto") is False
     assert g.TranslateForeverChatBar.autoToggle.label.text == "Çevir: kapalı"
     box = g.NewEditBox("PARTY")
-    box.text = "merhaba"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)                                   # Enter: olduğu gibi gider
-    assert box.text == "merhaba" and bridge.decode(screen(g)) is None
+    assert box.text == "kale kapısında buluşalım" and bridge.decode(screen(g)) is None
 
     lua.execute("SHIFT = true")
     g.PreSend(box)                                   # Shift+Enter: çevrilir
     assert box.text == ""
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING_AUTO, 1, "Party\n/p\nmerhaba")
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING_AUTO, 1, "Party\n/p\nkale kapısında buluşalım")
     box.text = "hello"                               # köprü yazdı; Shift hâlâ basılı olsa da yeniden çevrilmez
     g.PreSend(box)
     assert box.text == "hello"
@@ -1269,9 +1436,9 @@ def test_shift_enter_sends_untranslated():
     lua, g = boot()
     box = g.NewEditBox("SAY")
     lua.execute("SHIFT = true")
-    box.text = "merhaba"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)
-    assert box.text == "merhaba" and bridge.decode(screen(g)) is None
+    assert box.text == "kale kapısında buluşalım" and bridge.decode(screen(g)) is None
     lua.execute("SHIFT = false")
     g.PreSend(box)
     assert box.text == "", "Shift olmadan çevrilir"
@@ -1284,9 +1451,9 @@ def test_chat_bar_translate_toggle():
     toggle.scripts.OnClick(toggle, "LeftButton")
     assert g.TranslateForever.GetSetting("auto") is False and toggle.label.text == "Çevir: kapalı"
     box = g.NewEditBox("SAY")
-    box.text = "merhaba"
+    box.text = "kale kapısında buluşalım"
     g.PreSend(box)
-    assert box.text == "merhaba", "kapalıyken ne yazılırsa o gider"
+    assert box.text == "kale kapısında buluşalım", "kapalıyken ne yazılırsa o gider"
     toggle.scripts.OnClick(toggle, "LeftButton")
     g.PreSend(box)
     assert box.text == "" and toggle.label.text == "Çevir: açık"

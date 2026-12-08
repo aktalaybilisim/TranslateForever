@@ -127,6 +127,45 @@ local function Clean(s)
     return s
 end
 
+-- Eşya, görev, büyü... bağlantıları çevrilmez. Çeviriye yalnızca görünen adları ([Ad]) gider; çeviri
+-- bu adları olduğu gibi bırakır, dönen metinde ad yeniden bağlantının kendisiyle değiştirilir.
+-- Bağlantı, önündeki renk koduyla (|cffxxxxxx ya da |cnIQ3:) ve sonundaki |r ile birlikte alınır.
+local function FindLinks(text)
+    local links, pos = {}, 1
+    while true do
+        local s, e = text:find("|H.-|h.-|h", pos)
+        if not s then break end
+        local full, before = text:sub(s, e), text:sub(1, s - 1)
+        local color = before:match("|c%x%x%x%x%x%x%x%x$") or before:match("|cn[^:|]*:$")
+        if color and text:sub(e + 1, e + 2) == "|r" then full = color .. full .. "|r" end
+        links[#links + 1] = { link = full, shown = full:match("|H.-|h(.-)|h") }
+        pos = e + 1
+    end
+    return links
+end
+
+-- Mesaj bağlantılardan başka bir şey içermiyor mu (yalnızca boşluk ve noktalama)?
+local function OnlyLinks(text)
+    if not text:find("|H", 1, true) then return false end
+    local rest = Clean((text:gsub("|H.-|h.-|h", "")))
+    return not rest:find("[%w\128-\255]")
+end
+
+-- Çeviride görünen adları ([Speedsteel Rapier]) asıl mesajdaki bağlantılarla değiştirir.
+local function RestoreLinks(result, source)
+    local saved = {}
+    for i, item in ipairs(FindLinks(source)) do
+        local s, e
+        if item.shown and item.shown ~= "" then s, e = result:find(item.shown, 1, true) end
+        if s then
+            saved[i] = item.link
+            result = result:sub(1, s - 1) .. "\1" .. i .. "\1" .. result:sub(e + 1)
+        end
+    end
+    return (result:gsub("\1(%d+)\1", function(n) return saved[tonumber(n)] end))
+end
+TF.RestoreLinks = RestoreLinks
+
 -- Dışarıdan gelen metni sohbette/pencerede güvenle göstermek için kaçış karakterini etkisizleştirir.
 local function Escape(s)
     return (s:gsub("|", "||"))
@@ -368,6 +407,137 @@ local function OfflineToGame(text)
 end
 TF.OfflineToGame = OfflineToGame
 
+-- Köprü açıkken de servise sorulmayan iki yol (anında gelir, çeviri servisi ve token harcanmaz):
+--   1. Sözlük cümlesi: sözlüğün baştan sona tanıdığı kısa mesaj ("selam", "inv atar mısın", "ty"),
+--      Offline.Translate'in son dönüşü. Kendi dilim, köprüde seçili dil (sözlükte varsa) ya da sözlüğün
+--      "benim dilim"idir; köprünün dili sözlükte yoksa bu yol kullanılmaz.
+--   2. Çeviri belleği: köprünün yaptığı kısa çeviriler hesap genelinde saklanır (DB.memory); aynı mesaj
+--      yeniden yazılınca ya da tıklanınca buradan gelir. Bağlantı içeren ya da uzun mesaj saklanmaz.
+local function MyLanguage()
+    if not (TF.Offline and DB) then return nil end
+    local my = DB.bridgeMy or DB.offlineMy
+    return TF.Offline.IS_LANG[my] and my or nil
+end
+
+local function PhraseToGame(text)
+    local my = MyLanguage()
+    if not my or my == DB.offlineGame then return nil end
+    local result, _, _, _, _, phrase = TF.Offline.Translate(text, my, DB.offlineGame)
+    if result and phrase then return result end
+    return nil
+end
+
+local function PhraseToMine(text)
+    local my = MyLanguage()
+    if not my then return nil end
+    local result, _, _, _, _, _, phrase = TF.Offline.Incoming(text, my)
+    if result and phrase then return result end
+    return nil
+end
+
+local MEMORY_MAX, MEMORY_TEXT = 600, 120     -- en fazla bu kadar çeviri; en fazla bu kadar baytlık mesaj
+
+-- Yalnızca A-Z küçültülür: string.lower sistemin diline göre UTF-8 baytlarını bozabilir ("ı" -> geçersiz)
+local function LowerAscii(text)
+    return (text:gsub("[A-Z]", string.lower))
+end
+
+local function MemoryKey(direction, text)
+    if not DB or type(text) ~= "string" or #text > MEMORY_TEXT or text:find("|", 1, true) then return nil end
+    local plain = LowerAscii(text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "))
+    if plain == "" then return nil end
+    return direction .. ":" .. (DB.bridgeMy or "") .. ":" .. plain
+end
+
+local function MemoryGet(direction, text)
+    local key = MemoryKey(direction, text)
+    local memory = DB and DB.memory
+    if not key or type(memory) ~= "table" or type(memory.entries) ~= "table" then return nil end
+    return memory.entries[key]
+end
+
+-- direction: "in" (gelen mesaj, kendi dilime) ya da "out" (giden mesaj, oyun diline)
+local function MemoryPut(direction, text, result)
+    local key = MemoryKey(direction, text)
+    if not key or type(result) ~= "string" or not result:find("%S") or #result > 255 then return end
+    local memory = DB.memory
+    if type(memory) ~= "table" or type(memory.entries) ~= "table" or type(memory.order) ~= "table" then
+        memory = { entries = {}, order = {} }
+        DB.memory = memory
+    end
+    if memory.entries[key] == nil then
+        memory.order[#memory.order + 1] = key
+        while #memory.order > MEMORY_MAX do                -- en eskisi çıkar
+            memory.entries[table.remove(memory.order, 1)] = nil
+        end
+        memory.entries[key] = result
+        Fire("memory")
+        return
+    end
+    memory.entries[key] = result
+end
+
+function TF.MemoryCount()
+    local memory = DB and DB.memory
+    return (type(memory) == "table" and type(memory.order) == "table") and #memory.order or 0
+end
+
+function TF.ClearMemory()
+    local removed = TF.MemoryCount()
+    if DB then DB.memory = nil end
+    Fire("settings")
+    return removed
+end
+
+-- Bellekteki çeviriler kendi sözlüğüne eklenir (DB.userPhrases): masaüstü programı kapalıyken de
+-- çevrilir, Sözlük penceresinde görünür, bellek temizlense de kalır. Dil: giden mesajda kaynak benim
+-- dilim, çevirinin dili tahmin edilir (bulunamazsa sözlüğün oyun dili); gelen mesajda tersi.
+-- Döner: yeni eklenen sayısı.
+function TF.AddMemoryToDictionary()
+    local Offline = TF.Offline
+    local memory = DB and DB.memory
+    if not Offline or type(memory) ~= "table" or type(memory.entries) ~= "table" then return 0 end
+    if type(DB.userPhrases) ~= "table" then DB.userPhrases = {} end
+    local list, have = DB.userPhrases, {}
+    for _, item in ipairs(list) do
+        for lang, text in pairs(item) do
+            if type(text) == "string" then have[lang .. ":" .. LowerAscii(text)] = true end
+        end
+    end
+    local game, added = DB.offlineGame, 0
+    for _, key in ipairs(memory.order or {}) do
+        local direction, mine, source = key:match("^(%a+):([^:]*):(.*)$")
+        local result = memory.entries[key]
+        if mine == "" then mine = DB.offlineMy end     -- köprünün dili bilinmiyordu: sözlüğün "benim dilim"i
+        local from, to
+        if not Offline.IS_LANG[mine] then             -- köprünün dili sözlükte yok: eklenmez
+            direction = nil
+        elseif direction == "out" then
+            from, to = mine, Offline.Detect(result, game) or game
+            if to == from then to = game end
+        elseif direction == "in" then
+            from, to = Offline.Detect(source, game) or game, mine
+            if from == to then from = game end
+        end
+        local usable = from and to and from ~= to and Offline.IS_LANG[from] and Offline.IS_LANG[to]
+            and type(result) == "string" and not (source .. result):find("[%%|]")
+        if usable and not have[from .. ":" .. source] then
+            have[from .. ":" .. source] = true
+            list[#list + 1] = { [from] = source, [to] = result }
+            added = added + 1
+        end
+    end
+    if added > 0 then
+        Offline.SetUserPhrases(list)
+        Fire("settings")
+    end
+    return added
+end
+
+function TF.UserPhraseCount()
+    return (DB and type(DB.userPhrases) == "table") and #DB.userPhrases or 0
+end
+
 local LANGUAGE_NAMES = { en = "İngilizce", tr = "Türkçe", de = "Almanca", fr = "Fransızca", es = "İspanyolca",
                          it = "İtalyanca", pt = "Portekizce", ru = "Rusça" }
 function TF.LanguageName(code) return T(LANGUAGE_NAMES[code] or tostring(code)) end
@@ -519,6 +689,7 @@ local function MessageFilter(_, event, msg, author, ...)
     local channelName, lineID, guid = select(2, ...), select(9, ...), select(10, ...)
     if type(lineID) ~= "number" or lineID <= 0 then return false end
     if guid ~= nil and guid == playerGUID then return false end
+    if OnlyLinks(msg) then return false end           -- yalnızca bağlantı: çevrilecek metin yok
     if not store[lineID] then Remember(lineID, event, msg, author, channelName) end
     return false, msg .. MARKER:format(lineID, MyTag()), author, ...
 end
@@ -546,6 +717,16 @@ local function ShowOffline(m, chatFrame)
     local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
     target:AddMessage("|cff5fb4d6[" .. my:upper() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
         .. " |cff999999(" .. note .. " " .. from:upper() .. ">" .. my:upper() .. ")|r")
+end
+
+-- Gelen mesajın (köprünün, bellekteki ya da sözlükteki) çevirisini sohbete yazar. note: "bellek",
+-- "sözlük" gibi kısa not (gri, parantez içinde).
+local function ShowResult(m, result, chatFrame, note)
+    result = Escape(result)
+    Fire("translation", m, result)
+    local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
+    target:AddMessage("|cff5fb4d6[" .. MyTag() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
+        .. (note and (" |cff999999(" .. note .. ")|r") or ""))
 end
 
 -- Sohbet satırından mesaj: yazanın adı oyuncu bağlantısından, metin ondan sonraki ": " işaretinden
@@ -601,6 +782,17 @@ local function OnLinkClicked(link, chatFrame)
         ShowOffline(m, chatFrame)
         return true
     end
+    -- Daha önce çevrilmiş mesaj ya da sözlük cümlesi: servise sorulmaz
+    local known = MemoryGet("in", m.text)
+    if known then
+        ShowResult(m, known, chatFrame, T("bellek"))
+        return true
+    end
+    known = PhraseToMine(m.text)
+    if known then
+        ShowResult(m, known, chatFrame, T("sözlük"))
+        return true
+    end
 
     local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
         if not result then
@@ -611,10 +803,8 @@ local function OnLinkClicked(link, chatFrame)
             end
             return
         end
-        result = Escape(result)
-        Fire("translation", m, result)
-        local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
-        target:AddMessage("|cff5fb4d6[" .. MyTag() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result)
+        MemoryPut("in", m.text, result)
+        ShowResult(m, result, chatFrame)
     end)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
@@ -668,6 +858,7 @@ local SLASH = {
 }
 
 local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
+local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen çeviriyle belleğe yazılır)
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
 local hintShown
@@ -754,9 +945,15 @@ local function OnPreSendText(_, box)
     end
     if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
         local onTime = GetTime() < passUntil
-        passUntil = nil
+        local source = passSource
+        passUntil, passSource = nil, nil
         if onTime then
             BridgeUp()
+            if source and source:find("|H", 1, true) then   -- çeviride düz ad olarak dönen bağlantılar
+                local restored = RestoreLinks(text, source)
+                if restored ~= text then box:SetText(restored) end
+            end
+            if source and text ~= source then MemoryPut("out", source, text) end
             return
         end
     end
@@ -770,6 +967,7 @@ local function OnPreSendText(_, box)
         box:SetText(text:sub(2))
         return
     end
+    if OnlyLinks(text) then return end                -- yalnızca eşya/görev bağlantısı: çevrilecek metin yok
 
     local prefix = ChannelPrefix(box, chatType)
     local label = LABELS[chatType] or chatType
@@ -780,7 +978,13 @@ local function OnPreSendText(_, box)
         OfflineSend(box, text)
         return
     end
+    local known = MemoryGet("out", text) or PhraseToGame(text)
+    if known then                                     -- daha önce çevrildi ya da sözlük cümlesi: hemen gider
+        box:SetText(known)
+        return
+    end
     box:SetText("")
+    passSource = text
     if DB.autosend and prefix then
         local body = Utf8Cut(prefix, 60) .. "\n" .. Clean(text)
         SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
@@ -932,7 +1136,13 @@ function TF.TranslateToGame(text, meta, callback)
         callback((OfflineToGame(text)), "offline")
         return "offline"
     end
+    local known = MemoryGet("out", text) or PhraseToGame(text)
+    if known then
+        callback(known, "offline")
+        return "offline"
+    end
     return TF.Request("game", meta, text, function(result, why)
+        if result then MemoryPut("out", text, result) end
         if not result and why == "nobridge" then
             callback((OfflineToGame(text)), "offline")
         elseif why then
@@ -1293,6 +1503,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         local offlineLanguages = TF.Offline and TF.Offline.IS_LANG or {}
         if not offlineLanguages[DB.offlineMy] then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
         if not offlineLanguages[DB.offlineGame] then DB.offlineGame = "en" end
+        if TF.Offline and TF.Offline.SetUserPhrases then TF.Offline.SetUserPhrases(DB.userPhrases) end
         if type(DB.replies) ~= "table" then
             DB.replies = {}
             for i, reply in ipairs(DEFAULT_REPLIES) do DB.replies[i] = { label = T(reply[1]), text = reply[2] } end

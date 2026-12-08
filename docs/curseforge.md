@@ -103,6 +103,7 @@ The addon contains a game dictionary in 8 languages (greetings, group and LFG ph
 - Click `[TR]` on an incoming message: its language is detected and the translation is written into chat, marked `(offline ES>EN)`. If a word is not in the dictionary (place and item names aside: "where are the gnoll camps" -> "gnoll kamp nerede"), you get the meanings of the known words instead of a broken sentence (`dead = tot, quest = Quest`).
 - Shift+Enter: if at least 80% of the words are known and none is unknown, the message is sent translated. Otherwise it is sent as you typed it, so no half-translated mix goes out. Names do not count.
 - The dictionary knows phrases, not every word, and fixes word order with patterns ("need tank" <-> "tank lazım"). For free conversation the desktop program (Google or AI) translates much better.
+- **Fewer service calls:** even while the desktop program runs, short sentences the dictionary fully knows ("ty", "inv pls", "need tank for sm") are translated by the dictionary, instantly and without using your AI tokens; they are marked `(dictionary)`. Short messages the desktop program translated are kept in a **translation memory** for your whole account, so the same message is never sent to the service twice (`(memory)`). The memory can be cleared on the Settings tab of the TranslateForever window.
 - See everything it knows in the dictionary window: `/tf dict` or the **Dictionary** button in the TranslateForever window. Search in both languages, switch languages, click a row to put it in the chat box.
 
 ## Setup

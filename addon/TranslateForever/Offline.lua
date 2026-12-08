@@ -23,6 +23,7 @@ for _, lang in ipairs(Offline.LANGS) do IS_LANG[lang] = true end
 Offline.IS_LANG = IS_LANG
 
 local MAX_SLOT = 4                  -- kalıptaki %s en fazla bu kadar sözcük alır
+local PHRASE_WORDS = 8              -- "sözlük cümlesi" en fazla bu kadar sözcüktür (Offline.Translate)
 -- Kalıp parçalarında boşluğun yeri sayıdır: %s ve %1 -> 1, %2 -> 2. İki boşluklu kalıpta diller
 -- sözcük sırasını değiştirebilir: "need %1 for %2" <-> "%2 için %1 lazım".
 local function IsSlot(part) return type(part) == "number" end
@@ -119,7 +120,7 @@ end
 
 -- Bağlantılar, renk kodları ve {işaret}ler "\1n\1" yer tutucusuyla korunur.
 local PROTECT = {
-    "|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r", "|H.-|h.-|h", "|c%x%x%x%x%x%x%x%x.-|r", "|T.-|t", "|A.-|a", "{[^{}]+}",
+    "|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r", "|cn[^:|]*:|H.-|h.-|h|r", "|H.-|h.-|h", "|c%x%x%x%x%x%x%x%x.-|r", "|T.-|t", "|A.-|a", "{[^{}]+}",
     "%[%u[^%[%]\1]*%]",                                -- elle yazılmış eşya adı: [Copper Bar] ([ogrinmar] değil)
 }
 
@@ -222,6 +223,32 @@ local function Words(variant)
     return words
 end
 
+-- Kullanıcının çeviri belleğinden sözlüğe eklediği çeviriler ({ { tr = "...", en = "..." }, ... },
+-- TranslateForeverDB.userPhrases). Kopyaları tutulur: Build kavrama "out" yazar, kayda girmesin.
+-- Yerleşik sözlükten önce gelir: aynı yazılışta kullanıcınınki kazanır.
+local userPhrases = {}
+function Offline.SetUserPhrases(list)
+    userPhrases = {}
+    for _, item in ipairs(type(list) == "table" and list or {}) do
+        local concept, count = { user = true }, 0
+        for _, lang in ipairs(Offline.LANGS) do
+            if type(item[lang]) == "string" and item[lang]:find("%S") then
+                concept[lang] = item[lang]
+                count = count + 1
+            end
+        end
+        if count >= 2 then userPhrases[#userPhrases + 1] = concept end
+    end
+    built = false
+end
+
+local function AllPhrases(data)
+    local all = {}
+    for _, concept in ipairs(userPhrases) do all[#all + 1] = concept end
+    for _, concept in ipairs(data.phrases) do all[#all + 1] = concept end
+    return all
+end
+
 local function Build()
     if built then return end
     built = true
@@ -235,7 +262,7 @@ local function Build()
         suffixes[lang] = list
     end
     local seen = {}
-    for _, concept in ipairs(data.phrases) do
+    for _, concept in ipairs(AllPhrases(data)) do
         concept.out = {}
         for _, lang in ipairs(Offline.LANGS) do
             local variants = SplitVariants(concept[lang] or concept.all)
@@ -492,6 +519,15 @@ end
 
 -- Tanınan bir parçayı stats.glosses'a ekler ("dead" = "ölü"); çeviri yarım kalırsa anlam listesi
 -- olarak gösterilir. Aynı yazılan ("lol" = "lol") eklenmez.
+-- Çeviriye giren bir parça (kalıp, ifade, sözcük ya da ad). Yalnızca en üst düzeyde sayılır (kalıbın
+-- %s'si içindekiler sayılmaz). Önündeki ayırıcıda noktalama yoksa önceki parçaya "eklenmiş" sayılır:
+-- "selam, nasılsın" iki ayrı cümledir, "ben gel" iki sözcüğün yan yana dizilmesidir.
+local function Piece(stats, seps, i, slot)
+    if slot then return end
+    if stats.pieces > 0 and not (seps[i] or ""):find("[%.,!%?;:]") then stats.joins = stats.joins + 1 end
+    stats.pieces = stats.pieces + 1
+end
+
 local function Gloss(stats, source, target)
     if Fold(source) == Fold(target) then return end
     for _, pair in ipairs(stats.glosses) do
@@ -539,6 +575,7 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
                 slotWords = slotWords + (slotB - slotA + 1)
             end
             local form = template.out[to]:gsub("%%([s%d])", function(c) return inner[tonumber(c) or 1] or "" end)
+            Piece(stats, seps, i, slot)
             out[#out + 1] = sep .. Capitalize(form, tokens[i].t, to)
             stats.known = stats.known + (best - i + 1) - slotWords
             i = best + 1
@@ -548,17 +585,20 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
             i = i + fixedLen
         elseif fixedLen > 0 and fixedEntry.concept.keep then
             -- her dilde aynı yazılan kısaltma (sm, zg, aq40...): olduğu gibi kalır
+            Piece(stats, seps, i, slot)
             out[#out + 1] = sep .. Source(tokens, seps, i, i + fixedLen - 1)
             stats.known = stats.known + fixedLen
             i = i + fixedLen
         elseif fixedLen > 0 and fixedEntry.concept.out[to] then
             local form = Capitalize(fixedEntry.concept.out[to], tokens[i].t, to)
             Gloss(stats, Source(tokens, seps, i, i + fixedLen - 1), form)
+            Piece(stats, seps, i, slot)
             out[#out + 1] = sep .. form
             stats.known = stats.known + fixedLen
             i = i + fixedLen
         else
             local token = tokens[i]
+            Piece(stats, seps, i, slot)
             out[#out + 1] = sep .. token.t
             -- Büyük harfle başlayan sözcük ad sayılır ("Ahmet gel", "Thrall nerede"); ad kalıbının
             -- %s'sindeki her sözcük de ("my name is sabri").
@@ -582,7 +622,10 @@ end
 -- kapsama (tanınan sözcüklerin oranı, 0-1; 1 ise her sözcük çevrildi) ve anlam listesi
 -- ({ {"dead", "ölü"}, ... }: çeviri yarım kaldığında cümle yerine gösterilebilir) ve tanınmayan
 -- sözcük sayısı (adlar, sayılar ve bağlantılar sayılmaz; metin çözümlenmediyse nil) ve bunlardan
--- kalıp boşluğu (%s) dışında kalanların sayısı.
+-- kalıp boşluğu (%s) dışında kalanların sayısı ve "sözlük cümlesi" mi: kısa (en fazla PHRASE_WORDS
+-- sözcük), her sözcüğü tanınan ve tek bir ifade ya da kalıpla (ya da noktalamayla ayrılmış birkaç
+-- ifadeyle: "selam, nasılsın") karşılanan mesaj. Böyle mesajın sözlük çevirisi güvenilirdir; köprü
+-- açıkken de servise sorulmaz. Sözcük sözcük dizilen çeviri ("ben çok gel") sözlük cümlesi sayılmaz.
 function Offline.Translate(text, from, to)
     if type(text) ~= "string" or not (IS_LANG[from] and IS_LANG[to]) then return nil, 0, {} end
     if from == to then return text, 1, {} end
@@ -590,12 +633,13 @@ function Offline.Translate(text, from, to)
     local protected, saved = Protect(text)
     local tokens, seps = Tokenize(protected)
     if #tokens == 0 then return nil, 0, {} end
-    local stats = { known = 0, unknown = 0, loose = 0, glosses = {} }
+    local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0 }
     local body = Render(tokens, seps, 1, #tokens, from, to, true, stats)
-    if stats.known == 0 then return nil, 0, {}, stats.unknown, stats.loose end
+    if stats.known == 0 then return nil, 0, {}, stats.unknown, stats.loose, false end
     local result = Restore(seps[1] .. body .. seps[#tokens + 1], saved)
     for _, pair in ipairs(stats.glosses) do pair[1] = Restore(pair[1], saved) end
-    return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown, stats.loose
+    local phrase = stats.unknown == 0 and stats.loose == 0 and stats.joins == 0 and #tokens <= PHRASE_WORDS
+    return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown, stats.loose, phrase
 end
 
 -- Çeviri cümle olarak kullanılabilir mi: kalıp boşluğu (%s) dışında bilinmeyen sözcük yok. Boşluktaki
@@ -621,7 +665,7 @@ function Offline.Detect(text, prefer)
     local best, bestScore, tied = nil, 0, {}
     for _, lang in ipairs(Offline.LANGS) do
         if (lang == "ru") == cyrillic then
-            local stats = { known = 0, unknown = 0, loose = 0, glosses = {} }
+            local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0 }
             Render(tokens, seps, 1, #tokens, lang, lang, true, stats)
             local score = stats.known
             for _, letter in ipairs(HINTS[lang] or {}) do
@@ -639,15 +683,15 @@ function Offline.Detect(text, prefer)
 end
 
 -- Gelen mesajı kullanıcının diline çevirir. Döner: çeviri, kaynak dil, kapsama, neden, anlam listesi,
--- kalıp dışında kalan bilinmeyen sözcük sayısı.
+-- kalıp dışında kalan bilinmeyen sözcük sayısı ve sözlük cümlesi mi (Offline.Translate).
 -- Çeviri yoksa nil ve neden: "same" = zaten sizin dilinizde, "unknown" = sözlükte yok.
 function Offline.Incoming(text, my)
     local from = Offline.Detect(text, my)
     if not from then return nil, nil, 0, "unknown", {} end
     if from == my then return nil, from, 0, "same", {} end
-    local result, coverage, glosses, _, loose = Offline.Translate(text, from, my)
+    local result, coverage, glosses, _, loose, phrase = Offline.Translate(text, from, my)
     if not result then return nil, from, 0, "unknown", {} end
-    return result, from, coverage, nil, glosses, loose
+    return result, from, coverage, nil, glosses, loose, phrase
 end
 
 -- Sözlüğün dökümü (/tf sözlük): lang dilindeki yazılışlar, to dilindeki karşılıklarıyla. Döner:
@@ -686,7 +730,7 @@ function Offline.List(lang, to, query)
         end
     end
     local data = TranslateForeverOfflineData or { phrases = {}, templates = {} }
-    for _, concept in ipairs(data.phrases) do
+    for _, concept in ipairs(AllPhrases(data)) do
         Add(concept.keep and list.kept or concept.n and list.nouns or list.phrases, concept)
     end
     for _, template in ipairs(data.templates) do Add(list.templates, template) end

@@ -948,8 +948,50 @@ local function BuildSettingsPage(page)
     dictionary:SetPoint("TOPLEFT", 308, -230)
     AddTip(dictionary, { T("Çevrimdışı sözlük"), T("Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."), "/tf sözlük  ·  /tf dict" })
 
+    -- Çeviri belleği: köprünün çevirdiği kısa mesajlar; aynısı yeniden gelince servise sorulmaz
+    Section(page, T("Çeviri belleği"), -268, T("Aynı mesaj servise yeniden sorulmaz"))
+    frame.memory = Label(page, "", FONT, WHITE)
+    frame.memory:SetPoint("TOPLEFT", 0, -303)
+    -- Temizlemeden önce oyunun onay penceresi sorulur
+    StaticPopupDialogs["TRANSLATEFOREVER_CLEAR_MEMORY"] = {
+        text = "%s", button1 = YES, button2 = NO,
+        OnAccept = function() TF.ClearMemory() end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    frame.clearMemory = Button(page, T("Belleği temizle"), 140, function()
+        local count = TF.MemoryCount()
+        if count == 0 then
+            TF.Print(T("Çeviri belleği zaten boş."))
+            return
+        end
+        StaticPopup_Show("TRANSLATEFOREVER_CLEAR_MEMORY",
+            T("Çeviri belleğindeki ") .. count .. T(" çeviri silinsin mi?") .. "\n" .. T("Sözlüğe eklenenler silinmez."))
+    end)
+    frame.clearMemory:SetPoint("TOPRIGHT", 0, -298)
+    AddTip(frame.clearMemory, { T("Çeviri belleği"),
+        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj yeniden yazılınca ya da tıklanınca servise sorulmadan buradan gelir."),
+        T("Sözlükteki kısa cümleler de servise sorulmadan sözlükle çevrilir."),
+        T("Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez.") })
+
+    frame.addMemory = Button(page, T("Sözlüğe ekle"), 130, function()
+        if TF.MemoryCount() == 0 then
+            TF.Print(T("Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."))
+            return
+        end
+        local added = TF.AddMemoryToDictionary()
+        if added > 0 then
+            TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
+        else
+            TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
+        end
+    end)
+    frame.addMemory:SetPoint("TOPRIGHT", frame.clearMemory, "TOPLEFT", -6, 0)
+    AddTip(frame.addMemory, { T("Sözlüğe ekle"),
+        T("Bellekteki çeviriler kendi sözlüğünüze eklenir: masaüstü programı kapalıyken de çevrilir ve Sözlük penceresinde görünür."),
+        T("Belleği temizleseniz de sözlükte kalır.") })
+
     local all = Button(page, T("Tüm ayarlar"), 150, function() TF.OpenOptions() end)
-    all:SetPoint("TOPLEFT", 0, -290)
+    all:SetPoint("TOPLEFT", 0, -340)
     AddTip(all, { T("Tüm ayarlar"), T("Ayar sayfası: sohbet, görevler ve hazır mesajlar."), "Options > AddOns > TranslateForever" })
 end
 
@@ -1005,8 +1047,20 @@ local function Build()
     BuildRepliesPage(pages[2])
     BuildQuestPage(pages[3])
     BuildSettingsPage(pages[4])
+    frame.RefreshMemory = function()
+        if frame.memory and TF.MemoryCount then
+            local count = TF.MemoryCount()
+            local shade = count > 0 and 1 or 0.6
+            local text = T("Kayıtlı: ") .. count .. T(" çeviri")
+            local own = TF.UserPhraseCount and TF.UserPhraseCount() or 0
+            if own > 0 then text = text .. "  |cff999999(" .. T("sözlükte: ") .. own .. ")|r" end
+            frame.memory:SetText(text)
+            frame.memory:SetTextColor(shade, shade, shade)
+        end
+    end
     frame.RefreshPages = function()
         RefreshQuestPage()
+        frame.RefreshMemory()
         if frame.myLanguage then
             frame.myLanguage:SetText(T("Benim dilim: ") .. TF.LanguageName(TF.GetSetting("offlineMy")))
             frame.gameLanguage:SetText(T("Oyun dili: ") .. TF.LanguageName(TF.GetSetting("offlineGame")))
@@ -1061,6 +1115,9 @@ end
 
 TF.On("replies", RefreshReplies)
 TF.On("settings", Refresh)
+TF.On("memory", function()                                  -- yeni çeviri kaydedildi: sayaç hemen güncellensin
+    if frame and frame.RefreshMemory then frame.RefreshMemory() end
+end)
 TF.On("bridge", function(alive)
     TF.bridgeAlive = alive
     SetStatus(alive)
