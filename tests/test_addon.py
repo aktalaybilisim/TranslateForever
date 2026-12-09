@@ -149,6 +149,8 @@ function LinkUtil.RegisterLinkHandler(t, fn) LinkUtil.handlers[t] = fn end
 ChatFrameUtil = { filters = {} }
 function ChatFrameUtil.AddMessageEventFilter(event, fn) ChatFrameUtil.filters[event] = fn end
 function ChatFrameUtil.ActivateChat(box) box.active = true; FOCUS = box end
+function ChatFrameUtil.GetActiveWindow() return ACTIVE end      -- açık sohbet yazma kutusu (yoksa nil)
+function ChatFrameUtil.DeactivateChat(box) box.active = false; ACTIVE = nil; DEACTIVATED = box end
 
 function RunTimers()
     local pending = TIMERS
@@ -546,6 +548,63 @@ def test_missing_bridge_gives_back_the_outgoing_message():
     ok.PreSend(box)
     ok.RunTimers()
     assert ok.OPENED is None and lines(ok.NOTES) == []
+
+
+def _frames_until_idle(g):
+    seen = []
+    for _ in range(80):
+        frame = bridge.decode(screen(g))
+        if frame and (not seen or seen[-1] != frame):
+            seen.append(frame)
+        advance(g, 10)
+    return seen
+
+
+def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
+    lua, g = boot()
+    text = "kale kapısında buluşalım"
+    box = g.NewEditBox("GUILD")
+    box.text = text
+    g.PreSend(box)
+    g.FocusLost(box)                                 # gönderimin kendi kapanışı: sayılmaz
+    lua.execute("NOW = NOW + 1")
+    g.FocusLost(box)                                 # köprü yazarken Enter'a basıldı: kutu erken kapandı
+    left = g.NewEditBox("GUILD")                     # köprünün son Enter'ı boş bir kutuyu açık bıraktı
+    left.active = True
+    g.ACTIVE = left
+    drain(g)
+    g.RunTimers()                                    # çeviri gelmedi
+    assert left.active is False and g.ACTIVE is None, "boş kutu kapanmalı: köprünün Enter'ı kutuyu yeniden açabilsin"
+    assert g.OPENED is None, "kutuya konmaz: köprü bir kez daha yazar"
+    assert lines(g.NOTES) == [], "ilk denemede uyarı yok"
+    last = _frames_until_idle(g)[-1]
+    assert last.kind == bridge.KIND_OUTGOING_AUTO and last.text == "Guild\n/g\n" + text, last
+    assert not g.TranslateForever.BridgeKnownDown()
+
+    lua.execute("NOW = NOW + 1")                     # ikinci yazmada da Enter'a basıldı
+    g.FocusLost(box)
+    g.RunTimers()
+    assert g.OPENED.text == text, "özgün mesaj kutuya geri konmalı"
+    assert "Enter'a basıldı" in lines(g.NOTES)[-1]
+    assert "yanıt vermiyor" not in "".join(lines(g.NOTES)), "köprü çalışıyor: uyarı yok"
+    assert not g.TranslateForever.BridgeKnownDown(), "çevrimdışına geçilmemeli"
+    drain(g)
+    g.PreSend(g.OPENED)                              # yeniden gönderilince yine köprüyle çevrilir
+    assert g.OPENED.text == ""
+    assert bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
+
+    lua, g = boot()                                  # o sırada yeni bir mesaj yazılıyorsa üstüne yazılmaz
+    box = g.NewEditBox("GUILD")
+    box.text = text
+    g.PreSend(box)
+    lua.execute("NOW = NOW + 1")
+    g.FocusLost(box)
+    typing = g.NewEditBox("GUILD")
+    typing.text, typing.active = "yeni mesaj", True
+    g.ACTIVE = typing
+    g.RunTimers()
+    assert typing.text == "yeni mesaj" and g.DEACTIVATED is None and g.OPENED is None
+    assert lines(g.NOTES)[-1].endswith(text)
 
 
 # ---- çevrimdışı çeviri ------------------------------------------------------------------

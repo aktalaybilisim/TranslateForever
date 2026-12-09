@@ -862,6 +862,11 @@ local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen �
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
 local hintShown
+-- Köprü çeviriyi yazarken (Enter, yapıştır, Enter) kullanıcı da Enter'a basarsa kutu erken kapanır ve
+-- çeviri gitmez. Bekleme sırasında kutu açılıp kapandıysa (gönderimden sonraki ilk kapanış sayılmaz)
+-- köprü çalışıyordur: "yanıt vermiyor" denmez, mesaj kutuya geri konur.
+local passSentAt, passTouched
+local TOUCH_AFTER = 0.2         -- gönderimin kendi kapanışından sonraki kapanışlar sayılır (sn)
 
 -- Kutunun kanalını seçen komut: "/p", "/1", "/w İsim". Bilinmiyorsa nil.
 local function ChannelPrefix(box, chatType)
@@ -902,6 +907,59 @@ local function OfflineSend(box, text)
             Print(T("\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"))
         end
     end
+end
+
+-- Açık ve boş sohbet kutusunu kapatır: köprü yazmaya Enter ile kutuyu açarak başlar, kutu açıksa o
+-- Enter onu kapatırdı. Kutuda yazı varsa false döner (kullanıcı yeni bir mesaj yazıyordur).
+local function CloseEmptyChatBox()
+    local active = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
+        or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+    if type(active) ~= "table" then return true end
+    local ok, typed = pcall(active.GetText, active)
+    if not ok or IsSecret(typed) or (type(typed) == "string" and typed:find("%S")) then return false end
+    local deactivate = (ChatFrameUtil and ChatFrameUtil.DeactivateChat) or ChatEdit_DeactivateChat
+    if deactivate then pcall(deactivate, active) end
+    return true
+end
+
+-- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
+-- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
+local function SendAuto(text, label, body, again)
+    SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+    local deadline = GetTime() + TYPE_WAIT
+    passUntil, passSource = deadline, text
+    passSentAt, passTouched = GetTime(), false
+    -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir.
+    -- İşaretli kareyi köprü, ilkini zaten aldıysa atlar.
+    C_Timer.After(RETRY_AT, function()
+        if passUntil ~= deadline then return end
+        SendToApp(KIND_OUTGOING_AUTO, RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+    end)
+    C_Timer.After(TYPE_WAIT, function()
+        if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
+        passUntil = nil
+        if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor
+            passTouched = nil
+            local free = CloseEmptyChatBox()
+            if again and free then                    -- köprü bir kez daha yazar
+                SendAuto(text, label, body, false)
+                return
+            end
+            if free then
+                TF.PutInChat(text, true)              -- özgün mesaj; gönderilirken yine çevrilir
+                Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve mesaj gitmedi; mesajınız sohbet kutusuna geri kondu, yeniden gönderin. Çeviri yazılırken tuşlara basmayın."))
+            else                                      -- kutuda yeni bir yazı var: üstüne yazılmaz
+                Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve şu mesaj gitmedi: ") .. Escape(text))
+            end
+            return
+        end
+        BridgeDown()
+        local result = OfflineSendable(text)          -- kaybolmasın: çevrimdışı çevrilip kutuya konur
+        TF.PutInChat(result or text)
+        BridgeNotice(result
+            and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
+            or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
+    end)
 end
 
 local function OnPreSendText(_, box)
@@ -986,26 +1044,7 @@ local function OnPreSendText(_, box)
     box:SetText("")
     passSource = text
     if DB.autosend and prefix then
-        local body = Utf8Cut(prefix, 60) .. "\n" .. Clean(text)
-        SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
-        local deadline = GetTime() + TYPE_WAIT
-        passUntil = deadline
-        -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir.
-        -- İşaretli kareyi köprü, ilkini zaten aldıysa atlar.
-        C_Timer.After(RETRY_AT, function()
-            if passUntil ~= deadline then return end
-            SendToApp(KIND_OUTGOING_AUTO, RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
-        end)
-        C_Timer.After(TYPE_WAIT, function()
-            if passUntil ~= deadline then return end  -- çeviri geldi ya da yeni bir mesaj yazıldı
-            passUntil = nil
-            BridgeDown()
-            local result = OfflineSendable(text)      -- kaybolmasın: çevrimdışı çevrilip kutuya konur
-            TF.PutInChat(result or text)
-            BridgeNotice(result
-                and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
-                or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
-        end)
+        SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
         passUntil = GetTime() + PASTE_WAIT
@@ -1018,6 +1057,7 @@ end
 
 local function OnFocusLost(_, box)
     if pasteBox == box then pasteBox = nil end
+    if passUntil and passSentAt and GetTime() - passSentAt > TOUCH_AFTER then passTouched = true end
 end
 
 local function SetupOutgoing()

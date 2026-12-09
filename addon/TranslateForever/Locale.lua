@@ -107,6 +107,10 @@ EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar
 EN["Masaüstü programı yanıt vermiyor; çeviri yapılamadı."] = "The desktop program is not answering; nothing was translated."
 EN["Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."] =
     "The desktop program is not answering; your message was put back in the chat box untranslated."
+EN["Çeviri sohbete yazılırken Enter'a basıldı ve mesaj gitmedi; mesajınız sohbet kutusuna geri kondu, yeniden gönderin. Çeviri yazılırken tuşlara basmayın."] =
+    "Enter was pressed while the translation was being typed into chat, so the message was not sent; it is back in the chat box, send it again. Don't press keys while the translation is being typed."
+EN["Çeviri sohbete yazılırken Enter'a basıldı ve şu mesaj gitmedi: "] =
+    "Enter was pressed while the translation was being typed into chat, so this message was not sent: "
 EN["Masaüstü programı yanıt vermiyor; mesaj sohbet kutusuna kondu, Enter ile gönderin."] =
     "The desktop program is not answering; the message is in the chat box, press Enter to send it."
 EN["[hazır mesaj]"] = "[ready message]"
