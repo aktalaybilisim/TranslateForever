@@ -1,7 +1,7 @@
 {
   "game": "World of Warcraft: Forever",
-  "clientBuild": "1.60.1.71139",
-  "generatedAtUtc": "2026-12-04T23:54:43Z",
+  "clientBuild": "1.60.1.71309",
+  "generatedAtUtc": "2026-12-06T13:21:54Z",
   "totalPlayableQuests": 6898,
   "excludedUsageStatus": {
     "test": 5,
@@ -12,15 +12,15 @@
   },
   "factions": {
     "horde": 1844,
-    "alliance": 2146,
-    "both": 2308,
-    "unknown": 600
+    "alliance": 2147,
+    "both": 2317,
+    "unknown": 590
   },
   "factionSources": {
-    "AllTheThings/Camelot": 5285,
-    "unclassified": 600,
+    "AllTheThings/Camelot": 5298,
+    "unclassified": 590,
     "AreaTable.FactionGroupMask": 20,
-    "AllTheThings/VanillaSOD": 916,
+    "AllTheThings/VanillaSOD": 913,
     "AllTheThings/Vanilla": 77
   },
   "locales": {

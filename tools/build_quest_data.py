@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "data", "quests")
-WAGO_BUILD = "1.60.1.71139"
+WAGO_BUILD = "1.60.1.71309"
 
 # Race IDs from WoW Forever 1.60.1.71139 ChrRaces.db2 (Alliance=0 -> Alliance, Alliance=1 -> Horde)
 ALLIANCE_RACES = {1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 52, 85, 86, 95}
@@ -560,7 +560,7 @@ def main():
     cache = args.cache_dir
     ensure_cache(cache)
 
-    print("1. Loading Wago DB2 reference tables (1.60.1.71139)...")
+    print(f"1. Loading Wago DB2 reference tables ({WAGO_BUILD})...")
     qv2_rows = fetch_wago_csv("QuestV2", cache)
     qv2_ids = {int(r["ID"]) for r in qv2_rows}
 
@@ -849,9 +849,11 @@ def main():
                     locale_source_stats[bcp][fld]["TranslateForever (MIT)"] += 1
 
     print("5. Writing data/quests/ outputs...")
-    if os.path.exists(OUT_DIR):
-        shutil.rmtree(OUT_DIR)
     os.makedirs(OUT_DIR, exist_ok=True)
+    for sub in ("LICENSES", "factions", "locales"):
+        sub_p = os.path.join(OUT_DIR, sub)
+        if os.path.exists(sub_p):
+            shutil.rmtree(sub_p)
 
     # Copy MIT license texts verbatim into data/quests/LICENSES/
     lic_dir = os.path.join(OUT_DIR, "LICENSES")

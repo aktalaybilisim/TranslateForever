@@ -1,17 +1,17 @@
 # World of Warcraft: Forever — Çevrimdışı Görev Veritabanı (Offline Quest Data)
 
-World of Warcraft: Forever (istemci sürümü **`1.60.1.71139`**) için hazırlanmış çevrimdışı Horde / Alliance görev veritabanı ve MIT / izinli açık lisans filtresinden geçirilmiş çok dilli çeviri klasörleri.
+World of Warcraft: Forever (istemci sürümü **`1.60.1.71309`**) için hazırlanmış çevrimdışı Horde / Alliance görev veritabanı ve MIT / izinli açık lisans filtresinden geçirilmiş çok dilli çeviri klasörleri.
 
-*Offline quest dataset for World of Warcraft: Forever (client build `1.60.1.71139`), split by faction (`alliance`, `horde`, `both`, `unknown`) and organized into per-language folders under strict MIT / permissive + official Blizzard provenance filtering.*
+*Offline quest dataset for World of Warcraft: Forever (client build `1.60.1.71309`), split by faction (`alliance`, `horde`, `both`, `unknown`) and organized into per-language folders under strict MIT / permissive + official Blizzard provenance filtering.*
 
 ## Özet
 
 - **Toplam oynanabilir görev:** `6.898` (test, kullanılmayan, yer tutucu ve uygulanmamış 220 görev çıkarılmıştır)
 - **Faction dağılımı** (AllTheThings MIT `Camelot` + `VanillaSOD` + `Vanilla` ve Blizzard `AreaTable.FactionGroupMask`):
-  - **Alliance:** `2.146` görev (`factions/alliance.json`)
+  - **Alliance:** `2.147` görev (`factions/alliance.json`)
   - **Horde:** `1.844` görev (`factions/horde.json`)
-  - **Both (Ortak / Tarafsız):** `2.308` görev (`factions/both.json`)
-  - **Unknown (Yeni Forever / tartışmalı bölge, henüz ATT etiketsiz):** `600` görev (`factions/unknown.json`)
+  - **Both (Ortak / Tarafsız):** `2.317` görev (`factions/both.json`)
+  - **Unknown (Yeni Forever / tartışmalı bölge, henüz ATT etiketsiz):** `590` görev (`factions/unknown.json`)
 - **Hazır dil klasörleri (`locales/`):** `21` dil (her alan kaynak bazında denetlenmiş; GPL, CC BY-NC, CC BY-SA, All Rights Reserved ve ticari/özel site kaynakları tamamen dışlanmıştır).
 
 ## Klasör Yapısı
@@ -24,10 +24,10 @@ data/quests/
 ├── manifest.json               Genel sürüm, faction ve dil kapsam istatistikleri
 ├── index.json                  Tüm 6.898 görevin ana dizini (faction, bölge, seviye, ırk, sınıf, ön koşul)
 ├── factions/                   İngilizce (en-US) ana görev metinleri + üstveri, faction bazlı:
-│   ├── alliance.json           2.146 Alliance görevi
+│   ├── alliance.json           2.147 Alliance görevi
 │   ├── horde.json              1.844 Horde görevi
-│   ├── both.json               2.308 ortak/tarafsız görev
-│   └── unknown.json              600 henüz faction etiketi atanmamış yeni Forever görevi
+│   ├── both.json               2.317 ortak/tarafsız görev
+│   └── unknown.json              590 henüz faction etiketi atanmamış yeni Forever görevi
 └── locales/                    Dil klasörleri (BCP-47):
     ├── en-US/                  İngilizce kaynak metinler (quests.json, meta.json)
     ├── tr-TR/                  Türkçe (%100 tamamlandı: quests.json, translateforever.json, meta.json, todo.json)
@@ -50,7 +50,7 @@ Her görev kaydı, `addon/TranslateForever/Quest.lua` eklentisinin kullandığı
 | `progress` | `progress` (`GetProgressText`) | Görev devam ederken NPC'nin söylediği metin |
 | `reward` | `reward` (`GetRewardText`) | Görev teslim edilirken NPC'nin söylediği metin |
 | `faction` | — | `"alliance"`, `"horde"`, `"both"` veya `"unknown"` |
-| `zone` | — | Bölge adı (`AreaTable` / `UiMap` `1.60.1.71139`) |
+| `zone` | — | Bölge adı (`AreaTable` / `UiMap` `1.60.1.71309`) |
 | `sources` | — | Her alanın hangi temiz kaynaktan alındığını gösterir |
 
 > **Önemli not (`en-US` `objective` alanı hakkında):** Blizzard'ın resmî web API'si ve DB2 tabloları görevlerin kısa `objective` (hedef özeti) cümlesini dışarı vermez; kamuya açık İngilizce `objective` dökümleri ise QuestieDB (All Rights Reserved / GPLv3), CMaNGOS/ForeverDB (GPLv3) veya Warcraft Wiki (CC BY-SA 4.0) lisanslıdır. MIT lisans filtresi katı uygulandığı için bu kaynaklar `en-US` içine **bilinçli olarak alınmamıştır** (`en-US`'te `title`, `description`, `progress`, `reward` tamdır; `objective` alanı ileride doğrudan oyun istemcisinin kendi `questcache.wdb` dosyasından veya kullanıcı tercihine göre ayrı bir referans kaynaktan tamamlanabilir). Buna karşın `tr-TR`, `zh-CN`, `it-IT`, `sv-SE`, `da-DK`, `hr-HR`, `lt-LT`, `pl-PL`, `ro-RO`, `th-TH` gibi MIT/izinli dil klasörlerinde `objective` çevirileri hazır olarak (~5.500–5.988 görev) bulunmaktadır.
@@ -111,7 +111,7 @@ Her görev kaydı, `addon/TranslateForever/Quest.lua` eklentisinin kullandığı
 python tools\build_quest_data.py --cache-dir <önbellek-klasörü>
 ```
 
-Script tüm MIT ve Wago.tools (`1.60.1.71139`) kaynaklarını indirir/okur, lisans filtresini alan bazında uygular ve `data/quests/` klasörünü sıfırdan üretir.
+Script tüm MIT ve Wago.tools (`1.60.1.71309`) kaynaklarını indirir/okur, lisans filtresini alan bazında uygular ve `data/quests/` klasörünü sıfırdan üretir.
 
 ## Oyundan Toplanan Metinler (`captures/en-US.json`)
 
