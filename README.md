@@ -305,7 +305,11 @@ Görev metinlerini anlamayan oyuncular için: görevi kendi dilinizde okuyun.
 - **PlusWorks Studio:** Türkçede geri kalan **1.122 görev** (1.049 açıklama, 72 başlık, 40 teslim, 1 ilerleme
   metni), başka hiçbir Türkçe çeviri kullanılmadan doğrudan İngilizce metinden, yapay zekâ destekli
   olarak Türkçeye çevrildi (MIT). Yer tutucular ve paragraf yapısı otomatik olarak doğrulandı.
-- **Başka lisanslı projeler kullanılmadı:** GPL (WoWLang, ClassicUA, CMaNGOS/VMaNGOS), CC BY-SA
+- **İlerleme ve teslim metinlerinin özgün İngilizcesi** Forever Rosetta Stone'un
+  [Spoken](https://github.com/rusty-key/spoken-wow) projesinden aktardığı metinlerdir. Bunlar MIT
+  lisanslı içerik değil, Blizzard'ın oyun metnidir: Spoken'ın MIT lisansı yalnızca kendi kodunu kapsar
+  ve projenin kendi beyanına göre metinler bir vmangos veritabanından çıkarılmıştır.
+- **Başka lisanslı projelerden doğrudan metin alınmadı:** GPL (WoWLang, ClassicUA, CMaNGOS/VMaNGOS), CC BY-SA
   (ForeverTR), ticari olmayan kullanım lisansları (Czech Forever, Forever Translated Polish, QuestIT),
   tüm hakları saklı projeler (QuestieDB, MultiLanguage) ve Wowhead gibi sitelerden hiçbir metin
   alınmadı. Görevlerin taraf ve bölge bilgisi [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings)

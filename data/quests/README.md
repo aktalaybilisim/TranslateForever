@@ -72,14 +72,14 @@ Her görev kaydı, `addon/TranslateForever/Quest.lua` eklentisinin kullandığı
 | `pl-PL` | Lehçe | MIT/izinli (CC-BY-NC-SA ve CC-BY hariç) | 6.845 | 6.134 | 5.526 | 6.374 | 3.586 | 4.588 |
 | `cs-CZ` | Çekçe (kısmi) | MIT/izinli (CC-BY-NC hariç) | 6.248 | 728 | 1.089 | 3.907 | 3.586 | 4.588 |
 | `uk-UA` | Ukraynaca (kısmi) | MIT/izinli (GPL-3.0 hariç) | 6.406 | 1.385 | 1.478 | 3.894 | 3.586 | 4.588 |
-| `de-DE` | Almanca | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.855 | 12 | 6.633 | 3.587 | 4.626 |
-| `es-ES` | İspanyolca (ES) | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.852 | 14 | 6.634 | 3.587 | 4.622 |
-| `es-MX` | İspanyolca (MX) | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.838 | 16 | 6.634 | 3.587 | 4.620 |
-| `fr-FR` | Fransızca | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.852 | 213 | 6.633 | 3.587 | 4.625 |
-| `ko-KR` | Korece | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.855 | 14 | 6.639 | 3.587 | 4.599 |
-| `pt-BR` | Portekizce (BR) | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.838 | 18 | 6.634 | 3.587 | 4.616 |
-| `ru-RU` | Rusça | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.855 | 16 | 6.634 | 3.587 | 4.614 |
-| `zh-TW` | Çince (Geleneksel) | Blizzard resmî + Spoken (MIT) + izinli | 6.855 | 6.854 | 17 | 6.634 | 3.587 | 4.596 |
+| `de-DE` | Almanca | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.855 | 12 | 6.633 | 3.587 | 4.626 |
+| `es-ES` | İspanyolca (ES) | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.852 | 14 | 6.634 | 3.587 | 4.622 |
+| `es-MX` | İspanyolca (MX) | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.838 | 16 | 6.634 | 3.587 | 4.620 |
+| `fr-FR` | Fransızca | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.852 | 213 | 6.633 | 3.587 | 4.625 |
+| `ko-KR` | Korece | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.855 | 14 | 6.639 | 3.587 | 4.599 |
+| `pt-BR` | Portekizce (BR) | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.838 | 18 | 6.634 | 3.587 | 4.616 |
+| `ru-RU` | Rusça | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.855 | 16 | 6.634 | 3.587 | 4.614 |
+| `zh-TW` | Çince (Geleneksel) | Blizzard metni (Spoken üzerinden olanlar dâhil) + izinli | 6.855 | 6.854 | 17 | 6.634 | 3.587 | 4.596 |
 
 ## Türkçe (`tr-TR`) Durumu — %100 Tamamlandı (MIT)
 
@@ -96,6 +96,7 @@ Her görev kaydı, `addon/TranslateForever/Quest.lua` eklentisinin kullandığı
    - Her görevin her alanı (`title`, `objective`, `description`, `progress`, `reward`) kaynak ve köken (`source`, `origin`) etiketine göre tek tek denetlenir.
    - GPL (`WoWLang`, `ClassicUA`, `wow-forever-japanese`, `CMaNGOS`/`VMaNGOS`/`DonData` GPL dosyaları), CC BY-SA 4.0 (`ForeverTR`), CC BY-NC (`Czech Forever`, `Forever Translated Polish`), ticari-olmayan özel lisans (`QuestIT`/`WoWForeverIT`), All Rights Reserved (`QuestieDB`, `MultiLanguage`) ve ticari web siteleri (`Wowhead`, `Icy Veins`) **otomatik olarak reddedilir**.
    - Reddedilen alan sayıları her dilin `meta.json` dosyasındaki `excludedNonMitSources` bölümünde şeffaf biçimde raporlanır.
+   - **Spoken hakkında not:** `Spoken` etiketli ilerleme ve teslim metinleri MIT lisanslı içerik değil, Blizzard'ın oyun metnidir. Spoken'ın MIT lisansı yalnızca kendi kodunu kapsar; projenin kendi beyanına göre bu metinler bir vmangos veritabanından çıkarılmıştır (az sayıda Forever görevi EG Link çıktısından, bir bölümü oyuncu katkılarından). VMaNGOS ve EG Link'ten doğrudan hiçbir dosya alınmaz, ama Spoken üzerinden gelen metnin onlardan bağımsız olduğu iddia edilmez. Ayrıntı: [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md).
 2. **1.122 Türkçe görevin sıfırdan çevirisi (`locales/tr-TR/translateforever.json` — MIT):**
    - Lisans nedeniyle dışlanan `ForeverTR` (CC BY-SA 4.0) kayıtları dâhil eksik kalan **1.122 görev** (`1.049` açıklama, `72` başlık, `40` teslim, `1` ilerleme) başka hiçbir Türkçe çeviri metni referans alınmadan, doğrudan özgün İngilizce (`en-US`) görev metinlerinden sıfırdan çevrilmiştir.
    - Çeviriler bölge ve faction bütünlüğü korunarak 31 partide yapay zekâ destekli RPG çeviri akışıyla üretilmiş; her kayıtta `{name}`, `{class}`, `{race}`, `$N`, `$n`, `$C`, `$c`, `$R`, `$r` yer tutucu eşitliği, paragraf kırılımı (`\n\n`) sayısı ve boş/çevrilmemiş alan kontrolü otomatik olarak doğrulanmıştır (`0` hata).

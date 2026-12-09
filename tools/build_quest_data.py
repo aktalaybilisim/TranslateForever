@@ -33,7 +33,9 @@ HORDE_RACES = {2, 5, 6, 8, 9, 10, 26, 27, 28, 31, 35, 36, 70, 84, 96}
 # Clean license policy for ForeverRosettaStone field provenance:
 # ONLY accept:
 #   1. Official Blizzard original game data (same copyright status as base en-US game text)
-#   2. Spoken (MIT-licensed repo capturing Blizzard's in-game quest dialogue)
+#   2. Spoken: Blizzard's quest dialogue as referenced by Forever Rosetta Stone. The text is Blizzard's,
+#      not MIT (Spoken's MIT license covers its code only); per Spoken's THIRD_PARTY.md it is extracted
+#      from a vmangos database. See data/quests/SOURCES_AND_LICENSES.md.
 #   3. ForeverRosettaStoneAI with origin == "ai" (Raphaël / rphlmr's own permissive MIT-repo translations)
 #   4. varldenAvKrigskraft (MIT-licensed Swedish translation)
 # Strictly EXCLUDE: questie (ARR/GPLv3), wowhead/icyVeins/WoW Forever GG (proprietary),

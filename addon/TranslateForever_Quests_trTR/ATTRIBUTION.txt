@@ -5,6 +5,7 @@ License: MIT (TranslateForever + ForeverRosettaStoneAI)
 Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.
 Full source audit: data/quests/SOURCES_AND_LICENSES.md in the TranslateForever repository.
 Credits: PlusWorks Studio (TranslateForever), Raphaël / rphlmr (Forever Rosetta Stone),
-AllTheThings WoW Addon (MIT), Rusty Key / Spoken (MIT), qqytqqyt / WoWTranslator (MIT),
+AllTheThings WoW Addon (MIT), qqytqqyt / WoWTranslator (MIT),
 Ninsew / Världen av Krigskraft (MIT), z4mbo / WOW Forver - Italiano (MIT).
+Quest dialogue source text via Rusty Key / Spoken (code MIT; the game text is Blizzard's, not MIT).
 World of Warcraft and related trademarks/game content are (c) Blizzard Entertainment, Inc.

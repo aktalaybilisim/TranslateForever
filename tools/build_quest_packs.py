@@ -296,8 +296,9 @@ def build_pack(bcp: str) -> str:
         f"Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.\n"
         f"Full source audit: data/quests/SOURCES_AND_LICENSES.md in the TranslateForever repository.\n"
         f"Credits: PlusWorks Studio (TranslateForever), Raphaël / rphlmr (Forever Rosetta Stone),\n"
-        f"AllTheThings WoW Addon (MIT), Rusty Key / Spoken (MIT), qqytqqyt / WoWTranslator (MIT),\n"
+        f"AllTheThings WoW Addon (MIT), qqytqqyt / WoWTranslator (MIT),\n"
         f"Ninsew / Världen av Krigskraft (MIT), z4mbo / WOW Forver - Italiano (MIT).\n"
+        f"Quest dialogue source text via Rusty Key / Spoken (code MIT; the game text is Blizzard's, not MIT).\n"
         f"World of Warcraft and related trademarks/game content are (c) Blizzard Entertainment, Inc.\n"
     )
     with open(os.path.join(out_dir, "ATTRIBUTION.txt"), "w", encoding="utf-8", newline="\n") as f:
