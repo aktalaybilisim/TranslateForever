@@ -794,7 +794,8 @@ local function FromLibrary(source)
     local translated, missing = Lookup(source, items, text)
     if not translated then return false end
     Apply(source, items, translated, key, missing > 0)
-    if missing > 0 and not asked[key] and not waiting and TF.BridgeAlive and TF.BridgeAlive() then
+    if missing > 0 and not asked[key] and not waiting and TF.BridgeAlive and TF.BridgeAlive()
+        and not (TF.ChatPending and TF.ChatPending()) then
         asked[key] = "auto"
         Request(source, items, text, key, true, translated, true)
     end
@@ -819,6 +820,12 @@ local function RefreshSoon()
         pending = false
         Refresh()
     end))
+end
+
+-- Köprü çeviremeyince yanıt olarak "(çeviri yapılamadı: neden)" yazar (İngilizce arayüzde "(translation
+-- failed: ...)"). Bu bir çeviri değildir: görevin yerine yazılmaz, kütüphaneye de girmez.
+local function Failed(result)
+    return result:find("^%s*%(çeviri yapılamadı:") ~= nil or result:find("^%s*%(translation failed:") ~= nil
 end
 
 -- have: çevirisi zaten bulunan parçalar (rol -> çeviri); verilirse yalnızca öteki parçalar gönderilir.
@@ -848,8 +855,9 @@ Request = function(source, items, text, key, inPlace, have, quiet)
         if mine then waiting = nil end
         local translated
         if result and result ~= "" then
+            local failed = Failed(result)
             result = TF.Escape(result):gsub("%s*<br>%s*", "\n")
-            translated = Split(need, result)
+            translated = not failed and Split(need, result) or nil
             if translated then
                 for role, value in pairs(have or {}) do
                     if not translated[role] then translated[role] = value end
@@ -889,9 +897,10 @@ Request = function(source, items, text, key, inPlace, have, quiet)
     end
 end
 
--- Sayfanın yalnızca bir bölümü çevrili ve eksik bölüm düğmeyle henüz istenmedi: tıklama onu ister.
+-- Sayfanın yalnızca bir bölümü çevrili, eksik bölüm düğmeyle henüz istenmedi ve köprü bu oturumda yanıt
+-- verdi: tıklama eksik bölümü ister. Köprüyü kullanmayan oyuncuda tıklama doğrudan özgün metne döner.
 local function RestWanted(name)
-    return partial[name] and asked[active[name]] ~= "click"
+    return partial[name] and asked[active[name]] ~= "click" and TF.BridgeAlive ~= nil and TF.BridgeAlive()
 end
 
 -- Düğme: çeviri gösteriliyorsa özgün metne döner; değilse kütüphaneden, paketten ya da köprüden çevirir.

@@ -364,12 +364,13 @@ local function BridgeKnownDown()
 end
 TF.BridgeKnownDown = function() return BridgeKnownDown() end
 
+local aliveAt                     -- köprünün en son yanıt verdiği an; yanıt vermediği görülünce silinir
+
 local function BridgeDown()
     appDownAt = GetTime()
+    aliveAt = nil                 -- yeniden yanıt verene kadar kendiliğinden istek gönderilmez (TF.BridgeAlive)
     Fire("bridge", false)
 end
-
-local aliveAt                     -- köprünün en son yanıt verdiği an
 
 local function BridgeUp()
     appDownAt = nil
@@ -868,6 +869,12 @@ local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen �
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
 local hintShown
+
+-- Köprünün sohbete yazacağı bir çeviri ya da hazır mesaj bekleniyor. O sırada kendiliğinden istek gönderilmez:
+-- alıcı kutusu klavye odağını alırsa köprünün Enter'ı sohbet yerine ona gider.
+function TF.ChatPending()
+    return passUntil ~= nil or passText ~= nil
+end
 -- Köprü çeviriyi yazarken (Enter, yapıştır, Enter) kullanıcı da Enter'a basarsa kutu erken kapanır ve
 -- çeviri gitmez. Bekleme sırasında kutu açılıp kapandıysa (gönderimden sonraki ilk kapanış sayılmaz)
 -- köprü çalışıyordur: "yanıt vermiyor" denmez, mesaj kutuya geri konur.

@@ -2048,7 +2048,9 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     assert body.text == "They are a foe worthy of my blade.", "çevirisi olmayan bölüm özgün kalır"
     assert not g.TranslateForeverBridge.shown, "köprü yanıt vermediyse kendiliğinden istek gönderilmez"
 
-    button.scripts.OnClick(button)                   # tıklama: yalnızca eksik bölüm istenir
+    button.scripts.OnClick(button)                   # köprü hiç yanıt vermedi: tıklama özgün metne döner
+    assert title.text == "The Only Good Brinescale..." and not g.TranslateForeverBridge.shown
+    button.scripts.OnClick(button)                   # çeviri yeniden açılır: yalnızca eksik bölüm istenir
     assert button.label.text == "[...]" and title.text == "Tek Iyi Brinescale..."
     frames = _collect_frames(g)
     assert len(frames) == 1 and frames[0].text.endswith("\nThey are a foe worthy of my blade."), frames
@@ -2067,6 +2069,11 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     button.scripts.OnClick(button)
 
     lua.execute('QUEST_ID = 95777; PROGRESS = "Is their leader dead?"')
+    lua.execute("REAL_PENDING = TranslateForever.ChatPending; TranslateForever.ChatPending = function() return true end")
+    open_page()                                      # köprü sohbete bir çeviri yazmak üzere: araya girilmez
+    assert title.text == "Tek Iyi Brinescale..." and not g.TranslateForeverBridge.shown
+    lua.execute("TranslateForever.ChatPending = REAL_PENDING; QuestFrame.hooks.OnHide(QuestFrame)")
+    assert not tf.ChatPending()
     open_page()                                      # köprü artık yanıt verdi: eksik bölüm kendiliğinden istenir
     assert title.text == "Tek Iyi Brinescale..." and button.label.text == "[...]"
     frames = _collect_frames(g)
@@ -2080,6 +2087,19 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     _collect_frames(g)
     g.RunTimers()                                    # kendiliğinden istek yanıtsız kaldı: not paneli açılmaz
     assert tf.QuestPanel() is None and body.text == "A third text." and button.label.text == "[TR]"
+
+    lua.execute('NOW = NOW + 61; PROGRESS = "A fourth text."')
+    open_page()                                      # bekleme doldu ama köprü yanıt vermedi: kendiliğinden istek yok
+    assert not g.TranslateForeverBridge.shown and body.text == "A fourth text."
+    assert not tf.BridgeAlive()
+    button.scripts.OnClick(button)                   # köprü yanıt vermiyor: tıklama özgün metne döner
+    assert title.text == "The Only Good Brinescale..." and not g.TranslateForeverBridge.shown
+    button.scripts.OnClick(button)                   # çeviri yeniden açılır, eksik bölüm istenir; köprü çeviremedi
+    _collect_frames(g)
+    g.ReceiverPaste("[[TF:4:tr]](çeviri yapılamadı: zaman aşımı)")
+    assert body.text == "A fourth text.", "köprünün hata satırı görevin yerine yazılmaz"
+    assert "zaman aşımı" in tf.QuestPanel().text.text, "hata, not panelinde gösterilir"
+    assert g.TranslateForeverDB.quests.tr[95777].progress == "Liderleri öldü mü?", "hata satırı kütüphaneye girmez"
 
 
 def test_quest_texts_missing_from_the_pack_are_captured():
