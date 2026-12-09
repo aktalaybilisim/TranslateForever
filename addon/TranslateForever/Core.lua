@@ -395,6 +395,12 @@ local function OfflineAlways() return DB and DB.offlineAlways and true or false 
 local function UseOffline() return OfflineAlways() or BridgeKnownDown() end
 TF.UseOffline = UseOffline
 
+-- Köprü bu oturumda yanıt verdi ve şu an kapalı bilinmiyor. Kullanıcının tıklamadığı (kendiliğinden) istekler
+-- yalnızca o zaman gönderilir: programı kullanmayan oyuncu boşuna bekletilmez, uyarı da görmez.
+function TF.BridgeAlive()
+    return aliveAt ~= nil and not UseOffline()
+end
+
 -- Benim dilimden oyun diline: çeviri ve kapsama (0-1); sözlükte hiçbir şey yoksa nil.
 -- Gelen çeviri cümle olarak kullanılabilir mi, Offline.Whole söyler; kullanılamazsa yalnızca tanınan
 -- sözcüklerin anlamları gösterilir. Giden mesajda ayrıca sözcüklerin en az OUTGOING_FULL'u tanınmalıdır:

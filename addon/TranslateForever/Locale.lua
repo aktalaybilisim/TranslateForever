@@ -358,6 +358,9 @@ EN["Görevlerin çoğu masaüstü programı olmadan da çevrilebilir: CurseForge
     "Most quests can be translated without the desktop program: install the \"%s\" addon from CurseForge."
 EN["Özgün metin"] = "Original text"
 EN["Görevin özgün metnine döner."] = "Shows the quest's original text again."
+EN["Eksik bölümü çevir"] = "Translate the missing part"
+EN["Bu sayfanın bir bölümünün hazır çevirisi yok. Tıklayınca o bölüm masaüstü programıyla çevrilir ve saklanır."] =
+    "Part of this page has no ready translation. A click translates that part with the desktop program and keeps it."
 
 -- Ana pencerenin sekmeleri (UI.lua)
 EN["Çeviri"] = "Translate"

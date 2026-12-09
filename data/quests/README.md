@@ -111,3 +111,13 @@ python tools\build_quest_data.py --cache-dir <önbellek-klasörü>
 ```
 
 Script tüm MIT ve Wago.tools (`1.60.1.71139`) kaynaklarını indirir/okur, lisans filtresini alan bazında uygular ve `data/quests/` klasörünü sıfırdan üretir.
+
+## Oyundan Toplanan Metinler (`captures/en-US.json`)
+
+İlerleme ve teslim metinleri istemcinin önbelleğinde tutulmaz; yalnızca NPC ile konuşulurken gelir. Eklenti, görev çevirisi açıkken çevrimdışı paketin bilmediği metinleri gördüğü anda `TranslateForeverDB.questTexts` altına yazar (karakter adı `$N` ile değiştirilir; kayıt bilgisayarda kalır, hiçbir yere gönderilmez).
+
+```powershell
+python tools\import_quest_captures.py --wow "<oyun klasörü>\_forever_"
+```
+
+Araç bu kaydı `captures/en-US.json` dosyasına ekler; `build_quest_data.py` dosyayı `clientCapture` kaynağıyla (oyunun özgün İngilizce metni) yalnızca boş alanları doldurmak için kullanır ve yeniden oluşturmada korur. Metinde yakalayan karakterin sınıf ya da ırk adı geçiyorsa alana `"review"` notu düşülür ve derleme o alanı atlar: metin oyuncuya sesleniyorsa sözcüğü `$C` / `$R` ile değiştirip notu silin, seslenmiyorsa yalnızca notu silin. Eklenen İngilizce metinler Türkçe için `locales/tr-TR/todo.json` listesine düşer.

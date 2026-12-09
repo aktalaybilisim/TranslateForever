@@ -1957,7 +1957,12 @@ def test_quest_library_is_only_used_for_the_same_text():
     assert title.text == "Araniyor: Hogger"
     lua.execute('QUEST_BODY = "The text changed in a patch."; QuestInfo_Display()')
     g.RunTimers()
-    assert title.text == "Wanted: Hogger" and body.font[1] == "Fonts\\FRIZQT__.TTF", "başka metne eski çeviri yazılmaz"
+    assert body.text.startswith("The text changed in a patch."), "başka metne eski çeviri yazılmaz"
+    assert title.text == "Araniyor: Hogger", "metni değişmeyen başlığın çevirisi kalır"
+    # köprü bu oturumda yanıt verdi: değişen bölüm ondan kendiliğinden istenir (başlık ve hedef gönderilmez)
+    frames = _collect_frames(g)
+    assert len(frames) == 1 and frames[0].text.endswith("\nThe text changed in a patch.\n\nBring me his claw, Sabri.")
+    assert "Wanted: Hogger" not in frames[0].text and "Kill Hogger." not in frames[0].text
     lua.execute('QUEST_BODY = string.rep("Hogger and his gnolls have been raiding the farms of Elwynn. ", 14)')
     lua.execute('PLAYER = "Sabrina"; QuestInfo_Display()')
     g.RunTimers()
@@ -2014,6 +2019,212 @@ def test_quest_progress_page_and_missing_bridge():
 
     _fire(g, "QUEST_DETAIL")                         # yeni sayfa: eski not kapanır
     assert not panel.shown
+
+
+def test_quest_page_with_a_part_missing_from_the_pack():
+    """Pakette görevin başlığı var, ilerleme metni yok (95776): başlık yine çevrilir; eksik bölüm önce
+    tıklamayla, köprü yanıt verdikten sonra kendiliğinden istenir ve kütüphaneye girer."""
+    lua, g = _quest_boot()
+    tf = g.TranslateForever
+    lua.execute("""
+        TranslateForeverQuestPacks = { tr = { Get = function(id)
+            if id == 95776 or id == 95777 then return { title = "Tek İyi Brinescale...", reward = "Döndün." } end
+        end } }
+        QUEST_ID = 95776
+        PROGRESS = "They are a foe worthy of my blade."
+        function GetTitleText() return "The Only Good Brinescale..." end
+        function GetProgressText() return PROGRESS end
+    """)
+    title, body = g.QuestProgressTitleText, g.QuestProgressText
+    button = tf.QuestButtons[1]
+
+    def open_page():
+        _fire(g, "QUEST_PROGRESS")
+        lua.execute("QuestProgressTitleText:SetText(GetTitleText()); QuestProgressText:SetText(GetProgressText())")
+        g.RunTimers()                                # çeviri bir sonraki karede yazılır
+
+    open_page()
+    assert title.text == "Tek Iyi Brinescale...", "paketteki başlık, ilerleme metni olmasa da yazılır"
+    assert body.text == "They are a foe worthy of my blade.", "çevirisi olmayan bölüm özgün kalır"
+    assert not g.TranslateForeverBridge.shown, "köprü yanıt vermediyse kendiliğinden istek gönderilmez"
+
+    button.scripts.OnClick(button)                   # tıklama: yalnızca eksik bölüm istenir
+    assert button.label.text == "[...]" and title.text == "Tek Iyi Brinescale..."
+    frames = _collect_frames(g)
+    assert len(frames) == 1 and frames[0].text.endswith("\nThey are a foe worthy of my blade."), frames
+    assert "Brinescale" not in frames[0].text, "paketteki başlık yeniden çevirtilmez"
+    g.ReceiverPaste("[[TF:1:tr]]Kılıcıma layık bir düşman.")
+    assert body.text == "Kilicima layik bir düsman." and title.text == "Tek Iyi Brinescale..."
+    entry = g.TranslateForeverDB.quests.tr[95776]
+    assert entry.progress == "Kılıcıma layık bir düşman." and entry.title is None, "yalnızca gelen bölüm saklanır"
+
+    lua.execute("QuestFrame.hooks.OnHide(QuestFrame)")
+    open_page()                                      # yeniden: başlık paketten, ilerleme kütüphaneden
+    assert body.text == "Kilicima layik bir düsman." and title.text == "Tek Iyi Brinescale..."
+    assert not g.TranslateForeverBridge.shown
+    button.scripts.OnClick(button)                   # tamamı çevrili: tıklama özgün metne döner
+    assert body.text == "They are a foe worthy of my blade." and title.text == "The Only Good Brinescale..."
+    button.scripts.OnClick(button)
+
+    lua.execute('QUEST_ID = 95777; PROGRESS = "Is their leader dead?"')
+    open_page()                                      # köprü artık yanıt verdi: eksik bölüm kendiliğinden istenir
+    assert title.text == "Tek Iyi Brinescale..." and button.label.text == "[...]"
+    frames = _collect_frames(g)
+    assert len(frames) == 1 and frames[0].text.endswith("\nIs their leader dead?"), frames
+    g.ReceiverPaste("[[TF:2:tr]]Liderleri öldü mü?")
+    assert body.text == "Liderleri öldü mü?" and tf.QuestPanel() is None
+    assert g.TranslateForeverDB.quests.tr[95777].progress == "Liderleri öldü mü?"
+
+    lua.execute('QUEST_ID = 95777; PROGRESS = "A third text."')
+    open_page()
+    _collect_frames(g)
+    g.RunTimers()                                    # kendiliğinden istek yanıtsız kaldı: not paneli açılmaz
+    assert tf.QuestPanel() is None and body.text == "A third text." and button.label.text == "[TR]"
+
+
+def test_quest_texts_missing_from_the_pack_are_captured():
+    """Toplayıcı: paketin bilmediği görev metni, karakter adı ayıklanarak kayda yazılır."""
+    lua, g = _quest_boot()
+    lua.execute("""
+        TranslateForeverQuestPacks = { tr = { Get = function(id)
+            if id == 95776 then return { title = "Tek İyi Brinescale..." } end
+            if id == 176 then return { title = "Aranıyor: Hogger", progress = "Hogger öldü mü?" } end
+        end } }
+        QUEST_ID = 95776
+        PROGRESS = "They are a foe worthy of my blade, Sabri.\\r\\n\\r\\nReturn when it is done."
+        function GetTitleText() return "The Only Good Brinescale..." end
+        function GetProgressText() return PROGRESS end
+        function GetRewardText() return "You have done well, Sabri." end
+        function UnitClass() return "Warrior", "WARRIOR" end
+        function UnitRace() return "Orc", "Orc" end
+        function GetLocale() return "enUS" end
+        function GetBuildInfo() return "1.60.1", "71346" end
+    """)
+    db = g.TranslateForeverDB
+    _fire(g, "QUEST_PROGRESS")
+    entry = db.questTexts[95776]
+    assert entry.progress.text == "They are a foe worthy of my blade, $N.\n\nReturn when it is done."
+    assert entry.title is None, "paketin bildiği metin kaydedilmez"
+    assert (entry.progress["class"], entry.progress.race) == ("Warrior", "Orc")
+    assert (entry.progress.locale, entry.progress.build) == ("enUS", "1.60.1.71346")
+    entry.progress.mark = True
+    _fire(g, "QUEST_PROGRESS")
+    assert db.questTexts[95776].progress.mark, "aynı metin yeniden yazılmaz"
+    _fire(g, "QUEST_COMPLETE")
+    assert db.questTexts[95776].reward.text == "You have done well, $N."
+
+    lua.execute('QUEST_ID = 176; PROGRESS = "Is Hogger dead yet?"')
+    _fire(g, "QUEST_PROGRESS")
+    assert db.questTexts[176] is None, "paketin bildiği görev kaydedilmez"
+    lua.execute('QUEST_ID = 95999; TranslateForeverDB.questAuto = false')
+    _fire(g, "QUEST_PROGRESS")
+    assert db.questTexts[95999] is None, "görev çevirisi kapalıyken toplanmaz"
+    lua.execute('TranslateForeverDB.questAuto = true; TranslateForeverQuestPacks = nil')
+    _fire(g, "QUEST_PROGRESS")
+    assert db.questTexts[95999] is None, "paket yoksa neyin eksik olduğu bilinmez: toplanmaz"
+
+
+def _capture_tool():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "tf_import_quest_captures", os.path.join(ROOT, "tools", "import_quest_captures.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_captured_quest_texts_are_imported_without_names():
+    """tools/import_quest_captures.py: SavedVariables kaydını okur, adları ayıklar, şüpheli metni işaretler."""
+    import contextlib
+    import io
+    import json
+    import tempfile
+    tool = _capture_tool()
+    quiet = contextlib.redirect_stdout(io.StringIO())
+    saved = '''
+TranslateForeverDB = {
+["uiLanguage"] = "tr",
+["replies"] = {
+"Thanks!", -- [1]
+{
+["label"] = "Ready",
+}, -- [2]
+},
+["quests"] = {
+["tr"] = {
+[95776] = {
+["progress"] = "Kılıcıma layık, Sabri.",
+["who"] = "Sabri",
+["by"] = {
+["progress"] = "Ayşe",
+},
+},
+},
+},
+["questTexts"] = {
+[95776] = {
+["progress"] = {
+["text"] = "They are a \\"foe\\" worthy of my blade, $N.\\n\\nAsk Ayşe; even an orc knows. Orcs do.",
+["class"] = "Warrior",
+["race"] = "Orc",
+["locale"] = "enUS",
+["build"] = "1.60.1.71346",
+},
+["reward"] = {
+["text"] = "You have done well, $N.",
+["class"] = "Warrior",
+["race"] = "Orc",
+["locale"] = "enUS",
+},
+},
+[176] = {
+["progress"] = {
+["text"] = "Is Hogger dead yet?",
+["locale"] = "enUS",
+},
+},
+[300] = {
+["progress"] = {
+["text"] = "Ist er tot?",
+["locale"] = "deDE",
+},
+},
+},
+["ratio"] = -1.5,
+["flag"] = false,
+}
+'''
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "TranslateForever.lua")
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(saved)
+        db = tool.read_saved_variables(path)
+        assert db["replies"] == {1: "Thanks!", 2: {"label": "Ready"}} and db["ratio"] == -1.5 and db["flag"] is False
+        assert tool.character_names(db) == {"Sabri", "Ayşe"}
+
+        found, stats = tool.collect([db], {"176": {"progress": "Is Hogger dead yet?"}})
+        assert stats == {"seen": 4, "otherLocale": 1, "alreadyInDataset": 1} and set(found) == {"95776"}
+        progress = found["95776"]["progress"]
+        assert progress["text"] == 'They are a "foe" worthy of my blade, $N.\n\nAsk $N; even an orc knows. Orcs do.'
+        assert "'Orc' (race" in progress["review"] and "Warrior" not in progress["review"]
+        assert found["95776"]["reward"] == {"text": "You have done well, $N."}
+
+        out = os.path.join(folder, "captures", "en-US.json")
+        with quiet:
+            assert tool.main([path, "--out", out]) == 0
+        with open(out, encoding="utf-8") as f:
+            written = f.read()
+        assert "Sabri" not in written and "Ayşe" not in written and folder not in written
+        data = json.loads(written)
+        assert data["95776"]["progress"] == progress and "300" not in data
+        # elle düzeltilen alan yeniden aktarmada korunur
+        data["95776"]["progress"] = {"text": "Edited by hand."}
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        with quiet:
+            assert tool.main([path, "--out", out]) == 0
+        with open(out, encoding="utf-8") as f:
+            assert json.load(f)["95776"]["progress"] == {"text": "Edited by hand."}
 
 
 def test_quest_command_without_open_quest():

@@ -785,6 +785,37 @@ def main():
             idx_rec["repeatable"] = True
         master_index[qstr] = idx_rec
 
+    # Quest texts captured from the game client by the addon (tools/import_quest_captures.py): Blizzard's
+    # original en-US text for fields no other source has (mostly progress and reward dialogue, which the
+    # client does not cache). Only missing fields are filled; fields still carrying a "review" note are skipped.
+    captures_path = os.path.join(OUT_DIR, "captures", "en-US.json")
+    captures: dict[str, dict] = {}
+    if os.path.isfile(captures_path):
+        with open(captures_path, "r", encoding="utf-8") as f:
+            captures = json.load(f)
+    for qstr, fields_dict in captures.items():
+        if qstr not in master_index or not isinstance(fields_dict, dict):
+            continue
+        rec = locale_quests["en-US"].get(qstr)
+        for fld in ("title", "objective", "description", "progress", "reward"):
+            item = fields_dict.get(fld)
+            if not isinstance(item, dict) or "review" in item:
+                continue
+            val = item.get("text")
+            if not isinstance(val, str) or not val.strip() or (rec and fld in rec):
+                continue
+            if rec is None:
+                rec = {"faction": master_index[qstr]["faction"]}
+                if master_index[qstr].get("zone"):
+                    rec["zone"] = master_index[qstr]["zone"]
+                rec["sources"] = {}
+                locale_quests["en-US"][qstr] = rec
+            rec[fld] = val.replace("\r\n", "\n").replace("\r", "\n").strip()
+            rec.setdefault("sources", {})[fld] = "clientCapture"
+            locale_source_stats["en-US"][fld]["clientCapture (original)"] += 1
+            if fld == "title":
+                master_index[qstr].setdefault("enTitle", rec[fld])
+
     # Preserve any existing TranslateForever original MIT overlay files before rebuilding OUT_DIR
     saved_overlays: dict[str, dict] = {}
     existing_locales_dir = os.path.join(OUT_DIR, "locales")
@@ -834,6 +865,10 @@ def main():
     for src_p, dst_n in lic_copies:
         if os.path.exists(src_p):
             shutil.copy2(src_p, os.path.join(lic_dir, dst_n))
+
+    # Keep the client captures next to the outputs (they are an input, re-read on the next build)
+    if captures:
+        write_json(captures_path, captures)
 
     # Write master index
     write_json(os.path.join(OUT_DIR, "index.json"), master_index)

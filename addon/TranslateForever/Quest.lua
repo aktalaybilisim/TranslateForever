@@ -88,6 +88,8 @@ local cache, cacheOrder = {}, {} -- numarasız metinler (karşılama) için otur
 local buttons = {}
 local applied = {}               -- yerine çeviri yazılan yazı -> { orig, shown, file, size, flags }
 local active = {}                -- çevirisi gösterilen kaynak ("dialog", "map", "log") -> anahtar
+local partial = {}               -- kaynak -> true: sayfanın yalnızca bir bölümü çevrili (ötekinin çevirisi yok)
+local asked = {}                 -- anahtar -> "auto" / "click": eksik bölüm köprüden istendi (bir kez)
 local waiting                    -- köprüden beklenen isteğin anahtarı
 
 local function Plain(s)
@@ -308,6 +310,47 @@ local function Remember(key, value)
     cache[key] = value
 end
 
+local QuestPack                  -- aşağıda tanımlanır
+local On
+
+-- Toplayıcı: çevrimdışı paketin bilmediği görev metinleri (çoğu ilerleme ve teslim metni; istemci bunları
+-- önbelleğinde tutmaz, yalnızca NPC ile konuşulurken gelir) görüldükleri anda özgün hâlleriyle
+-- TranslateForeverDB.questTexts[görev][rol] altına yazılır. Kayıt bilgisayarda kalır, hiçbir yere
+-- gönderilmez; tools/import_quest_captures.py onu veri setine aktarır. Karakterin adı metinden ayıklanır
+-- ($N); sınıf ve ırk adı aktarma aracının "elle bakılmalı" uyarısı içindir.
+local CAPTURE = { detail = { "title", "description", "objective" }, progress = { "title", "progress" },
+                  complete = { "title", "reward" } }
+
+local function Capture(pageName)
+    local roles = CAPTURE[pageName]
+    local db = _G.TranslateForeverDB
+    if not roles or type(db) ~= "table" or not On() then return end
+    local id = tonumber(Call(GetQuestID))
+    if not id or id == 0 then return end
+    local pack = QuestPack()                             -- görev çevirisi açık: paket zaten yüklenecekti
+    if not pack then return end                          -- paket yok: neyin eksik olduğu bilinemez
+    local packed = pack.Get(id)
+    for _, role in ipairs(roles) do
+        local known = type(packed) == "table" and packed[role]
+        if type(known) ~= "string" or known == "" then
+            local text = Swap(Plain(DialogApi(role)), PlayerName(), "$N")
+            if text ~= "" then
+                if type(db.questTexts) ~= "table" then db.questTexts = {} end
+                local entry = db.questTexts[id]
+                if type(entry) ~= "table" then
+                    entry = {}
+                    db.questTexts[id] = entry
+                end
+                if type(entry[role]) ~= "table" or entry[role].text ~= text then
+                    local version, build = Call(GetBuildInfo)
+                    entry[role] = { text = text, class = PlayerClass(), race = PlayerRace(),
+                                    locale = Call(GetLocale), build = version and build and (version .. "." .. build) or nil }
+                end
+            end
+        end
+    end
+end
+
 -- Kütüphane kaydı: rol -> çeviri; src[rol] özgün metnin parmak izi; by[rol] çeviren karakter
 -- (metinde karakterin adı geçebilir).
 local function Store(source, items, text, translated)
@@ -389,7 +432,7 @@ end
 
 QuestLang = function() return (ActiveLangKey():match("^%a+") or "tr"):lower() end
 
-local function QuestPack(lang)
+QuestPack = function(lang)
     local key = (type(lang) == "string" and lang ~= "" and lang:lower()) or ActiveLangKey()
     local short = key:match("^%a+") or key
     local packs = _G.TranslateForeverQuestPacks
@@ -462,37 +505,43 @@ local function Rename(value, who)
     return Swap(value, who, me)
 end
 
+-- Çeviriler parça parça aranır: önce kütüphane (yalnızca aynı metne yazılmış çeviri), sonra çevrimdışı paket.
+-- Paketlerde her görevin her metni yok (ilerleme metni görevlerin yarısında eksik): bulunan parçalar yine
+-- döner, ikinci değer çevirisi bulunmayan parça sayısıdır (0 = sayfanın tamamı). Hiçbiri yoksa nil.
 local function Lookup(source, items, text)
     local found = cache[QuestLang() .. "|" .. text]
-    if found then return found end
+    if found then return found, 0 end
+    local out, missing = {}, 0
     local library = source.id and Library(false)
     local entry = library and library[source.id]
     if type(entry) == "table" then
-        local out, ok = {}, true
         for _, item in ipairs(items) do
             local value = entry[item.role]
             local src = type(entry.src) == "table" and entry.src[item.role]
-            if type(value) ~= "string" or (src and src ~= Hash(item.text)) then
-                ok = false
-                break
+            if type(value) == "string" and not (src and src ~= Hash(item.text)) then
+                local who = type(entry.by) == "table" and entry.by[item.role] or entry.who
+                out[item.role] = Rename(value, who)
             end
-            local who = type(entry.by) == "table" and entry.by[item.role] or entry.who
-            out[item.role] = Rename(value, who)
         end
-        if ok then return out end
     end
-    local pack = source.id and QuestPack()
-    local packed = pack and pack.Get(source.id)
-    if type(packed) == "table" then
-        local out = {}
-        for _, item in ipairs(items) do
-            local value = packed[item.role]
-            if type(value) ~= "string" or value == "" then return nil end
-            out[item.role] = ExpandTokens(value)
+    local packed                                         -- paket ancak kütüphanede eksik varsa yüklenir
+    for _, item in ipairs(items) do
+        if not out[item.role] then
+            if packed == nil then
+                local pack = source.id and QuestPack()
+                packed = pack and pack.Get(source.id)
+                if type(packed) ~= "table" then packed = false end
+            end
+            local value = packed and packed[item.role]
+            if type(value) == "string" and value ~= "" then
+                out[item.role] = ExpandTokens(value)
+            else
+                missing = missing + 1
+            end
         end
-        return out
     end
-    return nil
+    if missing == #items then return nil end
+    return out, missing
 end
 
 -- Gelen çeviriyi parçalara böler: paragraf sayısı tutmazsa nil.
@@ -547,12 +596,13 @@ local function Restore(name)
         end
     end
     for key in pairs(active) do
-        if not name or key == name then active[key] = nil end
+        if not name or key == name then active[key], partial[key] = nil, nil end
     end
     if changed then Rescroll() end
 end
 
-local function Apply(source, items, translated, key)
+-- some: çevirisi olmayan parça var (o parça özgün metniyle kalır).
+local function Apply(source, items, translated, key, some)
     Restore(source.name)
     for _, item in ipairs(items) do
         local fs, value = item.fs, translated[item.role]
@@ -592,6 +642,7 @@ local function Apply(source, items, translated, key)
         end
     end
     active[source.name] = key
+    partial[source.name] = some and true or nil
     Rescroll()
     -- Yazı tipi bu anda yükleniyor olabilir: bir an sonra metin yeniden yazılır ki boş kalmasın.
     C_Timer.After(0.05, TF.Safe(function()
@@ -707,7 +758,7 @@ end
 --------------------------------------------------------------------------------------------
 -- Görev çevirisi kendiliğinden açık: paketteki ve daha önce çevrilmiş görevler açılır açılmaz çevrili
 -- gösterilir. Düğmeyle özgün metne dönülünce kapanır, yeniden tıklayınca açılır (DB.questAuto).
-local function On()
+On = function()
     local db = _G.TranslateForeverDB
     return type(db) == "table" and db.questAuto ~= false
 end
@@ -731,13 +782,22 @@ local function UpdateButtons()
     end
 end
 
--- Kütüphanede ya da önbellekte çevirisi varsa yerine yazar.
+local Request                    -- aşağıda tanımlanır
+
+-- Kütüphanede, önbellekte ya da pakette çevirisi varsa yerine yazar. Sayfanın bir bölümünün çevirisi yoksa
+-- (pakette ilerleme metni olmayan görev) bulunanlar yazılır; köprü bu oturumda yanıt verdiyse eksik bölüm
+-- ondan kendiliğinden istenir ve kütüphaneye girer (sayfa başına bir kez). Hiç çevirisi olmayan sayfa
+-- kendiliğinden istenmez: o, düğmeye tıklanınca çevrilir.
 local function FromLibrary(source)
     local items, text, key, inPlace = Collect(source)
     if text == "" or not inPlace then return false end
-    local translated = Lookup(source, items, text)
+    local translated, missing = Lookup(source, items, text)
     if not translated then return false end
-    Apply(source, items, translated, key)
+    Apply(source, items, translated, key, missing > 0)
+    if missing > 0 and not asked[key] and not waiting and TF.BridgeAlive and TF.BridgeAlive() then
+        asked[key] = "auto"
+        Request(source, items, text, key, true, translated, true)
+    end
     return true
 end
 
@@ -761,7 +821,21 @@ local function RefreshSoon()
     end))
 end
 
-local function Request(source, items, text, key, inPlace)
+-- have: çevirisi zaten bulunan parçalar (rol -> çeviri); verilirse yalnızca öteki parçalar gönderilir.
+-- quiet: kullanıcı tıklamadı (kendiliğinden istek): yanıt gelmezse not paneli açılmaz.
+Request = function(source, items, text, key, inPlace, have, quiet)
+    local need, sendText = items, text
+    if have then
+        need = {}
+        local texts = {}
+        for _, item in ipairs(items) do
+            if not have[item.role] then
+                need[#need + 1] = item
+                texts[#texts + 1] = item.text
+            end
+        end
+        sendText = table.concat(texts, "\n\n")
+    end
     waiting = { key = key, source = source.name }
     if inPlace then
         HideNote()
@@ -769,21 +843,32 @@ local function Request(source, items, text, key, inPlace)
         Note(source, T("Çevriliyor..."), GREY, T("Masaüstü programı çeviriyor; birkaç saniye sürebilir."))
     end
     UpdateButtons()
-    local ok, reason, code = TF.Request("quest", T("[görev]"), text, function(result, why)
-        if not waiting or waiting.key ~= key then return end    -- bu arada başka bir görev açıldı
-        waiting = nil
+    local ok, reason, code = TF.Request("quest", T("[görev]"), sendText, function(result, why)
+        local mine = waiting and waiting.key == key
+        if mine then waiting = nil end
+        local translated
         if result and result ~= "" then
             result = TF.Escape(result):gsub("%s*<br>%s*", "\n")
-            local translated = Split(items, result)
-            if translated then Store(source, items, text, translated) end
+            translated = Split(need, result)
+            if translated then
+                for role, value in pairs(have or {}) do
+                    if not translated[role] then translated[role] = value end
+                end
+                Store(source, need, text, translated)     -- gelen çeviri, başka sayfa açılmış olsa da saklanır
+            end
+        end
+        if not mine then return end                      -- bu arada başka bir görev açıldı
+        if result and result ~= "" then
             local now = SOURCES[source.name]()
             local nowItems, _, nowKey, nowInPlace = Collect(now)
             if translated and nowInPlace and nowKey == key and Shown(now.anchor) then
                 HideNote()
                 Apply(now, nowItems, translated, key)
-            elseif nowKey == key then
+            elseif nowKey == key and not quiet then
                 Note(source, result)                     -- yerine yazılamadı: panelde göster
             end
+        elseif quiet then
+            -- kendiliğinden istek yanıtsız kaldı: sayfa olduğu gibi kalır, düğmeye tıklanınca yeniden denenir
         elseif why == "nobridge" then
             Note(source, T("Masaüstü programı yanıt vermedi. Görev çevirisi için bilgisayarda TranslateForever.exe (1.6.5 ya da daha yeni) çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli."), GREY)
         else
@@ -793,7 +878,9 @@ local function Request(source, items, text, key, inPlace)
     end)
     if not ok then
         waiting = nil
-        if code == "down" then
+        if quiet then
+            asked[key] = nil                              -- şu an gönderilemedi (savaş, açık yazı kutusu): sonra yine denenir
+        elseif code == "down" then
             Note(source, T("Masaüstü programı az önce yanıt vermedi; biraz sonra yeniden deneyin. Görev çevirisi için TranslateForever.exe çalışıyor olmalı."), GREY)
         else
             Note(source, T("Şu an çevrilemiyor: ") .. tostring(reason) .. ".", GREY)
@@ -802,10 +889,16 @@ local function Request(source, items, text, key, inPlace)
     end
 end
 
--- Düğme: çeviri gösteriliyorsa özgün metne döner; değilse kütüphaneden ya da köprüden çevirir.
+-- Sayfanın yalnızca bir bölümü çevrili ve eksik bölüm düğmeyle henüz istenmedi: tıklama onu ister.
+local function RestWanted(name)
+    return partial[name] and asked[active[name]] ~= "click"
+end
+
+-- Düğme: çeviri gösteriliyorsa özgün metne döner; değilse kütüphaneden, paketten ya da köprüden çevirir.
+-- Çevirinin eksik bölümü varsa ilk tıklama onu köprüden ister, sonraki özgün metne döner.
 local function Toggle(name)
     local source = SOURCES[name]()
-    if active[name] then
+    if active[name] and not RestWanted(name) then
         SetOn(false)
         Restore(name)
         HideNote()
@@ -818,18 +911,21 @@ local function Toggle(name)
         return
     end
     SetOn(true)
-    local translated = Lookup(source, items, text)
-    if translated and inPlace then
+    local translated, missing = Lookup(source, items, text)
+    local whole = translated and missing == 0
+    if whole and inPlace then
         HideNote()
         Apply(source, items, translated, key)
         UpdateButtons()
-    elseif translated then
+    elseif whole then
         local parts = {}
         for _, item in ipairs(items) do parts[#parts + 1] = translated[item.role] end
         Note(source, table.concat(parts, "\n\n"))
     elseif not (waiting and waiting.key == key) then
+        if translated and inPlace then Apply(source, items, translated, key, true) end
         PackHint()                                       -- paket kurulu olsaydı köprüye gerek kalmazdı
-        Request(source, items, text, key, inPlace)
+        asked[key] = "click"
+        Request(source, items, text, key, inPlace, translated)
     end
 end
 
@@ -855,6 +951,10 @@ local function TagButton(parent, name)
     button:SetScript("OnLeave", function() UpdateButtons() end)
     button:SetScript("OnClick", TF.Safe(function() Toggle(name) end))
     ui.AddTip(button, function()
+        if active[name] and RestWanted(name) then
+            return { T("Eksik bölümü çevir"),
+                     T("Bu sayfanın bir bölümünün hazır çevirisi yok. Tıklayınca o bölüm masaüstü programıyla çevrilir ve saklanır.") }
+        end
         if active[name] then
             return { T("Özgün metin"), T("Görevin özgün metnine döner.") }
         end
@@ -954,6 +1054,7 @@ end
 events:SetScript("OnEvent", TF.Safe(function(_, event)
     if PAGES[event] then
         page = PAGES[event]
+        Capture(page)
         if panel and panel.source == QuestFrame then panel:Hide() end   -- yeni sayfa: eski not kapanır
         if waiting and waiting.source == "dialog" then waiting = nil end
         RefreshSoon()                                   -- oyun sayfanın metnini yazdıktan sonra
