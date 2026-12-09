@@ -2,7 +2,7 @@
 ## Title: TranslateQuest Forever SV (Svenska)
 ## Notes: Offline Swedish quest translations for TranslateForever (6855 WoW Forever quests, build 1.60.1.71139).
 ## Notes-trTR: TranslateForever için çevrimdışı Svenska görev çeviri paketi (6855 WoW Forever görevi).
-## Version: 1.6.7
+## Version: 1.6.8
 ## Author: PlusWorks Studio
 ## Dependencies: TranslateForever
 ## LoadOnDemand: 1
