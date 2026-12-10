@@ -674,7 +674,7 @@ local STORE_LIMIT = 300
 
 local store, order = {}, {}
 
-local function Remember(lineID, event, msg, author, channelName)
+local function Remember(lineID, event, msg, author, channelName, foreign)
     local kind = event:sub(10)                       -- "CHAT_MSG_" sonrası
     local label = LABELS[kind] or kind
     if kind == "CHANNEL" and type(channelName) == "string" and channelName ~= "" then
@@ -684,20 +684,41 @@ local function Remember(lineID, event, msg, author, channelName)
         label = Utf8Cut(Clean(label), 40),
         author = Utf8Cut(Clean(type(author) == "string" and author or ""), 40),
         text = Utf8Cut(Clean(msg), 255),
+        foreign = foreign,
     }
     order[#order + 1] = lineID
     if #order > STORE_LIMIT then store[table.remove(order, 1)] = nil end
+end
+
+-- Mesaj karakterin bilmediği bir oyun dilinde mi (karşı fraksiyonun Common ya da Orcish dili gibi)?
+-- Öyleyse asıl sözcükler oyuna hiç gelmez, oyun yerine o dilin uydurma sözcüklerini gösterir
+-- ("Aesire tiras majis..."); hiçbir servis bunu çeviremez. Döner: dilin adı ya da nil. Karakterin
+-- bildiği diller, oyunun sohbet menüsündeki dil listesidir; liste henüz yoksa karar verilmez.
+-- 0 numaralı dil (Universal) herkesçe anlaşılır.
+local function UnknownLanguage(name, id)
+    if type(name) ~= "string" or IsSecret(name) or name == "" then return nil end
+    if IsSecret(id) or id == 0 or not (GetNumLanguages and GetLanguageByIndex) then return nil end
+    local count = GetNumLanguages()
+    if type(count) ~= "number" or count < 1 then return nil end
+    for i = 1, count do
+        local known, knownID = GetLanguageByIndex(i)
+        if known == name or (type(id) == "number" and id > 0 and knownID == id) then return nil end
+    end
+    return name
 end
 
 -- Blizzard bu filtreyi yalnızca mesaj içeriği eklentilere açıkken çağırır.
 local function MessageFilter(_, event, msg, author, ...)
     if not (DB and DB.marker) then return false end
     if type(msg) ~= "string" or msg == "" then return false end
-    local channelName, lineID, guid = select(2, ...), select(9, ...), select(10, ...)
+    local language, channelName, languageID = select(1, ...), select(2, ...), select(8, ...)
+    local lineID, guid = select(9, ...), select(10, ...)
     if type(lineID) ~= "number" or lineID <= 0 then return false end
     if guid ~= nil and guid == playerGUID then return false end
     if OnlyLinks(msg) then return false end           -- yalnızca bağlantı: çevrilecek metin yok
-    if not store[lineID] then Remember(lineID, event, msg, author, channelName) end
+    if not store[lineID] then
+        Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID))
+    end
     return false, msg .. MARKER:format(lineID, MyTag()), author, ...
 end
 
@@ -782,6 +803,11 @@ local function OnLinkClicked(link, chatFrame)
     if not m then m = FromChatLine(chatFrame, "|H" .. link .. "|h") end
     if not m then
         Print(T("Bu mesaj artık bellekte değil."))
+        return true
+    end
+    if m.foreign then                                -- bilinmeyen oyun dili: çevrilecek asıl yazı yok
+        Print(T("Bu mesaj ") .. Escape(m.foreign)
+            .. T(" dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı göstermiyor; çevrilemez."))
         return true
     end
     Fire("original", m)

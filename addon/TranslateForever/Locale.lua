@@ -30,6 +30,9 @@ EN["bir yazı kutusu açık"] = "a text box is open"
 EN["alıcı odakta: "] = "receiver focused: "
 EN[", alıcıdaki metin: "] = ", text in receiver: "
 EN["Bu mesaj artık bellekte değil."] = "This message is no longer in memory."
+EN["Bu mesaj "] = "This message is in "
+EN[" dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı göstermiyor; çevrilemez."] =
+    ". Your character does not know this language, so the game does not show the real text; it cannot be translated."
 EN["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"] =
     "The translation did not reach the game. Is the desktop bridge running? (It may be showing there.)"
 EN["Çeviri masaüstü penceresinde ("] = "The translation is in the desktop window ("

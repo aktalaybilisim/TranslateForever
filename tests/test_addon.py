@@ -191,6 +191,13 @@ function FocusLost(box) EventRegistry.callbacks["ChatFrame.OnEditBoxFocusLost"](
 function Filter(event, msg, author, lineID, guid)
     return ChatFrameUtil.filters[event]({}, event, msg, author, "", "2. Trade - City", "", "", 0, 2, "Trade", 0, lineID, guid)
 end
+KNOWN_LANGUAGES = { { "Orcish", 1 }, { "Taurahe", 3 } }      -- karakterin bildiği diller (Tauren)
+function GetNumLanguages() return #KNOWN_LANGUAGES end
+function GetLanguageByIndex(i) return KNOWN_LANGUAGES[i][1], KNOWN_LANGUAGES[i][2] end
+function FilterLanguage(event, msg, author, lineID, language, languageID)
+    return ChatFrameUtil.filters[event]({}, event, msg, author, language, "", "", "", 0, 0, "", languageID,
+        lineID, "Player-1-OTHER")
+end
 function Click(lineID) LinkUtil.handlers.tforever("tforever:" .. lineID, "[TR]", nil, { frame = CHAT_FRAME }) end
 function ReceiverType(text)
     local r = TranslateForeverReceiver
@@ -378,6 +385,28 @@ def test_old_chat_history_line_is_translated_from_the_line_itself():
     frame = bridge.decode(screen(g))
     assert frame and frame.text == "1\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
     assert not [n for n in lines(g.NOTES) if "bellekte" in n]
+
+
+def test_message_in_a_language_the_character_does_not_know_is_not_sent():
+    _, g = boot()
+    # karşı fraksiyonun Common dili: oyun asıl sözcükleri göndermez, uydurma sözcükler gösterir
+    msg = g.FilterLanguage("CHAT_MSG_SAY", "Aesire endirvis tiras majis majis ve agol :U", "Alli", 41, "Common", 7)[1]
+    assert msg.endswith("|Htforever:0:41|h[TR]|h|r"), msg
+    g.Click(41)
+    assert bridge.decode(screen(g)) is None, "köprüye istek gitmemeli"
+    assert not g.ReceiverFocused() and not lines(g.CHATLINES)
+    assert lines(g.NOTES)[-1] == ("Bu mesaj Common dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı "
+                                  "göstermiyor; çevrilemez."), lines(g.NOTES)
+
+    # bildiği başka bir dil (Taurahe), herkesin anladığı Universal ve dilsiz kanal mesajı çevrilir
+    for line_id, language, language_id in ((42, "Taurahe", 3), (43, "Universal", 0), (44, "", 0)):
+        drain(g)
+        text = "the weather is weird %d" % line_id       # her biri ayrı: bellekten yanıtlanmasın
+        g.FilterLanguage("CHAT_MSG_SAY", text, "Bob", line_id, language, language_id)
+        g.Click(line_id)
+        frame = bridge.decode(screen(g))
+        assert frame and frame.kind == bridge.KIND_REQUEST and frame.text.endswith(text), (language, frame)
+        g.ReceiverPaste("[[TF:%s]]merhaba" % frame.text.split("\n")[0])
 
 
 def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():
@@ -1624,6 +1653,8 @@ def test_english_interface_has_no_untranslated_text():
     lua.execute("NOW = NOW + 100; COMBAT = true")
     g.Filter("CHAT_MSG_SAY", "hello", "Bob", 3, "Player-1-OTHER")
     g.Click(3)                                       # savaşta: çeviri masaüstü penceresinde
+    g.FilterLanguage("CHAT_MSG_SAY", "Aesire tiras", "Alli", 4, "Common", 7)
+    g.Click(4)                                       # karakterin bilmediği dil: çevrilemez
     lua.execute("COMBAT = false")
     drain(g)
     tf.AddReply("One", "one")
