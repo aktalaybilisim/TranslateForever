@@ -1,5 +1,5 @@
 TranslateForever - Quests (Romanian / ro-RO)
-Built from data/quests/locales/ro-RO/quests.json (WoW Forever build 1.60.1.71139, 6853 quests).
+Built from data/quests/locales/ro-RO/quests.json (WoW Forever build 1.60.1.71309, 6853 quests).
 
 License: MIT (ForeverRosettaStoneAI)
 Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.

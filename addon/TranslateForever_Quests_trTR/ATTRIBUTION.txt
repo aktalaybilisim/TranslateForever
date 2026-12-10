@@ -1,5 +1,5 @@
 TranslateForever - Quests (Turkish / tr-TR)
-Built from data/quests/locales/tr-TR/quests.json (WoW Forever build 1.60.1.71139, 6886 quests).
+Built from data/quests/locales/tr-TR/quests.json (WoW Forever build 1.60.1.71309, 6886 quests).
 
 License: MIT (TranslateForever + ForeverRosettaStoneAI)
 Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.

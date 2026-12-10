@@ -57,7 +57,7 @@ end
 local pack = {
     locale = "pl-PL",
     wowLocale = "plPL",
-    build = "1.60.1.71139",
+    build = "1.60.1.71309",
     count = 6845,
     flavors = { forever = true, classic = true },
     Get = GetQuest,

@@ -1,5 +1,5 @@
 TranslateForever - Quests (Danish / da-DK)
-Built from data/quests/locales/da-DK/quests.json (WoW Forever build 1.60.1.71139, 6855 quests).
+Built from data/quests/locales/da-DK/quests.json (WoW Forever build 1.60.1.71309, 6855 quests).
 
 License: MIT (ForeverRosettaStoneAI)
 Upstream MIT license texts (copyright and permission notices): LICENSES/ in this folder.

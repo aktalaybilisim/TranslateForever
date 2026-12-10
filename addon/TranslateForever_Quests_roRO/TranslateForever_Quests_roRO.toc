@@ -1,8 +1,8 @@
 ## Interface: 16001, 11509
 ## Title: TranslateQuest Forever RO (Română)
-## Notes: Offline Romanian quest translations for TranslateForever (6853 WoW Forever quests, build 1.60.1.71139).
+## Notes: Offline Romanian quest translations for TranslateForever (6853 WoW Forever quests, build 1.60.1.71309).
 ## Notes-trTR: TranslateForever için çevrimdışı Română görev çeviri paketi (6853 WoW Forever görevi).
-## Version: 1.6.8
+## Version: 1.6.9
 ## Author: PlusWorks Studio
 ## Dependencies: TranslateForever
 ## LoadOnDemand: 1

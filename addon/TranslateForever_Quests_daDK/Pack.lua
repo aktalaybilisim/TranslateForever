@@ -57,7 +57,7 @@ end
 local pack = {
     locale = "da-DK",
     wowLocale = "daDK",
-    build = "1.60.1.71139",
+    build = "1.60.1.71309",
     count = 6855,
     flavors = { forever = true, classic = true },
     Get = GetQuest,

@@ -12,6 +12,7 @@
 # (tools/build_quest_packs.py yazar) okunur; yeni bir dil paketi için iş akışını değiştirmek gerekmez.
 # Görev paketi yalnızca klasörü önceki sürüm etiketinden bu yana değiştiyse yüklenir (.toc'taki
 # "## Version:" satırı sayılmaz); öteki paketler CurseForge'da eski dosyalarıyla kalır.
+# Paketler aynı anda değil sırayla, aralarında 10 dakika olacak şekilde yüklenir.
 #
 # GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve zip'ler orada
 # elle yüklenmeye devam eder.
@@ -40,11 +41,18 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false            # bir paketin yüklemesi başarısız olursa ötekiler yine yüklenir
+      max-parallel: 1             # paketler sırayla yüklenir (aşağıdaki bekleme ile)
       matrix:
         pkgmeta: ${{ fromJSON(needs.list.outputs.pkgmeta) }}
     env:
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
     steps:
+      # CurseForge moderasyonu görev paketleri için "Please space out your uploads" dedi (2026-12-05):
+      # ilk yüklemeden sonra her paket bir öncekinden 10 dakika sonra yüklenir.
+      - name: Önceki yüklemeden sonra bekle
+        if: strategy.job-index > 0
+        run: sleep 600
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # değişiklik notu için önceki sürüm etiketi gerekiyor
