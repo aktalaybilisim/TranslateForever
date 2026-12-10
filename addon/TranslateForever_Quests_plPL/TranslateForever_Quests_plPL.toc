@@ -2,7 +2,7 @@
 ## Title: TranslateQuest Forever PL (Polski)
 ## Notes: Offline Polish quest translations for TranslateForever (6845 WoW Forever quests, build 1.60.1.71309).
 ## Notes-trTR: TranslateForever için çevrimdışı Polski görev çeviri paketi (6845 WoW Forever görevi).
-## Version: 1.6.9
+## Version: 1.6.10
 ## Author: PlusWorks Studio
 ## Dependencies: TranslateForever
 ## LoadOnDemand: 1

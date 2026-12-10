@@ -2,7 +2,7 @@
 ## Title: TranslateQuest Forever HR (Hrvatski)
 ## Notes: Offline Croatian quest translations for TranslateForever (6855 WoW Forever quests, build 1.60.1.71309).
 ## Notes-trTR: TranslateForever için çevrimdışı Hrvatski görev çeviri paketi (6855 WoW Forever görevi).
-## Version: 1.6.9
+## Version: 1.6.10
 ## Author: PlusWorks Studio
 ## Dependencies: TranslateForever
 ## LoadOnDemand: 1
