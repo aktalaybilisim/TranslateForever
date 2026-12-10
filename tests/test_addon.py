@@ -52,6 +52,10 @@ function CreateFrame(_, name)
     function f:IsShown() return self.shown end
     function f:SetScript(n, fn) self.scripts[n] = fn end
     function f:HookScript(n, fn) self.hooks[n] = fn end
+    f.events = {}
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:UnregisterEvent(e) self.events[e] = nil end
+    function f:UnregisterAllEvents() self.events = {} end
     function f:SetSize(w, h) self.w, self.h = w, h end
     function f:SetScale(s) self.scale = s end
     function f:SetPoint(_, _, _, x, y) if type(x) == "number" then self.cx, self.cy = x, y end end
@@ -152,6 +156,13 @@ function ChatFrameUtil.ActivateChat(box) box.active = true; FOCUS = box end
 function ChatFrameUtil.GetActiveWindow() return ACTIVE end      -- açık sohbet yazma kutusu (yoksa nil)
 function ChatFrameUtil.DeactivateChat(box) box.active = false; ACTIVE = nil; DEACTIVATED = box end
 
+-- Olayı, onu kaydetmiş (RegisterEvent) çerçevelere iletir.
+function FireEvent(event, ...)
+    for _, f in ipairs(FRAMES) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
 function RunTimers()
     local pending = TIMERS
     TIMERS = {}
@@ -215,11 +226,14 @@ function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
 """
 
 
-def boot(toast=False, translate_all=True, language="tr", strip=False):
+def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False):
     """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
-    strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte."""
+    strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte.
+    secrets: gizli değerleri olan istemci (Forever, Retail); SECRET gizli bir değerdir."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
+    if secrets:
+        lua.execute("SECRET = {}; function issecretvalue(v) return v == SECRET end")
     if not strip:
         lua.execute("function GetPhysicalScreenSize() return 1000, 1440 end")
     if language:
@@ -407,6 +421,32 @@ def test_message_in_a_language_the_character_does_not_know_is_not_sent():
         frame = bridge.decode(screen(g))
         assert frame and frame.kind == bridge.KIND_REQUEST and frame.text.endswith(text), (language, frame)
         g.ReceiverPaste("[[TF:%s]]merhaba" % frame.text.split("\n")[0])
+
+
+def test_chat_hidden_by_the_game_is_explained_once():
+    # battleground maçında ve boss savaşında oyun sohbet yazısını gizli değer yapar ve eklentinin
+    # filtresini hiç çağırmaz: dil bağlantısı eklenemez. Oyuncuya nedeni oturumda bir kez söylenir.
+    _, g = boot(secrets=True)
+    hidden = ("Oyun şu an sohbet yazılarını eklentilerden gizliyor (battleground maçı ya da boss savaşı gibi). "
+              "Bu sürede gelen mesajlarda [TR] bağlantısı olmaz ve mesajlar çevrilemez; maç ya da savaş bitince "
+              "yeniden çalışır.")
+    g.FireEvent("CHAT_MSG_INSTANCE_CHAT", "inc mid", "Bob")          # açık mesaj: açıklama yok
+    assert lines(g.NOTES) == []
+    g.TranslateForever.SetSetting("marker", False)                   # dil bağlantısı kapalı: söylenecek bir şey yok
+    g.FireEvent("CHAT_MSG_INSTANCE_CHAT", g.SECRET, g.SECRET)
+    assert lines(g.NOTES) == []
+    g.TranslateForever.SetSetting("marker", True)
+    g.FireEvent("CHAT_MSG_INSTANCE_CHAT", g.SECRET, g.SECRET)
+    assert lines(g.NOTES) == [hidden], lines(g.NOTES)
+    g.FireEvent("CHAT_MSG_SAY", g.SECRET, g.SECRET)
+    assert len(g.NOTES) == 1, "oturumda bir kez"
+
+    _, en = boot(secrets=True, language="en")
+    en.FireEvent("CHAT_MSG_SAY", en.SECRET, en.SECRET)
+    assert lines(en.NOTES)[-1].startswith("The game is hiding chat text from addons right now"), lines(en.NOTES)
+
+    _, classic = boot()                                              # gizli değer yok (Classic Era)
+    assert not [f for f in classic.FRAMES.values() if f.events["CHAT_MSG_SAY"]]
 
 
 def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():

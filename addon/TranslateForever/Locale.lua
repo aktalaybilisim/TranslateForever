@@ -33,6 +33,10 @@ EN["Bu mesaj artık bellekte değil."] = "This message is no longer in memory."
 EN["Bu mesaj "] = "This message is in "
 EN[" dilinde. Karakteriniz bu dili bilmediği için oyun asıl yazıyı göstermiyor; çevrilemez."] =
     ". Your character does not know this language, so the game does not show the real text; it cannot be translated."
+EN["Oyun şu an sohbet yazılarını eklentilerden gizliyor (battleground maçı ya da boss savaşı gibi). Bu sürede gelen mesajlarda "] =
+    "The game is hiding chat text from addons right now (in a battleground match or a boss fight, for example). Messages that arrive meanwhile get no "
+EN[" bağlantısı olmaz ve mesajlar çevrilemez; maç ya da savaş bitince yeniden çalışır."] =
+    " link and cannot be translated; it works again once the match or fight is over."
 EN["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"] =
     "The translation did not reach the game. Is the desktop bridge running? (It may be showing there.)"
 EN["Çeviri masaüstü penceresinde ("] = "The translation is in the desktop window ("

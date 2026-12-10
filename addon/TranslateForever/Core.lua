@@ -857,12 +857,31 @@ local FILTER_EVENTS = {
     "RAID_WARNING", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER", "GUILD", "OFFICER", "CHANNEL",
 }
 
+-- Battleground maçında, boss savaşında ve Mythic+ zindanında oyun sohbet mesajlarını eklentilerden
+-- gizler (C_ChatInfo.InChatMessagingLockdown: mesajın yazısı "gizli değer" olur). Blizzard o sürede
+-- eklentinin sohbet filtresini hiç çağırmaz; gelen mesajlarda dil bağlantısı olmaz, mesaj okunamaz ve
+-- çevrilemez. Oyuncu eklentinin bozulduğunu sanmasın diye böyle ilk mesaj geldiğinde oturumda bir kez
+-- açıklanır. Olay yalnızca mesajın geldiğini bildirmek için dinlenir; gizli yazıya dokunulmaz.
+local function WatchHiddenChat()
+    local told = false
+    local watch = CreateFrame("Frame")
+    for _, name in ipairs(FILTER_EVENTS) do watch:RegisterEvent("CHAT_MSG_" .. name) end
+    watch:SetScript("OnEvent", Safe(function(self, _, msg)
+        if told or not IsSecret(msg) or not (DB and DB.marker) then return end
+        told = true
+        self:UnregisterAllEvents()
+        Print(T("Oyun şu an sohbet yazılarını eklentilerden gizliyor (battleground maçı ya da boss savaşı gibi). Bu sürede gelen mesajlarda ")
+            .. "[" .. MyTag() .. "]" .. T(" bağlantısı olmaz ve mesajlar çevrilemez; maç ya da savaş bitince yeniden çalışır."))
+    end))
+end
+
 local function SetupIncoming()
     local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
     if addFilter then
         local filter = Safe(MessageFilter, false)
         for _, name in ipairs(FILTER_EVENTS) do addFilter("CHAT_MSG_" .. name, filter) end
     end
+    if type(issecretvalue) == "function" then WatchHiddenChat() end     -- Classic Era'da bu kısıtlama yok
 
     if LinkUtil and LinkUtil.RegisterLinkHandler then
         if not LinkUtil.IsLinkHandlerRegistered(LINK_TYPE) then

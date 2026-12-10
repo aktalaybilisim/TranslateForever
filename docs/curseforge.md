@@ -155,6 +155,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 
 - Works on **World of Warcraft Forever** (1.60), **Classic Era** (1.15) and **Retail** (12.x), on **Windows** only. The same addon and desktop program work in all three; keep one game open at a time.
 - The top-left corner of the game window must not be covered (overlays such as Discord's included). HDR may distort the colors.
+- While the game hides chat from addons (on Forever for example during a battleground match or a boss fight; on Retail in dungeons, raids, Mythic+ and PvP), incoming messages get no language link and cannot be translated: the game does not give their text to addons at all. The addon says so once when it happens; links come back when the match or fight is over.
 - The bridge assumes Enter opens the chat box.
 - Repeated identical messages are throttled (same message at most every 15 s, 2 s between ready messages) so the chat server does not treat them as spam.
 

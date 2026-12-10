@@ -488,8 +488,10 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   programı gerektirir ve görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir).
 - Çeviri oyuna yazılırken pano kısa süre kullanılır; panoda metin varsa geri konur, resim gibi başka
   içerik varsa kaybolur.
-- Oyunun sohbeti eklentilerden gizlediği anlarda (Retail'de zindan, raid, Mythic+ ve PvP sırasında)
-  dil bağlantısı eklenmez.
+- Oyunun sohbeti eklentilerden gizlediği anlarda (Forever'da örneğin battleground maçı ve boss savaşı, Retail'de
+  zindan, raid, Mythic+ ve PvP sırasında) gelen mesajlara dil bağlantısı eklenmez ve bu mesajlar
+  çevrilemez: oyun mesajın yazısını eklentiye hiç vermez. Böyle ilk mesajda eklenti bunu bir kez söyler;
+  maç ya da savaş bitince bağlantılar yeniden gelir.
 - Oyun, kısa sürede art arda aynı mesajı spam sayar; bu yüzden hazır mesajlar seyreltilir (aynı
   mesaj 15 saniyede bir, iki mesaj arası en az 2 saniye).
 
