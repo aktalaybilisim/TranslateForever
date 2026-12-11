@@ -2,7 +2,7 @@
 ## Title: TranslateQuest Forever DA (Dansk)
 ## Notes: Offline Danish quest translations for TranslateForever (6855 WoW Forever quests, build 1.60.1.71309).
 ## Notes-trTR: TranslateForever için çevrimdışı Dansk görev çeviri paketi (6855 WoW Forever görevi).
-## Version: 1.6.10
+## Version: 1.6.11
 ## Author: PlusWorks Studio
 ## Dependencies: TranslateForever
 ## LoadOnDemand: 1
