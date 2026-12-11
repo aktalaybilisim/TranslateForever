@@ -481,8 +481,9 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   yalnızca Windows'ta çalışır. Aynı anda yalnızca bir oyun açık olmalı.
 - Oyun penceresinin sol üst köşesi başka bir pencereyle (Discord gibi katmanlar da) kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
-- Çeviri beklenirken (genelde yarım saniye, en çok 4 saniye) klavye kısa süre eklentinin gizli
-  alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder.
+- Çeviri beklenirken (genelde yarım saniye, en çok 6,5 saniye) klavye kısa süre eklentinin gizli
+  alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder. Masaüstü programı isteği kaçırırsa
+  istek 2,5 saniyede bir kez daha gösterilir.
 - Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
 - Görev çevirisi, görev paketinde ya da görev kütüphanesinde olmayan görevlerde masaüstü
   programı gerektirir ve görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir).

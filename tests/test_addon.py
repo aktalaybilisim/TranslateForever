@@ -463,6 +463,77 @@ def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():
     assert g.OPENED.text != "", "kaybolmasın: (çevrimdışı çevrilip) sohbet kutusuna geri konur"
 
 
+def test_unanswered_request_frame_is_shown_again_once():
+    # Köprü isteğin karesini kaçırdıysa (ekranın sol üstünü bir şey örttüyse) kare 2,5 sn'de bir kez daha
+    # gösterilir; tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırıp mesajı sözlüğe bırakmaz.
+    lua, g = boot()
+    run_first_timer = lua.eval("function() local t = table.remove(TIMERS, 1); t() end")   # yalnızca yineleme
+    g.Filter("CHAT_MSG_SAY", "zork me and tip what you want", "Mauri", 1, "Player-1-OTHER")
+    lua.execute("TIMERS = {}")                       # açılıştan kalan zamanlayıcılar
+    g.Click(1)
+    first = bridge.decode(screen(g))
+    assert first == bridge.Frame(bridge.KIND_REQUEST, 1, "1\nmy:lang\n[Say] Mauri\nzork me and tip what you want")
+    advance(g, 0.5)
+    assert bridge.decode(screen(g)) == first, "istek karesi giden mesajınki gibi 0,6 sn görünür"
+    advance(g, 0.2)
+    assert bridge.decode(screen(g)) is None
+    run_first_timer()                                # 2,5 sn: yanıt yok, alıcı odakta ve boş
+    again = bridge.decode(screen(g))
+    assert again == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy:lang\n↻ [Say] Mauri\nzork me and tip what you want"), again
+    assert g.ReceiverFocused()
+    g.ReceiverPaste("[[TF:1:tr]]bana yaz, ne istersen bahşiş ver")
+    assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Mauri:|r bana yaz, ne istersen bahşiş ver"]
+    g.RunTimers()                                    # 6,5 sn: yanıt gelmişti, zaman aşımı yok
+    assert lines(g.NOTES) == [] and not g.TranslateForever.BridgeKnownDown()
+
+    # yanıt yinelemeden önce geldiyse kare yinelenmez
+    drain(g)
+    g.Filter("CHAT_MSG_SAY", "zork for blorpmines", "Bob", 2, "Player-1-OTHER")
+    g.Click(2)
+    g.ReceiverPaste("[[TF:2]]ölü madenlere gelen var mı")
+    drain(g)
+    g.RunTimers()
+    assert bridge.decode(screen(g)) is None and lines(g.NOTES) == []
+
+    # köprü yapıştırmaya başladıysa ya da kullanıcı başka bir kutuya geçtiyse yinelenmez
+    for setup in ("pasting", "typing"):
+        lua2, g2 = boot()
+        g2.Filter("CHAT_MSG_SAY", "zork for blorpmines", "Bob", 3, "Player-1-OTHER")
+        lua2.execute("TIMERS = {}")
+        g2.Click(3)
+        drain(g2)
+        if setup == "pasting":
+            g2.TranslateForeverReceiver.text = "[[TF:1]]ölü"
+        else:
+            lua2.execute("FOCUS = NewEditBox('SAY')")
+        lua2.eval("function() local t = table.remove(TIMERS, 1); t() end")()
+        assert bridge.decode(screen(g2)) is None, setup
+
+    # ikinci deneme de yanıtsız kaldıysa eskisi gibi: köprü kapalı sayılır, sözlük denenir
+    _, g3 = boot()
+    g3.Filter("CHAT_MSG_SAY", "blorp", "Bob", 4, "Player-1-OTHER")
+    g3.Click(4)
+    g3.RunTimers()
+    notes = lines(g3.NOTES)
+    assert "Masaüstü programı yanıt vermiyor" in notes[0] and g3.TranslateForever.BridgeKnownDown(), notes
+
+
+def test_late_duplicate_answer_does_not_cancel_the_next_request():
+    # eski köprü hem ilk kareyi hem yinelenenini çevirdiyse ikinci yanıt artık beklenmiyordur: yok sayılır
+    _, g = boot()
+    g.Filter("CHAT_MSG_SAY", "blorp tank", "Bob", 1, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_SAY", "flurb heal", "Bob", 2, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1]]tank lazım")
+    drain(g)
+    g.Click(2)
+    g.ReceiverPaste("[[TF:1]]tank lazım")            # ilk isteğin geç kalan ikinci yanıtı
+    assert g.ReceiverFocused(), "bekleyen ikinci istek iptal edilmemeli"
+    g.ReceiverPaste("[[TF:2]]şifacı lazım")
+    assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Bob:|r tank lazım",
+                                  "|cff5fb4d6[TR]|r |cffffd100Bob:|r şifacı lazım"], lines(g.CHATLINES)
+
+
 def test_tag_shows_my_language():
     _, g = boot()
     tf = g.TranslateForever
@@ -507,7 +578,7 @@ def test_unanswered_request_times_out_and_app_is_not_retried_for_a_while():
     g.Filter("CHAT_MSG_SAY", "blorp", "Bob", 1, "Player-1-OTHER")
     g.Filter("CHAT_MSG_SAY", "flurb", "Bob", 2, "Player-1-OTHER")
     g.Click(1)
-    g.RunTimers()                                    # 4 sn doldu, yanıt yok
+    g.RunTimers()                                    # 6,5 sn doldu (kare 2,5 sn'de yinelendi), yanıt yok
     assert not g.ReceiverFocused(), "zaman aşımında klavye geri verilmeli"
     notes = lines(g.NOTES)
     assert "Masaüstü programı yanıt vermiyor" in notes[0], notes
@@ -1835,7 +1906,7 @@ def test_bridge_marks_replies_to_strip_requests():
     main = _bridge_main()
     calls = []
     fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
-                                 _translate=lambda *args: calls.append(args))
+                                 _recent_requests={}, _translate=lambda *args: calls.append(args))
     fake._on_frame = lambda frame: main.App._on_frame(fake, frame)
     fake._collect_part = lambda text: main.App._collect_part(fake, text)
     main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 1, "5\nmy:lang\n[x]\nhello", True))
@@ -1859,6 +1930,27 @@ def test_bridge_skips_a_repeated_outgoing_frame_it_already_took():
     assert len(calls) == 2 and calls[1][0][2] == "[Say] sen" and calls[1][1]["prefix"] == "/s"
     main.App._on_frame(fake, bridge.Frame(auto, 4, "Say\n/s\nselam"))              # aynı mesajı yeniden yazmak serbest
     assert len(calls) == 3
+
+
+def test_bridge_skips_a_repeated_request_it_already_took():
+    import types
+    main = _bridge_main()
+    calls, pings = [], []
+    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
+                                 _recent_requests={}, _translate=lambda *args: calls.append(args),
+                                 _submit=lambda work: pings.append(work), _return_to_game=lambda *args: None)
+    request = bridge.KIND_REQUEST
+    main.App._on_frame(fake, bridge.Frame(request, 1, "5\nmy:lang\n[Say] Bob\nhello"))
+    main.App._on_frame(fake, bridge.Frame(request, 2, "5\nmy:lang\n↻ [Say] Bob\nhello"))   # ilki alınmıştı
+    assert calls == [("hello", "tr", "[Say] Bob", "return", "5:tr")], calls
+    main.App._on_frame(fake, bridge.Frame(request, 3, "6\nmy:lang\n↻ [Say] Bob\nhi"))      # ilki kaçırılmıştı
+    assert calls[-1] == ("hi", "tr", "[Say] Bob", "return", "6:tr"), "işaret çeviriye ve pencereye gitmez"
+    main.App._on_frame(fake, bridge.Frame(request, 4, "7\nmy:lang\n↻ [ping]\nok"))         # yinelenen "[ping]"
+    assert len(pings) == 1 and len(calls) == 2, "ping çevrilmeden yanıtlanır"
+    for key in fake._recent_requests:                # 15 sn geçti: aynı no ve metin yeni bir istektir
+        fake._recent_requests[key] -= main.RETRY_KEEP_SECONDS + 1
+    main.App._on_frame(fake, bridge.Frame(request, 5, "5\nmy:lang\n↻ [Say] Bob\nhello"))
+    assert len(calls) == 3 and fake._recent_requests and len(fake._recent_requests) == 1, fake._recent_requests
 
 
 # ---- görev çevirisi ----------------------------------------------------------------------

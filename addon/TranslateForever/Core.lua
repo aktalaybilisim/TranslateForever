@@ -50,11 +50,12 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
 local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
-local RETURN_WAIT = 4            -- geri dönüş en fazla bu kadar beklenir (sn)
+local RETURN_WAIT = 6.5          -- geri dönüş en fazla bu kadar beklenir (sn); RETRY_AT'te yinelenen kareye
+                                 -- köprünün yanıt süresi (3,3 sn) ve karenin görünme süresi kadar yer kalır
 local LONG_WAIT = 15             -- uzun metin (görev) çevirisi, parçalar gösterildikten sonra en fazla bu kadar beklenir
 local LONG_LIMIT = 2400          -- uzun istekte gönderilen en fazla bayt
 local TYPE_WAIT = 7              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
-local RETRY_AT = 2.5             -- köprü bu sürede yazmadıysa giden mesajın karesi bir kez daha gösterilir
+local RETRY_AT = 2.5             -- köprü bu sürede yanıt vermediyse giden mesajın ya da isteğin karesi bir kez daha gösterilir
 local OUT_HOLD = 0.6             -- giden mesajın karesi daha uzun görünür: köprünün kaçırma olasılığı azalır
 local RETRY_MARK = "\226\134\187 "    -- "↻ ": yinelenen karenin etiketinin başında
 local PASTE_WAIT = 45            -- pano modunda çeviriyi elle yapıştırmak için tanınan süre (sn)
@@ -576,12 +577,15 @@ end
 
 -- "[[TF:12]]çeviri" ya da "[[TF:12:ru]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
 -- Dil kodu köprüde seçili "kendi dilim"dir; gelen mesajlardaki etiket onu gösterir ([RU] gibi).
+-- Artık beklenmeyen bir isteğin yanıtı (yinelenen kareyi eski bir köprü ikinci kez çevirdiyse) yok
+-- sayılır: yanıt olduğu için true döner, bekleyen başka istekler iptal edilmez.
 local function HandleReturn(text)
     local id, lang, flag, result = text:match("%[%[TF:(%d+):?([%a%-]*)(:?s?)%]%](.*)$")
     if not id then return false end
     if lang ~= "" and DB then DB.bridgeMy = lang end
     BridgeUp()
-    return Resolve(tonumber(id), result)
+    Resolve(tonumber(id), result)
+    return true
 end
 
 local function CancelAll()
@@ -629,7 +633,17 @@ function TF.Request(target, meta, text, callback)
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
         local wire = target == "my" and "my:lang" or target
-        SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, 255))
+        local rest = "\n" .. Utf8Cut(text, 255)
+        meta = Utf8Cut(meta, 90)
+        SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
+        -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir:
+        -- tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırmasın. Köprü çeviriyi yapıştırmaya
+        -- başladıysa (alıcıda yazı var) ya da alıcı odağı kaybettiyse yinelenmez. İşaretli kareyi
+        -- köprü, ilkini zaten aldıysa atlar.
+        C_Timer.After(RETRY_AT, function()
+            if pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
+            SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
+        end)
     end
     receiver:Show()
     receiver:SetText("")

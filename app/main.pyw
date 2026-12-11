@@ -80,11 +80,13 @@ EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
-RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3   # eklenti geri dönüşü 4 sn bekler
+# Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
+# çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
+RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
-RETRY_MARK = "↻ "                                # eklenti giden mesajın karesini yinelerken etiketin başına koyar
+RETRY_MARK = "↻ "                                # eklenti giden mesajın ya da isteğin karesini yinelerken etiketin başına koyar
 RETRY_KEEP_SECONDS = 15                              # yinelenen kare, aynı mesaj bu süre içinde alındıysa atlanır
 LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
 
@@ -367,6 +369,7 @@ class App:
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
         self._last_auto: tuple[str, float] | None = None  # son giden mesaj (önek + metin) ve alındığı an
+        self._recent_requests: dict[tuple, float] = {}   # yakında alınan istekler (no, hedef, metin) -> an
         self.collapsed = False
         self.hidden = False
         self._ticks = 0
@@ -972,6 +975,18 @@ class App:
                 self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole, frame.strip))
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
+            # Eklenti yanıt alamayınca isteğin karesini bir kez daha gösterir (etiketin başında RETRY_MARK).
+            # İlk kare alındıysa bu ikincisi atlanır: çeviri iki kez yapıştırılmaz.
+            now, key = time.monotonic(), (request_id, target, text)
+            recent = self._recent_requests
+            for old in [k for k, at in recent.items() if now - at > RETRY_KEEP_SECONDS]:
+                del recent[old]
+            if meta.startswith(RETRY_MARK):
+                meta = meta[len(RETRY_MARK):]
+                if key in recent:
+                    trace.info("yinelenen istek atlandı (istek zaten alınmıştı)")
+                    return
+            recent[key] = now
             if target in (LANGUAGE_TARGET, QUEST_TARGET):    # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
             if frame.strip:                              # eklenti şeridi kullanıyor: okunduğunu bildir
