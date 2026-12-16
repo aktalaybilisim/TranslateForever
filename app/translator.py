@@ -185,6 +185,20 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
         raise TranslationError(tr("API beklenmeyen bir yanıt döndürdü")) from exc
 
 
+# Yapay zekâ modelleri "half-done" gibi yerlerde dizgi karakteri yazabilir (bölünmez tire U+2011, dar
+# boşluk U+202F...). Oyunun yazı tipi U+2011 yerine kutu gösterir. Bu türden karakterlerin yerine
+# oyuna giden metinde klavyedeki karşılıkları kullanılır. Eklentideki GAME_CHARS ile aynıdır (test karşılaştırır).
+GAME_CHARS = {
+    **dict.fromkeys((0x2010, 0x2011, 0x2012, 0x2212), "-"),              # tireler ve eksi işareti
+    **dict.fromkeys((*range(0x2002, 0x200B), 0x202F), " "),              # dar ve geniş boşluklar
+    **dict.fromkeys((0x00AD, 0x200B, 0x2060, 0xFEFF), ""),               # görünmeyen karakterler
+}
+
+
+def game_text(text: str) -> str:
+    return text.translate(GAME_CHARS).strip()
+
+
 class Translator:
     def __init__(self, config: dict):
         self.config = config
@@ -212,8 +226,7 @@ class Translator:
                     result = google(text, target)
             else:
                 result = google(text, target)
-            if not result:                               # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
-                result = text
+            result = game_text(result) or text           # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result
@@ -236,7 +249,7 @@ class Translator:
                 result = google(text, target, QUEST_TIMEOUT)
             if len(self._cache) > 500:
                 self._cache.clear()
-            self._cache[key] = result or text
+            self._cache[key] = game_text(result) or text
         return self._cache[key]
 
     def translate_either(self, text: str, mine: str, other: str) -> str:

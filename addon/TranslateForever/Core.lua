@@ -175,7 +175,23 @@ local function Escape(s)
     return (s:gsub("|", "||"))
 end
 
+-- Çeviri servisleri "half-done" gibi yerlerde dizgi karakteri yazabilir (bölünmez tire U+2011, dar
+-- boşluk U+202F...). Oyunun yazı tipi U+2011 yerine kutu gösterir. Bu türden karakterlerin yerine
+-- klavyedeki karşılıkları kullanılır. Programdaki GAME_CHARS ile aynıdır (app/translator.py; test karşılaştırır).
+local GAME_CHARS = {
+    ["\226\128\144"] = "-", ["\226\128\145"] = "-", ["\226\128\146"] = "-",   -- U+2010, U+2011, U+2012
+    ["\226\136\146"] = "-",                                                    -- U+2212 eksi işareti
+    ["\226\128\175"] = " ",                                                    -- U+202F dar boşluk
+    ["\194\173"] = "", ["\226\128\139"] = "", ["\226\129\160"] = "", ["\239\187\191"] = "",   -- U+00AD, U+200B, U+2060, U+FEFF
+}
+for b = 130, 138 do GAME_CHARS["\226\128" .. string.char(b)] = " " end          -- U+2002-U+200A boşluklar
+
+local function GameText(s)
+    return (s:gsub("[\194\226\239][\128-\191]+", GAME_CHARS))
+end
+
 TF.Encode, TF.Clean, TF.Utf8Cut, TF.Escape, TF.MAX_PAYLOAD = Encode, Clean, Utf8Cut, Escape, MAX_PAYLOAD
+TF.GameText = GameText
 TF.LONG_LIMIT = LONG_LIMIT
 
 --------------------------------------------------------------------------------------------
@@ -503,6 +519,21 @@ local function OutgoingShortcut(text)
     return nil
 end
 
+-- Önceki sürümlerin kaydettiği çevirilerde oyunun gösteremediği karakterler kalmış olabilir.
+local function CleanSaved()
+    local entries = type(DB.memory) == "table" and DB.memory.entries
+    if type(entries) == "table" then
+        for key, text in pairs(entries) do
+            if type(text) == "string" then entries[key] = GameText(text) end
+        end
+    end
+    for _, item in ipairs(type(DB.userPhrases) == "table" and DB.userPhrases or {}) do
+        for lang, text in pairs(item) do
+            if type(text) == "string" then item[lang] = GameText(text) end
+        end
+    end
+end
+
 function TF.MemoryCount()
     local memory = DB and DB.memory
     return (type(memory) == "table" and type(memory.order) == "table") and #memory.order or 0
@@ -717,7 +748,7 @@ local function HandleReturn(text)
     if lang ~= "" and DB then DB.bridgeMy = lang end
     if DB then ProgramLanguages(lang, game) end
     BridgeUp()
-    Resolve(tonumber(id), result)
+    Resolve(tonumber(id), GameText(result))
     return true
 end
 
@@ -1199,7 +1230,7 @@ local function OnPreSendText(_, box)
     end
 
     if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
-        box:SetText(text:sub(#RAW_MARK + 1))
+        box:SetText(GameText(text:sub(#RAW_MARK + 1)))
         passUntil, pasteBox = nil, nil
         BridgeUp()
         return
@@ -1224,11 +1255,12 @@ local function OnPreSendText(_, box)
         passUntil, passSource = nil, nil
         if onTime then
             BridgeUp()
+            local final = GameText(text)
             if source and source:find("|H", 1, true) then   -- çeviride düz ad olarak dönen bağlantılar
-                local restored = RestoreLinks(text, source)
-                if restored ~= text then box:SetText(restored) end
+                final = RestoreLinks(final, source)
             end
-            if source and text ~= source then MemoryPut("out", source, text) end
+            if final ~= text then box:SetText(final) end
+            if source and final ~= source then MemoryPut("out", source, final) end
             return
         end
     end
@@ -1761,6 +1793,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         -- Diller oyunda seçildiyse program onlara uyar: etiket, görev dili ve bellek baştan seçilen dille
         -- başlar, programın ilk yanıtı beklenmez. Program eski sürümse (bridgeFollows false) onun dili kalır.
         if DB.languagesSet and DB.bridgeFollows ~= false then DB.bridgeMy = DB.offlineMy end
+        CleanSaved()
         if TF.Offline and TF.Offline.SetUserPhrases then TF.Offline.SetUserPhrases(DB.userPhrases) end
         if type(DB.replies) ~= "table" then
             DB.replies = {}

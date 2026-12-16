@@ -1493,6 +1493,61 @@ def test_bridge_translations_are_kept_in_the_memory():
     assert frame.memory.text == "Kayıtlı: 1 çeviri"
 
 
+HYPHEN = "\u2011"                                  # bölünmez tire: oyunun yazı tipinde yok, kutu görünür
+
+
+def test_characters_the_game_font_lacks_are_replaced():
+    main = _bridge_main()
+    translator = main.translator
+    _, g = boot()
+    tf = g.TranslateForever
+    # program ile eklenti aynı karakterleri aynı şeye çevirir; ötekilere dokunulmaz
+    for code in [*range(0xA0, 0x3100), 0xFEFF]:
+        assert tf.GameText("a%sb" % chr(code)) == translator.game_text("a%sb" % chr(code)), hex(code)
+    kept = "that\u2019s \u201cfine\u201d \u2014 ok\u2026 şğıİ привет 中文 \u00a0x"
+    assert tf.GameText(kept) == kept and translator.game_text(kept) == kept
+
+    # köprünün sohbet kutusuna yazdığı çeviri: düz tireyle gider ve belleğe öyle yazılır
+    box = g.NewEditBox("PARTY")
+    box.text = "kimse yarım kalan zindana gelmez"
+    g.PreSend(box)
+    drain(g)
+    box.text = "nobody will show up for the half%sdone dungeon" % HYPHEN
+    g.PreSend(box)
+    assert box.text == "nobody will show up for the half-done dungeon"
+    assert list(g.TranslateForeverDB.memory.entries.values()) == [box.text]
+    drain(g)
+
+    # masaüstü penceresinden yazılan ve eklentiye geri dönen çeviriler
+    box.text = "[[TF>]]half%sdone" % HYPHEN
+    g.PreSend(box)
+    assert box.text == "half-done"
+    got = []
+    tf.TranslateOutgoing("yarım kalmış bir iş", lambda result, *rest: got.append(result))
+    g.ReceiverPaste("[[TF:1]]half%sdone job" % HYPHEN)
+    assert got == ["half-done job"], got
+
+
+def test_bad_characters_saved_by_older_versions_are_cleaned():
+    _, g = boot(saved='''memory = { order = { "out:tr:yarım" }, entries = { ["out:tr:yarım"] = "half%sdone" } },
+        userPhrases = { { tr = "yarım kalmış", en = "half%sdone" } }''' % (HYPHEN, HYPHEN))
+    assert g.TranslateForeverDB.memory.entries["out:tr:yarım"] == "half-done"
+    assert g.TranslateForeverDB.userPhrases[1].en == "half-done"
+
+
+def test_program_sends_only_characters_the_game_can_show():
+    translator = _bridge_main().translator
+    settings = {"provider": "openai", "openai": {"base_url": "http://localhost:1/v1", "model": "x"}}
+    original = translator.openai_compatible
+    translator.openai_compatible = lambda *args, **kw: "a half%sdone\u202fdungeon\n\nNext" % HYPHEN
+    try:
+        tool = translator.Translator(settings)
+        assert tool.translate("yarım", "en") == "a half-done dungeon\n\nNext"
+        assert tool.translate_quest("yarım", "en") == "a half-done dungeon\n\nNext", "paragraflar korunur"
+    finally:
+        translator.openai_compatible = original
+
+
 def test_memory_can_be_added_to_the_dictionary():
     _, g = boot()
     tf = g.TranslateForever
