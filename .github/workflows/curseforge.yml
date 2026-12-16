@@ -14,6 +14,9 @@
 # "## Version:" satırı sayılmaz); öteki paketler CurseForge'da eski dosyalarıyla kalır.
 # Paketler aynı anda değil sırayla, aralarında 10 dakika olacak şekilde yüklenir.
 #
+# CurseForge'daki değişiklik notu, GitHub sürümünün yayınlandığı andaki notudur (Build iş akışının sonradan
+# eklediği VirusTotal bağlantıları girmez). Sürüm notu boşsa paketleyici notu commit iletilerinden üretir.
+#
 # GitHub için anahtar verilmediğinden paketleyici GitHub sürümüne dokunmaz; exe ve zip'ler orada
 # elle yüklenmeye devam eder.
 name: CurseForge
@@ -55,7 +58,19 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # değişiklik notu için önceki sürüm etiketi gerekiyor
+          fetch-depth: 0   # sürüm notu boşsa değişiklik notu için önceki sürüm etiketi gerekiyor
+
+      - name: GitHub sürüm notunu değişiklik notu yap
+        env:
+          NOTES: ${{ github.event.release.body }}
+          PKGMETA: ${{ matrix.pkgmeta }}
+        run: |
+          if [ -z "${NOTES//[[:space:]]/}" ]; then
+            echo "::warning::Sürüm notu boş; değişiklik notu commit iletilerinden üretilecek."
+            exit 0
+          fi
+          printf '%s\n' "$NOTES" | tr -d '\r' > CHANGELOG.md
+          printf '\nmanual-changelog:\n  filename: CHANGELOG.md\n  markup-type: markdown\n' >> "$PKGMETA"
 
       - uses: BigWigsMods/packager@v2
         with:
