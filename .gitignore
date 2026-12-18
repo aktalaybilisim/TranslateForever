@@ -17,5 +17,6 @@ data/quests/locales/
 data/quests/factions/
 data/quests/index.json
 
-# Çalışma notu
-docs/HANDOFF_OFFLINE_QUESTS.md
+# internal notes: agent instructions, handoffs, prompts
+AGENTS.md
+.private/
