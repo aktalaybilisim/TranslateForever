@@ -175,7 +175,9 @@ Exe yerine kaynaktan çalıştırmak isterseniz: Python 3.10+ ile `Baslat.bat` (
 ## Kullanım
 
 **Gelen mesaj:** satırın sonundaki dil bağlantısına (`[TR]`, `[RU]`...) tıklayın; çevirisi sohbete ve pencereye
-yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprünün penceresinde görünür.
+yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprünün penceresinde görünür; çeviri
+beklenirken savaş başlarsa beklemeden vazgeçilir ve klavye hemen oyuna döner (programın da güncel olması
+gerekir).
 
 **Giden mesaj:** sohbete yazın.
 
@@ -213,6 +215,10 @@ yaklaştırıp bırakırsanız oraya yapışır.
 
 **Pencere:** minimap düğmesi, minimap eklenti listesi ya da `/tf`.
 
+**Minimap düğmesi:** sol tık pencereyi, sağ tık masaüstü penceresini açar; sürükleyince minimap'in çevresinde
+taşınır. **Shift + sol tık** düğmeyi gizler. Geri getirmek için `/tf minimap` yazın ya da TranslateForever
+penceresinin **Ayarlar** sekmesinde (veya `/tf ayar` sayfasında) **Minimap düğmesini göster** kutusunu işaretleyin.
+
 **Arayüz dili:** eklenti ilk kurulumda dili sorar (English / Türkçe). Sonradan Options > AddOns >
 TranslateForever sayfasından ya da `/tf lang en`, `/tf lang tr` ile değiştirilir; arayüz yeniden
 yüklenir. İngilizce arayüzde komutların İngilizce adları da çalışır (`/tf settings`, `/tf wheel`,
@@ -232,6 +238,7 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf gonder` | Tuş gönderimini açar/kapatır |
 | `/tf etiket` | `[TR]` bağlantısını açar/kapatır |
 | `/tf kilit` | Sohbet düğmelerinin kilidi |
+| `/tf minimap` | Minimap düğmesini gösterir/gizler |
 | `/tf test` | Bağlantıyı uçtan uca dener |
 | `/tf hata` | Eklentinin kaydettiği son hata |
 | `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
@@ -298,7 +305,9 @@ Görev metinlerini anlamayan oyuncular için: görevi kendi dilinizde okuyun.
   sözlüğü görev metinlerini çeviremez.
 - **Ne kadar sürer:** uzun bir görev metni oyunun sol üst köşesinde birkaç kare olarak (bir saniyeden az)
   gösterilir, sonra servisin yanıtı beklenir. Bu sürede klavye eklentinin gizli alıcı kutusundadır;
-  Esc beklemeyi iptal eder.
+  Esc beklemeyi iptal eder, savaş başlayınca kendiliğinden iptal olur. Paketteki görevin eksik bölümü siz
+  tıklamadan istendiğinde klavye yaklaşık 4 saniyeden uzun tutulmaz ve görev penceresi kapanınca hemen
+  bırakılır (programın da güncel olması gerekir).
 - **Yeni dil paketi üretmek:** `python tools/build_quest_packs.py --lang da-DK` paketi
   `data/quests/locales/<dil>/quests.json` dosyasından `addon/TranslateForever_Quests_<dil>/` altına
   yazar ve CurseForge ayarını (`.pkgmeta-quests-<dil>`) oluşturur. Büyük görev verisi depoda değildir:
@@ -400,7 +409,8 @@ bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri
   giderdi).
 - **Çeviri belleği:** masaüstü programının çevirdiği kısa mesajlar (bağlantısız, 120 bayta kadar, en
   çok 600 tane) hesap genelinde saklanır. Aynı gelen mesaj başka bir satırda tıklanınca, aynı giden
-  mesaj yeniden yazılınca servise sorulmadan bellekten gelir (`(bellek)`). Giden çeviri oyun diliyle
+  mesaj yeniden yazılınca servise sorulmadan bellekten gelir (`(bellek)`). Giden mesajda yalnızca programın
+  sohbete kendisinin yazdığı çeviri saklanır; elle yapıştırılan saklanmaz. Giden çeviri oyun diliyle
   saklanır: oyun dilini değiştirince eski dildeki çeviri kullanılmaz. Kayıtlı çeviri sayısı, **Sözlüğe ekle** ve **Belleği
   temizle** düğmeleri oyun içi pencerenin Ayarlar sekmesindedir.
 
@@ -477,12 +487,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.7.2.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.7.2.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.8.0.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.8.0.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.7.2.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.8.0.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -501,8 +511,10 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
 - Oyun penceresinin sol üst köşesi başka bir pencereyle (Discord gibi katmanlar da) kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
 - Çeviri beklenirken (genelde yarım saniye, en çok 6,5 saniye) klavye kısa süre eklentinin gizli
-  alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder. Masaüstü programı isteği kaçırırsa
-  istek 2,5 saniyede bir kez daha gösterilir.
+  alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder, savaş başlayınca ya da bir yazı kutusuna
+  tıklayınca kendiliğinden iptal olur. Masaüstü programı isteği kaçırırsa istek 2,5 saniyede bir kez daha
+  gösterilir. 1.7.2 ve daha eski program iptali bilmez ve çeviriyi yine yazar: onunla savaş başlasa da
+  çevirinin gelmesi beklenir; Esc'ye basarsanız sohbet kutusu bir kez açılabilir (yeniden Esc kapatır).
 - Köprünün sohbete yazması, oyunda sohbeti açan tuşun Enter olduğunu varsayar.
 - Görev çevirisi, görev paketinde ya da görev kütüphanesinde olmayan görevlerde masaüstü
   programı gerektirir ve görev metninin ilk 2400 baytını gönderir (çok uzun metinlerin sonu kesilebilir).
@@ -523,6 +535,10 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   yazmadığını fark etti. Bu sırada hazır mesajlar ve çevrilemeyen mesajlar kaybolmaz, sohbet
   kutusuna konur; Enter ile olduğu gibi gönderebilirsiniz. Eklenti köprüyü bir dakika sonra yeniden
   dener.
+- "Masaüstü programı çeviriyi sohbete yazamadı" uyarısı: program çalışıyor ama satırı yazamadı. Çeviri
+  oyunun 255 baytlık sınırından uzundur (Kiril ve Yunan harfleri ikişer bayttır), 5 saniyeden geç
+  gelmiştir ya da o sırada Shift, Ctrl, Alt veya Enter basılıydı. Mesajınız sohbet kutusuna geri konur,
+  çeviri panodadır: Ctrl+A, Ctrl+V, Enter.
 - Köprü, gelen her kareyi ve sonucunu `bridge.log`, beklenmeyen hataları `app.log` dosyasına yazar.
 - `/tf kare` yazıp 5 saniye içinde köprünün penceresine sağ tıklayın ve "Tanılama görüntüsü
   kaydet"i seçin; `tanilama.bmp` köprünün gördüğü köşeyi gösterir.

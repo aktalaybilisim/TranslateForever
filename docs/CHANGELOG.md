@@ -1,0 +1,35 @@
+# Changelog
+
+Notes for versions up to 1.7.2 are on the [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) page.
+
+## 1.8.0 (2026-12-19)
+
+- **The minimap button can be hidden.** Shift + left-click on it hides it, and a chat line says how to bring it back:
+  `/tf minimap`, or the new box "Show the minimap button" on the Settings tab of the window and on the options page
+  (Options > AddOns > TranslateForever). It is shown until you hide it, and it comes back where it was.
+- **The minimap button starts at a new place,** on the upper left of the minimap, so that it no longer covers the buttons
+  of our other addons. If you have dragged it, it stays where you put it; if you never did, it moves there once.
+- The button's tooltip says how to hide it.
+- The button follows the edge of a square minimap when another addon changes the minimap's shape.
+- **Your own message is no longer saved as the translation of another.** If you wrote a second message while the first was
+  being translated, the second could be stored as its translation and sent in its place the next time. Only text that the
+  desktop program typed is stored now, for the message it belongs to. This works with every version of the desktop program.
+  Wrong pairs saved earlier stay until you clear them: Settings tab > Clear memory.
+- With "Translate" on, a second message written while the first is being translated is translated too.
+- **The keyboard comes back when a fight starts.** While a translation was awaited, ability and movement keys went into
+  a hidden text box for up to 6.5 seconds (15 for quests). A fight now cancels the wait, and so does clicking a text box
+  (needs the new desktop program: an older one would still type its answer and open the chat in the middle of the fight).
+- The missing part of a quest page that is asked for without a click holds the keyboard for 4 seconds at most, and lets go
+  as soon as the quest window closes (needs the new desktop program).
+- **The desktop program drops a cancelled request.** After Esc it still pressed Ctrl+A, Ctrl+V and Enter in the game, which
+  could replace what you were writing. (Desktop program.)
+- **"The desktop program is not responding" is no longer shown while it is running.** If it could not type a line (too
+  long, too late, or a key was held down), the addon says so, and does not switch to the dictionary for a minute. If you
+  are writing another message by then, it is not overwritten.
+- Clicking the language link of a long message no longer makes the game stutter, and "Add to dictionary" no longer
+  freezes it: the work is spread over many frames, and translations that were added before are skipped.
+- Dragging the minimap button no longer refreshes every open window on every frame.
+- The wheel key cannot be changed or removed in combat, where the game blocks it; a message says so.
+- Quest texts missing from a quest pack are no longer collected in the saved data. (A developer can switch it on with
+  `/tf collect`.)
+- The desktop program copies half as many pictures of the screen corner, so it sees a request sooner. (Desktop program.)

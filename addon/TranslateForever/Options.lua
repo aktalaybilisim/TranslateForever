@@ -157,7 +157,7 @@ local function Row(parent, index, y)
             elseif how == "offline" then
                 TF.Print(T("Çevrimdışı sözlükte karşılık bulunamadı."))
             else
-                TF.Print(T("Çeviri gelmedi; masaüstü köprüsü açık mı?"))
+                TF.Print(TF.CancelNote(how) or T("Çeviri gelmedi; masaüstü köprüsü açık mı?"))
             end
         end)
         if not sent then TF.Print(T("Şu an çeviri alınamıyor (") .. reason .. ").") end
@@ -330,11 +330,12 @@ local function BuildChat(page)
         { "offlineAlways", T("Her zaman çevrimdışı çevir"), T("Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") },
     }, -26)
 
-    Section(page, T("Sohbet düğmeleri ve yazı"), -96)
+    Section(page, T("Düğmeler ve yazı"), -96)
     Checks(page, {
         { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
         { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },
         { "fixFont", T("Türkçe harfleri düzelt (yazma kutusu, balonlar)"), T("Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır.") },
+        { "minimap", T("Minimap düğmesini göster"), T("Düğmenin üzerinde Shift+sol tık da gizler. Komut: /tf minimap") },
     }, -122)
 
     -- Çeviri dilleri: düğmeye tıklayınca dil listesi açılır (UI.lua); seçilen dil kaydedilir ve masaüstü

@@ -1,7 +1,6 @@
 """Oyun penceresinin sol üst köşesindeki piksel karesini ekrandan okur ve çözer.
 
-İki biçim okunur: eski büyük kare (64 sütun, 4 piksellik hücreler) ve ince şerit (pencerenin en üst
-kenarı boyunca tüm genişlikte, 2 piksellik hücreler, en çok 2 satır). İçerik ve sağlama aynıdır.
+Kare 64 sütundur, hücreleri 4 pikseldir.
 
 Protokol addon/TranslateForever/Core.lua ile birebir aynı olmalı. Oyunun belleği okunmaz,
 oyuna hiçbir girdi gönderilmez; yalnızca ekranın küçük bir bölgesi kopyalanır.
@@ -21,13 +20,11 @@ LOCATOR = (7, 0, 4, 2, 1, 0, 7, 0)
 HEADER_BYTES, CRC_BYTES = 4, 2
 MAX_PAYLOAD = (COLS * MAX_ROWS - len(LOCATOR)) * 3 // 8 - HEADER_BYTES - CRC_BYTES
 WIDTH, HEIGHT = COLS * CELL, MAX_ROWS * CELL
-STRIP_CELL, STRIP_ROWS = 2, 2
-STRIP_ROW_CELLS = COLS * MAX_ROWS          # tek satırda bütün kare: 2048 pikselden geniş pencerelerde
-STRIP_WIDTH, STRIP_HEIGHT = STRIP_ROW_CELLS * STRIP_CELL + 2, STRIP_ROWS * STRIP_CELL + 2   # 1 piksel kayma payı
 KIND_INCOMING, KIND_OUTGOING, KIND_PING, KIND_OUTGOING_AUTO, KIND_REQUEST, KIND_APP_TOGGLE, KIND_TYPE = range(1, 8)
 KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin parçası (görev çevirisi)
 KIND_LANGS = 9           # "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna göre düzeltir
-KINDS = tuple(range(1, 10))   # eski köprü 9'u tanımaz: kareyi okumadan atlar
+KIND_CANCEL = 10         # "no" (her satırda bir): eklenti bu isteklerden vazgeçti, çevirileri oyuna yazılmaz
+KINDS = tuple(range(1, 11))   # eski köprü 9'u ve 10'u tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3
@@ -38,7 +35,6 @@ class Frame:
     kind: int
     seq: int
     text: str
-    strip: bool = False      # ince şeritten okundu (eklenti yeni: yanıtta ":s" ile bildirilir)
 
 
 def _pixel(pixels, width: int, x: int, y: int) -> int:
@@ -47,36 +43,13 @@ def _pixel(pixels, width: int, x: int, y: int) -> int:
 
 
 def decode(pixels) -> Frame | None:
-    """Büyük kare. pixels: WIDTH x HEIGHT, yukarıdan aşağı BGRA bayt dizisi."""
+    """pixels: WIDTH x HEIGHT, yukarıdan aşağı BGRA bayt dizisi."""
 
     def symbol(index: int) -> int:
         col, row = index % COLS, index // COLS
         return _pixel(pixels, WIDTH, col * CELL + CELL // 2, row * CELL + CELL // 2)
 
     return _decode(symbol, COLS * MAX_ROWS)
-
-
-def decode_strip(pixels, client_width: int = 0) -> Frame | None:
-    """İnce şerit. pixels: STRIP_WIDTH x STRIP_HEIGHT. Şerit pencerenin tüm genişliğindedir: kare tek
-    satıra sığıyorsa sütun sayısı önemsizdir; sığmıyorsa (dar pencere) sütun sayısı pencere genişliğinin
-    yarısıdır. Şerit bir piksel kaymış olsa da okunur."""
-    layouts = [STRIP_ROW_CELLS]
-    base = client_width // STRIP_CELL
-    for cols in (base, base - 1, base + 1, 512):
-        if 0 < cols < STRIP_ROW_CELLS and cols not in layouts:
-            layouts.append(cols)
-    for cols in layouts:
-        rows = 1 if cols >= STRIP_ROW_CELLS else STRIP_ROWS
-        for oy in (0, 1):
-            for ox in (0, 1):
-                def symbol(index: int, ox=ox, oy=oy, cols=cols) -> int:
-                    col, row = index % cols, index // cols
-                    return _pixel(pixels, STRIP_WIDTH, ox + col * STRIP_CELL, oy + row * STRIP_CELL)
-
-                frame = _decode(symbol, cols * rows)
-                if frame:
-                    return Frame(frame.kind, frame.seq, frame.text, True)
-    return None
 
 
 def _decode(symbol, cells: int) -> Frame | None:
@@ -235,13 +208,6 @@ def find_game_window(title: str = "World of Warcraft") -> int | None:
     return max(found)[1] if found else None
 
 
-def client_width(hwnd: int) -> int:
-    rect = wintypes.RECT()
-    if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
-        return 0
-    return rect.right - rect.left
-
-
 def client_origin(hwnd: int) -> tuple[int, int]:
     point = wintypes.POINT(0, 0)
     user32.ClientToScreen(hwnd, ctypes.byref(point))
@@ -380,9 +346,10 @@ def paste_into(window: int) -> bool:
     return sent or _fail("tuş gönderilemedi")
 
 
-def paste_and_enter(hwnd: int | None) -> bool:
+def paste_and_enter(hwnd: int | None, wanted=lambda: True) -> bool:
     """Oyun öndeyse odaktaki kutunun içeriğini panodakiyle değiştirip Enter'a basar.
-    Başka bir pencereye asla tuş yollamaz.
+    Başka bir pencereye asla tuş yollamaz. wanted: tuşlardan hemen önce sorulur; False derse
+    (eklenti bu arada vazgeçtiyse) hiçbir tuşa basılmaz.
 
     Ctrl+A, Ctrl+V ve Enter tek seferde sıraya konur: kullanıcı o sırada yürümek için W'ye
     basıyor olsa bile araya harf giremez, önceden girmiş olanlar da Ctrl+A ile silinir."""
@@ -392,6 +359,8 @@ def paste_and_enter(hwnd: int | None) -> bool:
         return _fail("Shift/Ctrl/Alt/Enter basılı")
     if user32.GetForegroundWindow() != hwnd:
         return _fail("oyun önde değil")
+    if not wanted():
+        return _fail("eklenti vazgeçti")
     sent = _send_keys(
         _key(VK_CONTROL), _key(VK_A), _key(VK_A, up=True), _key(VK_V), _key(VK_V, up=True), _key(VK_CONTROL, up=True),
         _key(VK_RETURN), _key(VK_RETURN, up=True),
@@ -413,7 +382,6 @@ class BridgeReader(threading.Thread):
 
     def run(self) -> None:
         capture = Capture()
-        strip = Capture(STRIP_WIDTH, STRIP_HEIGHT)
         last_search = 0.0
         last_key = None
         misses = 0
@@ -428,21 +396,16 @@ class BridgeReader(threading.Thread):
                     self.on_status(reported)
             frame = None
             if self.hwnd and not user32.IsIconic(self.hwnd):
-                origin = client_origin(self.hwnd)
-                pixels = strip.grab(*origin)
+                pixels = capture.grab(*client_origin(self.hwnd))
                 if pixels is not None:
-                    frame = decode_strip(pixels, client_width(self.hwnd))
-                if frame is None:
-                    pixels = capture.grab(*origin)
-                    if pixels is not None:
-                        frame = decode(pixels)
+                    frame = decode(pixels)
             if frame is None:
                 misses += 1
                 if misses >= MISSES_TO_RESET:
                     last_key = None
             else:
                 misses = 0
-                key = (frame.kind, frame.seq, frame.text)      # şerit ve ardından gelen büyük kare aynıdır
+                key = (frame.kind, frame.seq, frame.text)
                 if key != last_key:
                     last_key = key
                     self.on_frame(frame)

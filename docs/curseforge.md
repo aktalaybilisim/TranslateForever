@@ -128,6 +128,7 @@ One addon and one desktop program work on **WoW Forever (1.60.1)**, **WoW Classi
 | `/tf keys` | Turn automatic chat pasting on or off |
 | `/tf marker` | Turn the clickable `[TR]`/`[EN]` language tags on or off |
 | `/tf lock` | Lock or unlock the three chat buttons |
+| `/tf minimap` | Show or hide the minimap button (Shift + left-click on it hides it too) |
 | `/tf test` | Run a connection test with the desktop program |
 | `/tf lang en` / `/tf lang tr` | Switch interface language |
 
@@ -261,6 +262,7 @@ WoW eklentileri tek başına internete erişemediği için tam çevirileri küç
 | `/tf keys` | Otomatik sohbete yapıştırmayı aç / kapat |
 | `/tf marker` | Tıklanabilir `[TR]`/`[EN]` dil etiketlerini aç / kapat |
 | `/tf lock` | Üç sohbet düğmesini kilitle / kilidini aç |
+| `/tf minimap` | Minimap düğmesini göster / gizle (düğmenin üzerinde Shift + sol tık da gizler) |
 | `/tf test` | Masaüstü programıyla bağlantı testi yap |
 | `/tf lang tr` / `/tf lang en` | Arayüz dilini değiştir |
 

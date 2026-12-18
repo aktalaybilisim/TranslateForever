@@ -3,6 +3,8 @@
 Eklenti, çevrimdışı paketin bilmediği görev metinlerini (çoğu ilerleme ve teslim metni; istemci bunları
 önbelleğinde tutmaz) NPC ile konuşulurken SavedVariables dosyasına yazar:
 TranslateForeverDB.questTexts[görev][rol] = { text, class, race, locale, build }.
+Toplama yalnızca geliştirici ayarı açıkken çalışır: oyunda bir kez "/tf collect" yazın (aynı komut kapatır;
+ayar hesapta saklanır). Önceden toplanmış kayıtlar ayar kapalıyken de dosyada durur ve aktarılabilir.
 Bu araç o kaydı okur ve data/quests/captures/en-US.json dosyasına ekler; tools/build_quest_data.py
 dosyayı "clientCapture" kaynağıyla (oyunun özgün metni) veri setine katar.
 

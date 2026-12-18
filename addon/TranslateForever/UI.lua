@@ -623,18 +623,21 @@ local function WheelKey()
     return (GetBindingKey and GetBindingKey(WHEEL_ACTION)) or T("Atanmadı")
 end
 
+local function NoKeysInCombat()                   -- oyun, savaştayken eklentilere tuş atatmaz
+    if not InCombatLockdown() then return false end
+    TF.Print(T("Savaştayken tuş atanamaz."))
+    return true
+end
+
 local function CaptureWheelKey(button)
-    if InCombatLockdown() then
-        TF.Print(T("Savaştayken tuş atanamaz."))
-        return
-    end
+    if NoKeysInCombat() then return end
     button:SetText(T("Bir tuşa basın..."))
     button:EnableKeyboard(true)
     button:SetScript("OnKeyDown", function(self, key)
         if MODIFIER_KEYS[key] then return end
         self:EnableKeyboard(false)
         self:SetScript("OnKeyDown", nil)
-        if key ~= "ESCAPE" then
+        if key ~= "ESCAPE" and not NoKeysInCombat() then     -- tuş beklenirken savaş başlamış olabilir
             local combo = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
                 .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
             local old1, old2 = GetBindingKey(WHEEL_ACTION)
@@ -784,14 +787,14 @@ local function BuildTranslatePage(page)
         frame.toChat:SetOn(false)
         frame.addReply:SetOn(false)
         frame.output.text:SetText(T("|cffaaaaaaçevriliyor...|r"))
-        local how = TF.TranslateOutgoing(message, function(result)
+        local how = TF.TranslateOutgoing(message, function(result, why)
             if result then
                 frame.result = result
                 frame.output.text:SetText(TF.Escape(result))
                 frame.toChat:SetOn(true)
                 frame.addReply:SetOn(true)
             else
-                frame.output.text:SetText(T("|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r"))
+                frame.output.text:SetText(TF.CancelNote(why) or T("|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r"))
             end
         end)
         if how == "clipboard" then
@@ -863,6 +866,7 @@ local function BuildRepliesPage(page)
     Label(below, T("Çark tuşu:"), FONT, WHITE):SetPoint("TOPLEFT", 0, -103)
     local keyButton = Button(below, WheelKey(), 160, function(self, mouseButton)
         if mouseButton == "RightButton" then
+            if NoKeysInCombat() then return end
             local old1, old2 = GetBindingKey(WHEEL_ACTION)
             if old1 then SetBinding(old1) end
             if old2 then SetBinding(old2) end
@@ -1013,12 +1017,14 @@ local function BuildSettingsPage(page)
             TF.Print(T("Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."))
             return
         end
-        local added = TF.AddMemoryToDictionary()
-        if added > 0 then
-            TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
-        else
-            TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
-        end
+        local finished = TF.AddMemoryToDictionary(function(added)
+            if added > 0 then
+                TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
+            else
+                TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
+            end
+        end)
+        if not finished then TF.Print(T("Çeviriler sözlüğe ekleniyor; birkaç saniye sürebilir.")) end
     end)
     frame.addMemory:SetPoint("TOPRIGHT", frame.clearMemory, "TOPLEFT", -6, 0)
     AddTip(frame.addMemory, { T("Sözlüğe ekle"),
@@ -1028,6 +1034,10 @@ local function BuildSettingsPage(page)
     local all = Button(page, T("Tüm ayarlar"), 150, function() TF.OpenOptions() end)
     all:SetPoint("TOPLEFT", 0, -340)
     AddTip(all, { T("Tüm ayarlar"), T("Ayar sayfası: sohbet, görevler ve hazır mesajlar."), "Options > AddOns > TranslateForever" })
+    local minimap = Check(page, T("Minimap düğmesini göster"), "minimap",
+        { T("Minimap düğmesini göster"), T("Düğmenin üzerinde Shift+sol tık da gizler. Komut: /tf minimap") })
+    minimap:SetPoint("TOPLEFT", -2 + PAGE_W / 2, -340)
+    table.insert(frame.checks, minimap)
 end
 
 local function Build()
@@ -1689,8 +1699,21 @@ TF.On("settings", function()
 end)
 
 --------------------------------------------------------------------------------------------
--- Minimap düğmesi: sol tık pencere, sağ tık masaüstü penceresi, sürükleyerek taşınır
+-- Minimap button: left click opens the window, right click the desktop window, Shift + left click hides the
+-- button, dragging moves it. Whether it is shown is the "minimap" setting (settings boxes, /tf minimap).
 --------------------------------------------------------------------------------------------
+-- Which quarters of the minimap are round, for addons that change its shape (they define GetMinimapShape):
+-- bottom right, bottom left, top right, top left.
+local ROUND_QUARTERS = {
+    ROUND = { true, true, true, true }, SQUARE = {},
+    ["CORNER-TOPLEFT"] = { [4] = true }, ["CORNER-TOPRIGHT"] = { [3] = true },
+    ["CORNER-BOTTOMLEFT"] = { [2] = true }, ["CORNER-BOTTOMRIGHT"] = { [1] = true },
+    ["SIDE-LEFT"] = { [2] = true, [4] = true }, ["SIDE-RIGHT"] = { [1] = true, [3] = true },
+    ["SIDE-TOP"] = { [3] = true, [4] = true }, ["SIDE-BOTTOM"] = { [1] = true, [2] = true },
+    ["TRICORNER-TOPLEFT"] = { [2] = true, [3] = true, [4] = true }, ["TRICORNER-TOPRIGHT"] = { [1] = true, [3] = true, [4] = true },
+    ["TRICORNER-BOTTOMLEFT"] = { [1] = true, [2] = true, [4] = true }, ["TRICORNER-BOTTOMRIGHT"] = { [1] = true, [2] = true, [3] = true },
+}
+
 local function CreateMinimapButton()
     if not Minimap then return end
     local button = CreateFrame("Button", "TranslateForeverMinimapButton", Minimap)
@@ -1711,31 +1734,69 @@ local function CreateMinimapButton()
     ring:SetSize(53, 53)
     ring:SetPoint("TOPLEFT")
 
+    local dragged                                    -- the angle while the button is dragged; saved when it is let go
     local function Place()
-        local angle = math.rad(TF.GetSetting("minimapAngle") or 215)
-        local radius = Minimap:GetWidth() / 2 + 6
+        local angle = math.rad(dragged or TF.GetSetting("minimapAngle") or 160)   -- no other addon of ours starts here
+        local x, y = math.cos(angle), math.sin(angle)
+        local rx, ry = Minimap:GetWidth() / 2 + 6, Minimap:GetHeight() / 2 + 6
+        local quarters = ROUND_QUARTERS[GetMinimapShape and GetMinimapShape() or "ROUND"] or ROUND_QUARTERS.ROUND
+        if quarters[1 + (x < 0 and 1 or 0) + (y > 0 and 2 or 0)] then
+            x, y = x * rx, y * ry
+        else                                             -- along the edges of a square corner
+            x = math.max(-rx, math.min(x * (rx * math.sqrt(2) - 10), rx))
+            y = math.max(-ry, math.min(y * (ry * math.sqrt(2) - 10), ry))
+        end
         button:ClearAllPoints()
-        button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+        button:SetPoint("CENTER", Minimap, "CENTER", x, y)
     end
 
     local function FollowCursor()
         local mx, my = Minimap:GetCenter()
         local cx, cy = GetCursorPosition()
         local scale = Minimap:GetEffectiveScale()
-        TF.SetSetting("minimapAngle", math.deg(math.atan2(cy / scale - my, cx / scale - mx)))
+        dragged = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
         Place()
     end
 
-    button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
-    button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    -- Saving refreshes every open window, so it is done once here, not on every frame of the drag.
+    local function StopDragging(self)
+        self:SetScript("OnUpdate", nil)
+        if not dragged then return end
+        local angle = dragged
+        dragged = nil
+        TF.SetSetting("minimapAngle", angle)
+    end
+    local function ShowOrHide()
+        if TF.GetSetting("minimap") then button:Show() else button:Hide() end
+    end
+
+    button:SetScript("OnDragStart", function(self)
+        HideTip()
+        self:SetScript("OnUpdate", FollowCursor)
+    end)
+    button:SetScript("OnDragStop", StopDragging)
+    button:SetScript("OnHide", StopDragging)
     button:SetScript("OnClick", function(_, mouseButton)
-        if mouseButton == "RightButton" then TF.ToggleApp() else TF.ToggleWindow() end
+        if mouseButton == "RightButton" then
+            TF.ToggleApp()
+        elseif IsShiftKeyDown() then
+            HideTip()
+            TF.SetSetting("minimap", false)
+            -- In the chat, not as a notice: the notice is gone in a few seconds, this line can be read again.
+            TF.PrintChat(T("Minimap düğmesi gizlendi. Geri getirmek için: |cffffffff/tf minimap|r ya da Ayarlar > \"Minimap düğmesini göster\"."))
+        else
+            TF.ToggleWindow()
+        end
     end)
     button:SetScript("OnEnter", function(self)
-        ShowTip(self, { "TranslateForever", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"), T("Sürükle: düğmeyi taşı") })
+        ShowTip(self, { "TranslateForever", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"),
+            T("Shift+sol tık: düğmeyi gizle"), T("Sürükle: düğmeyi taşı") })
     end)
     button:SetScript("OnLeave", HideTip)
+    Minimap:HookScript("OnSizeChanged", Place)
+    TF.On("settings", ShowOrHide)
     Place()
+    ShowOrHide()
 end
 
 --------------------------------------------------------------------------------------------

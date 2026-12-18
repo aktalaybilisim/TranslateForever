@@ -1,8 +1,10 @@
 """Eklentiyi sahte bir WoW API'siyle gerçek Lua 5.1'de çalıştırır ve ürettiği pikselleri
 masaüstü çözücüsüyle okur.  Gereken: pip install lupa.   Çalıştırma: python tests/test_addon.py
 """
+import math
 import os
 import random
+import re
 import sys
 
 from lupa import lua51
@@ -101,6 +103,7 @@ UIParent = Mock({})
 function UIParent:GetEffectiveScale() return 0.64 end
 Minimap = Mock({})
 function Minimap:GetWidth() return 140 end
+function Minimap:GetHeight() return 140 end
 function Minimap:GetCenter() return 900, 900 end
 function Minimap:GetEffectiveScale() return 1 end
 ChatFontNormal = Mock({})
@@ -290,6 +293,22 @@ def lines(table):
     return list(table.values())
 
 
+def typed(frame, result):
+    """Köprünün (her sürümünün) sohbete yazdığı satır "önek çeviri"dir; oyun kanal komutunu ayıklayınca
+    kutuda kalan mesajı döndürür. frame: eklentinin giden mesaj karesi."""
+    assert frame.kind == bridge.KIND_OUTGOING_AUTO, frame
+    line = frame.text.split("\n")[1] + " " + result
+    return re.sub(r"^/(?:\d+|w \S+|cw \S+ \S+|[a-z]+) ", "", line)
+
+
+def sent_for_translation(g, box, text):
+    """Oyuncu text'i gönderdi: köprüye giden kare."""
+    box.text = text
+    g.PreSend(box)
+    assert box.text == ""
+    return _collect_frames(g)[-1]
+
+
 def slash(g, text):
     g.SlashCmdList.TRANSLATEFOREVER(text)
 
@@ -334,7 +353,7 @@ def test_long_utf8_message_is_cut_cleanly():
     g.Filter("CHAT_MSG_GUILD", text, "Uzun İsimli Oyuncu", 9, "Player-1-OTHER")
     g.Click(9)
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1L\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
+    assert frame and frame.text == "1CL\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
     assert g.TranslateForeverBridge.h <= bridge.HEIGHT
     assert g.TranslateForever.Utf8Cut("ab" + "ş" * 10, 5) == "abş"   # 5. bayt bir 'ş'nin ortası
 
@@ -370,7 +389,7 @@ def test_incoming_click_round_trip():
 
     g.Click(4242)
     frame = bridge.decode(screen(g))
-    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\nmy:lang\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
+    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1CL\nmy:lang\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
     assert g.ReceiverFocused(), "çeviri beklenirken alıcı kutusu odakta olmalı"
 
     g.ReceiverPaste("[[TF:1]][Thunderfury] lazım | lütfen")
@@ -381,7 +400,7 @@ def test_incoming_click_round_trip():
     drain(g)
     g.Filter("CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] x5", "Seller", 77, "Player-1-OTHER")
     g.Click(77)
-    assert bridge.decode(screen(g)).text == "2L\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
+    assert bridge.decode(screen(g)).text == "2CL\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
 
 
 def test_old_chat_history_line_is_translated_from_the_line_itself():
@@ -398,7 +417,7 @@ def test_old_chat_history_line_is_translated_from_the_line_itself():
     g.Filter("CHAT_MSG_SAY", "new message", "Bob", 12, "Player-1-OTHER")   # bu oturumda da 12 numaralı satır var
     g.LinkUtil.handlers.tforever("tforever:999:12", "[TR]", None, lua.eval("{ frame = CHAT_FRAME }"))
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1L\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
+    assert frame and frame.text == "1CL\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
     assert not [n for n in lines(g.NOTES) if "bellekte" in n]
 
 
@@ -456,11 +475,11 @@ def test_outgoing_frame_is_shown_again_once_if_the_bridge_missed_it():
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)
     first = bridge.decode(screen(g))
-    assert first.kind == bridge.KIND_OUTGOING_AUTO and first.text == "Say\n/s\nkale kapısında buluşalım"
+    assert first.kind == bridge.KIND_OUTGOING_AUTO and first.text == "Say\n/s [[TF>1]]\nkale kapısında buluşalım"
     drain(g)
     g.RunTimers()                                    # 2,5 sn'de kare yinelenir; 7 sn'de hâlâ yanıt yok
     again = bridge.decode(screen(g))
-    assert again.kind == bridge.KIND_OUTGOING_AUTO and again.text == "↻ Say\n/s\nkale kapısında buluşalım", again
+    assert again.kind == bridge.KIND_OUTGOING_AUTO and again.text == "↻ Say\n/s [[TF>1]]\nkale kapısında buluşalım", again
     assert g.OPENED.text != "", "kaybolmasın: (çevrimdışı çevrilip) sohbet kutusuna geri konur"
 
 
@@ -473,14 +492,14 @@ def test_unanswered_request_frame_is_shown_again_once():
     lua.execute("TIMERS = {}")                       # açılıştan kalan zamanlayıcılar
     g.Click(1)
     first = bridge.decode(screen(g))
-    assert first == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\nmy:lang\n[Say] Mauri\nzork me and tip what you want")
+    assert first == bridge.Frame(bridge.KIND_REQUEST, 1, "1CL\nmy:lang\n[Say] Mauri\nzork me and tip what you want")
     advance(g, 0.5)
     assert bridge.decode(screen(g)) == first, "istek karesi giden mesajınki gibi 0,6 sn görünür"
     advance(g, 0.2)
     assert bridge.decode(screen(g)) is None
     run_first_timer()                                # 2,5 sn: yanıt yok, alıcı odakta ve boş
     again = bridge.decode(screen(g))
-    assert again == bridge.Frame(bridge.KIND_REQUEST, 2, "1L\nmy:lang\n↻ [Say] Mauri\nzork me and tip what you want"), again
+    assert again == bridge.Frame(bridge.KIND_REQUEST, 2, "1CL\nmy:lang\n↻ [Say] Mauri\nzork me and tip what you want"), again
     assert g.ReceiverFocused()
     g.ReceiverPaste("[[TF:1:tr]]bana yaz, ne istersen bahşiş ver")
     assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Mauri:|r bana yaz, ne istersen bahşiş ver"]
@@ -517,6 +536,239 @@ def test_unanswered_request_frame_is_shown_again_once():
     g3.RunTimers()
     notes = lines(g3.NOTES)
     assert "Masaüstü programı yanıt vermiyor" in notes[0] and g3.TranslateForever.BridgeKnownDown(), notes
+
+
+def _cancelled(g):
+    """Köprüye gönderilen iptal karelerindeki istek numaraları."""
+    return [number for text in _frames_of(g, bridge.KIND_CANCEL) for number in text.split("\n")]
+
+
+def test_combat_gives_the_keyboard_back_and_cancels_the_request():
+    lua, g = boot()
+    tf = g.TranslateForever
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    assert g.ReceiverFocused()
+    lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+    assert not g.ReceiverFocused(), "savaşta tuşlar görünmez kutuya gitmemeli"
+    assert _cancelled(g) == ["1"], "köprü çeviriyi yazmaya kalkmasın"
+    assert lines(g.NOTES) == ["Çeviri masaüstü penceresinde (savaştasınız)."], lines(g.NOTES)
+    g.RunTimers()                                    # yineleme ve zaman aşımı artık bir şey yapmaz
+    assert bridge.decode(screen(g)) is None and len(g.NOTES) == 1 and not tf.BridgeKnownDown()
+    lua.execute('FireEvent("PLAYER_REGEN_DISABLED")')    # bekleyen istek yokken kare gönderilmez
+    assert bridge.decode(screen(g)) is None
+
+    got = []                                         # pencereden istenen çeviride de
+    lua.execute("COMBAT = false")
+    tf.TranslateOutgoing("bir dakika bekleyin", lambda *args: got.append(args))
+    lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+    assert got == [(None, "combat")] and not g.ReceiverFocused() and _cancelled(g) == ["2"]
+
+
+def test_cancelled_quest_request_stops_showing_its_parts():
+    lua, g = boot()
+    lua.execute('TranslateForever.Request("quest", "[q]", string.rep("x", 2000), function(...) ANSWER = { ... } end)')
+    advance(g, 0.35)                                 # ikinci parça ekranda, ötekiler sırada
+    assert bridge.decode(screen(g)).text.startswith("1\n2\n")
+    lua.execute('FireEvent("PLAYER_REGEN_DISABLED")')
+    advance(g, 0.01)
+    assert [f.kind for f in _collect_frames(g)] == [bridge.KIND_CANCEL], "kalan parçalar gösterilmez"
+    assert lua.eval("ANSWER[2]") == "combat"
+
+
+def test_escape_tells_the_program_to_drop_the_request():
+    _, g = boot()
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    r = g.TranslateForeverReceiver
+    r.scripts.OnEscapePressed(r)
+    assert not g.ReceiverFocused() and _cancelled(g) == ["1"]
+    assert lines(g.NOTES) == ["Çeviriden vazgeçildi."], "köprü kapalı sanılmasın"
+
+
+def test_text_box_clicked_while_waiting_cancels_the_request():
+    lua, g = boot()
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    r = g.TranslateForeverReceiver
+    r.scripts.OnEditFocusLost(r)                     # odak hemen geri döndü: bir şey olmaz
+    run_last_timer = lua.eval("function() table.remove(TIMERS)() end")
+    run_last_timer()
+    assert g.ReceiverFocused() and lines(g.NOTES) == []
+    lua.execute("FOCUS = NewEditBox('SAY')")         # oyuncu yazmaya başladı: köprü yazdığının üstüne yapıştırmasın
+    r.scripts.OnEditFocusLost(r)
+    run_last_timer()
+    assert _cancelled(g) == ["1"] and not r.shown
+    assert lines(g.NOTES) == ["Çeviri masaüstü penceresinde (bir yazı kutusu açık)."], lines(g.NOTES)
+    g.RunTimers()
+    assert len(g.NOTES) == 1 and not g.TranslateForever.BridgeKnownDown()
+
+
+def test_old_program_is_not_left_typing_into_the_game():
+    """İptali bilmeyen program yanıtı yine yazar. Alıcı beklemezse Enter'ı sohbet kutusunu açar ve savaşta
+    tuşlar Esc'ye kadar sohbete yazılırdı; onunla eskisi gibi yanıt beklenir. Esc her zaman bırakır."""
+    def ask(saved, first_reply=None):
+        lua, g = boot(saved=saved)
+        line = 1
+        g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", line, "Player-1-OTHER")
+        g.Click(line)
+        if first_reply:
+            g.ReceiverPaste(first_reply)
+            drain(g)
+            g.RunTimers()
+            g.TranslateForeverDB.memory = None
+            g.Click(line)
+        assert g.ReceiverFocused()
+        return lua, g
+
+    for saved, reply in (("", "[[TF:1CL:tr>en]]bugün hava tuhaf"), ("appCancels = false", None)):   # bu ve önceki oturum
+        lua, g = ask(saved, reply)
+        assert g.TranslateForeverDB.appCancels is False
+        lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+        assert g.ReceiverFocused() and _cancelled(g) == [], "yanıtı alıcı kutusu karşılar"
+        g.ReceiverPaste("[[TF:%s]]bugün hava tuhaf" % ("2CL:tr>en" if reply else "1CL:tr>en"))
+        assert not g.ReceiverFocused() and "bugün hava tuhaf" in lines(g.CHATLINES)[-1]
+
+    lua, g = ask("appCancels = false")
+    r = g.TranslateForeverReceiver
+    r.scripts.OnEscapePressed(r)
+    assert not g.ReceiverFocused()
+
+    lua, g = ask("appCancels = false", "[[TF:1CL:tr>en:c]]bugün hava tuhaf")      # program güncellendi
+    assert g.TranslateForeverDB.appCancels is True
+    lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+    assert not g.ReceiverFocused() and _cancelled(g) == ["2"]
+
+
+def test_mark_is_removed_even_when_something_fails():
+    """İşaret, çeviriyle ilgili başka bir iş hata verse de öteki oyunculara gitmez."""
+    lua, g = boot()
+    box = g.NewEditBox("PARTY")
+    frame = sent_for_translation(g, box, "kale kapısında buluşalım")
+    lua.execute('TranslateForever.On("bridge", function() error("boom") end)')
+    box.text = typed(frame, "let's meet at the castle gate")
+    try:
+        g.PreSend(box)                               # oyunda hata yutulur ve kutudaki gönderilir
+        raise AssertionError("hata hiç oluşmadı: test bir şeyi sınamıyor")
+    except lua51.LuaError:
+        pass
+    assert box.text == "let's meet at the castle gate", box.text
+
+    _, g = boot(secrets=True)                        # oyun kanal türünü gizlese de
+    box = g.NewEditBox("PARTY")
+    frame = sent_for_translation(g, box, "kale kapısında buluşalım")
+    box.text, box.chatType = typed(frame, "let's meet at the castle gate"), g.SECRET
+    g.PreSend(box)
+    assert box.text == "let's meet at the castle gate", box.text
+
+
+def test_program_that_stops_after_an_answer_is_noticed():
+    """Az önce yanıt veren köprünün yazamaması bir kez hoş görülür; ikincisinde kapalı sayılır."""
+    lua, g = boot()
+    tf, box = g.TranslateForever, g.NewEditBox("PARTY")
+    g.Filter("CHAT_MSG_SAY", "the weather is weird", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]hava tuhaf")
+    g.RunTimers()
+    for down in (False, True):
+        drain(g)
+        sent_for_translation(g, box, "tekrar merhaba")
+        g.RunTimers()
+        assert bool(tf.BridgeKnownDown()) is down, lines(g.NOTES)[-1]
+        assert ("yanıt vermiyor" in lines(g.NOTES)[-1]) is down and g.OPENED.text != "", "mesaj kaybolmaz"
+        lua.execute("NOW = NOW + 8")
+
+
+def test_draft_is_kept_when_the_program_could_not_type():
+    lua, g = boot()
+    box = g.NewEditBox("PARTY")
+
+    def answered(line):
+        g.Filter("CHAT_MSG_SAY", "the weather is weird", "Bob", line, "Player-1-OTHER")
+        g.Click(line)
+        g.ReceiverPaste("[[TF:%s]]hava tuhaf" % _collect_frames(g)[-1].text.split("\n")[0])
+        g.TranslateForeverDB.memory = None
+        g.RunTimers()
+        drain(g)
+
+    for line, send in ((1, lambda: sent_for_translation(g, box, "tekrar merhaba")),
+                       (2, lambda: g.TranslateForever.SendNow("tekrar merhaba"))):
+        g.ACTIVE, g.OPENED = None, None
+        answered(line)
+        send()
+        g.ACTIVE = g.NewEditBox("PARTY")             # oyuncu bu arada yeni bir mesaj yazıyor
+        g.ACTIVE.text = "yarım kalan"
+        g.RunTimers()
+        assert g.OPENED is None and g.ACTIVE.text == "yarım kalan", "yazdığının üstüne yazılmaz"
+        assert lines(g.NOTES)[-1].endswith("şu mesaj gitmedi: tekrar merhaba"), lines(g.NOTES)[-1]
+
+
+def test_quest_page_change_cancels_the_request_of_the_old_page():
+    """Sayfa değişince eski sayfanın isteği unutuluyor, klavyeyi süresi dolana kadar tutuyordu."""
+    lua, g = _quest_boot()
+    lua.execute("""
+        TranslateForeverQuestPacks = { tr = { Get = function(id) return { title = "Tek İyi Brinescale..." } end } }
+        QUEST_ID = 95776
+        function GetTitleText() return "The Only Good Brinescale..." end
+        function GetProgressText() return PROGRESS or "They are a foe worthy of my blade." end
+    """)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]bugün hava tuhaf")
+    drain(g)
+    g.RunTimers()
+    for cancelled, progress in (([], "They are a foe worthy of my blade."), (["2"], "Another page.")):
+        g.PROGRESS = progress
+        _fire(g, "QUEST_PROGRESS")
+        lua.execute("QuestProgressTitleText:SetText(GetTitleText()); QuestProgressText:SetText(GetProgressText())")
+        assert _cancelled(g) == cancelled
+        lua.execute("local list = TIMERS; TIMERS = {}; KEPT = list; for _, fn in ipairs(list) do fn() end")
+        assert g.ReceiverFocused()
+    lua.execute("QuestFrame.hooks.OnHide(QuestFrame)")
+    assert not g.ReceiverFocused(), "pencere kapanınca bekleyen hiçbir istek kalmaz"
+
+
+def test_line_the_program_could_not_type_is_not_blamed_on_a_missing_program():
+    """Köprü az önce yanıt verdi: satırı yazamadıysa (çok uzun, geç, tuş basılı) kapalı sayılmaz."""
+    lua, g = boot()
+    tf = g.TranslateForever
+
+    def answer(line):                                # köprü bir isteği yanıtladı: çalışıyor
+        g.Filter("CHAT_MSG_SAY", "the weather is weird", "Bob", line, "Player-1-OTHER")
+        g.Click(line)
+        number = _collect_frames(g)[-1].text.split("CL", 1)[0]
+        g.ReceiverPaste("[[TF:%s]]hava tuhaf" % number)
+        g.RunTimers()
+        g.TranslateForeverDB.memory = None
+
+    answer(1)
+    box = g.NewEditBox("PARTY")
+    box.text = "tekrar merhaba"
+    g.PreSend(box)
+    g.RunTimers()                                    # köprü satırı yazmadı
+    assert not tf.BridgeKnownDown(), "dakika boyunca sözlüğe düşülmemeli"
+    assert g.OPENED.text == "tekrar merhaba", "mesaj geri konur; çeviri panoda"
+    assert "sohbete yazamadı" in lines(g.NOTES)[-1] and "yanıt vermiyor" not in "".join(lines(g.NOTES))
+    g.OPENED.text = "hello again"                    # üstüne yapıştırılan çeviri olduğu gibi gider
+    g.PreSend(g.OPENED)
+    assert g.OPENED.text == "hello again"
+
+    drain(g)
+    answer(2)
+    drain(g)
+    assert tf.SendNow("Ready!") is True              # hazır mesaj da öyle
+    g.RunTimers()
+    assert g.OPENED.text == "Ready!" and not tf.BridgeKnownDown()
+    assert "mesajı sohbete yazamadı" in lines(g.NOTES)[-1]
+
+    drain(g)
+    answer(3)
+    drain(g)
+    lua.execute("NOW = NOW + 121")                   # köprüden iki dakikadır ses yok: kapalı sayılır
+    box.text = "tekrar merhaba"
+    g.PreSend(box)
+    g.RunTimers()
+    assert tf.BridgeKnownDown() and "yanıt vermiyor" in lines(g.NOTES)[-1]
 
 
 def test_late_duplicate_answer_does_not_cancel_the_next_request():
@@ -683,10 +935,10 @@ def test_missing_bridge_gives_back_the_outgoing_message():
 
     _, ok = boot()                                   # köprü zamanında yazdıysa geri konmaz
     box = ok.NewEditBox("SAY")
-    box.text = "tekrar merhaba"                       # sözlük cümlesi değil ama sözlük çevirebilir
+    frame = sent_for_translation(ok, box, "tekrar merhaba")   # sözlük cümlesi değil ama sözlük çevirebilir
+    box.text = typed(frame, "hello")
     ok.PreSend(box)
-    box.text = "hello"
-    ok.PreSend(box)
+    assert box.text == "hello"
     ok.RunTimers()
     assert ok.OPENED is None and lines(ok.NOTES) == []
 
@@ -719,7 +971,7 @@ def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
     assert g.OPENED is None, "kutuya konmaz: köprü bir kez daha yazar"
     assert lines(g.NOTES) == [], "ilk denemede uyarı yok"
     last = _frames_until_idle(g)[-1]
-    assert last.kind == bridge.KIND_OUTGOING_AUTO and last.text == "Guild\n/g\n" + text, last
+    assert last.kind == bridge.KIND_OUTGOING_AUTO and last.text == "Guild\n/g [[TF>2]]\n" + text, last
     assert not g.TranslateForever.BridgeKnownDown()
 
     lua.execute("NOW = NOW + 1")                     # ikinci yazmada da Enter'a basıldı
@@ -997,8 +1249,8 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     # Önceki sürümden gelen: diller ilk yanıtta masaüstü programından alınır
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
-    assert bridge.decode(screen(g)).text.startswith("1L\nmy:lang\n"), "istek iki dili de ister"
-    g.ReceiverPaste("[[TF:1L:ru>de]]привет")
+    assert bridge.decode(screen(g)).text.startswith("1CL\nmy:lang\n"), "istek iki dili de ister"
+    g.ReceiverPaste("[[TF:1CL:ru>de]]привет")
     drain(g)
     assert (db.offlineMy, db.offlineGame, db.languagesSet, db.bridgeFollows) == ("ru", "de", True, True)
     assert lines(g.NOTES)[-1] == ("Diller masaüstü programından alındı: Rusça > Almanca. Artık oyunda seçilir: "
@@ -1015,12 +1267,12 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     # Program başka dille yanıt verdi (kareyi kaçırdı): diller yeniden gönderilir, en çok 10 sn'de bir
     g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
     g.Click(2)
-    g.ReceiverPaste("[[TF:2L:ru>de]]пока")
+    g.ReceiverPaste("[[TF:2CL:ru>de]]пока")
     assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
     assert (db.offlineMy, db.offlineGame) == ("tr", "en"), "oyundaki seçim geçerlidir"
     g.Filter("CHAT_MSG_SAY", "see you at the old mill tomorrow", "Bob", 3, "Player-1-OTHER")
     g.Click(3)
-    g.ReceiverPaste("[[TF:3L:ru>de]]до встречи")
+    g.ReceiverPaste("[[TF:3CL:ru>de]]до встречи")
     assert _frames_of(g, bridge.KIND_LANGS) == []
 
     # Girişte (ping'den sonra) programa gönderilir
@@ -1042,20 +1294,20 @@ def test_old_desktop_program_is_told_once_to_update():
     drain(g)
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
-    g.ReceiverPaste("[[TF:1L:tr]]merhaba")               # eski program: numarayı olduğu gibi, yalnızca kendi dilim
+    g.ReceiverPaste("[[TF:1CL:tr]]merhaba")               # eski program: numarayı olduğu gibi, yalnızca kendi dilim
     assert db.bridgeFollows is False and lines(g.CHATLINES)[-1].endswith("merhaba")
     assert lines(g.NOTES)[-1].startswith("Masaüstü programı eski sürüm: oyunda seçtiğiniz dilleri bilmiyor")
     count = len(g.NOTES)
     g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
     g.Click(2)
-    g.ReceiverPaste("[[TF:2L::s]]güle güle")               # eski program, şerit işaretiyle
+    g.ReceiverPaste("[[TF:2CL::s]]güle güle")               # eski program, şerit işaretiyle
     assert len(g.NOTES) == count, "bir kez söylenir"
     assert lines(g.CHATLINES)[-1].endswith("güle güle")
 
     box = g.NewEditBox("SAY")                            # program uymuyor: giden mesaj sözlükten gitmez
     box.text = "selam"
     g.PreSend(box)
-    assert box.text == "" and _frames_of(g, bridge.KIND_OUTGOING_AUTO) == ["Say\n/s\nselam"]
+    assert box.text == "" and _frames_of(g, bridge.KIND_OUTGOING_AUTO) == ["Say\n/s [[TF>1]]\nselam"]
 
 
 
@@ -1070,7 +1322,7 @@ def test_chat_tag_follows_the_chosen_language_at_once():
     g.RunTimers()
     drain(g)
     g.Click(1)
-    g.ReceiverPaste("[[TF:1L:tr]]bugün hava tuhaf")       # program eski: kendi dilini bildirir, etiket düzelir
+    g.ReceiverPaste("[[TF:1CL:tr]]bugün hava tuhaf")       # program eski: kendi dilini bildirir, etiket düzelir
     msg = g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")[1]
     assert msg.endswith("[TR]|h|r"), msg
 
@@ -1091,7 +1343,7 @@ def test_outgoing_shortcuts_when_the_program_follows_the_addon():
     drain(g)
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
-    g.ReceiverPaste("[[TF:1L:tr>en]]merhaba")            # program eklentinin dillerine uyuyor
+    g.ReceiverPaste("[[TF:1CL:tr>en]]merhaba")            # program eklentinin dillerine uyuyor
     drain(g)
     assert db.bridgeFollows is True
 
@@ -1103,8 +1355,8 @@ def test_outgoing_shortcuts_when_the_program_follows_the_addon():
     box = g.NewEditBox("SAY")
     box.text = "kale kapısında buluşalım"                # sözlükte yok: program çevirir
     g.PreSend(box)
-    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
-    box.text = "let's meet at the castle gate"           # program yazdı
+    assert box.text == ""
+    box.text = typed(bridge.decode(screen(g)), "let's meet at the castle gate")      # program yazdı
     g.PreSend(box)
     drain(g)
     assert db.memory.entries["out:tr>en:kale kapısında buluşalım"] == "let's meet at the castle gate"
@@ -1178,11 +1430,11 @@ def test_bridge_takes_the_languages_from_the_addon():
     fake._on_frame(bridge.Frame(bridge.KIND_LANGS, 3, "xx\nen"))     # tanınmayan dil: alınmaz
     assert saved == [("ru", "de")] and fake.config["my_language"] == "ru"
 
-    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5L\nmy:lang\n[x]\nhello", True))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5CL\nmy:lang\n[x]\nhello"))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "6L\ngame\n[x]\nhi"))
     fake._on_frame(bridge.Frame(bridge.KIND_PART, 6, "7\n1\n1\n7L\nquest\n[q]\ntext"))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 7, "8\nmy:lang\n[x]\nhey"))       # eski eklenti
-    assert [(c[1], c[-1]) for c in calls] == [("ru", "5L:ru>de:s"), ("de", "6L:ru>de"), ("ru", "7L:ru>de"),
+    assert [(c[1], c[-1]) for c in calls] == [("ru", "5CL:ru>de:c"), ("de", "6L:ru>de"), ("ru", "7L:ru>de"),
                                               ("ru", "8:ru")], calls
 
 def test_desktop_button_says_when_the_program_is_not_running():
@@ -1251,11 +1503,11 @@ def test_marker_can_be_disabled():
 # ---- giden mesajlar ---------------------------------------------------------------------
 def test_outgoing_is_typed_by_the_bridge_with_channel_prefix():
     cases = [
-        ("WHISPER", {"tellTarget": "Jaina"}, "Whisper > Jaina\n/w Jaina\n"),
-        ("WHISPER", {"tellTarget": "Dark Mage"}, "Whisper > Dark Mage\n/cw Dark Mage\n"),
-        ("CHANNEL", {"channelTarget": 1}, "Channel\n/1\n"),
-        ("PARTY", {}, "Party\n/p\n"),
-        ("SAY", {}, "Say\n/s\n"),
+        ("WHISPER", {"tellTarget": "Jaina"}, "Whisper > Jaina\n/w Jaina [[TF>1]]\n"),
+        ("WHISPER", {"tellTarget": "Dark Mage"}, "Whisper > Dark Mage\n/cw Dark Mage [[TF>1]]\n"),
+        ("CHANNEL", {"channelTarget": 1}, "Channel\n/1 [[TF>1]]\n"),
+        ("PARTY", {}, "Party\n/p [[TF>1]]\n"),
+        ("SAY", {}, "Say\n/s [[TF>1]]\n"),
     ]
     for chat_type, attrs, head in cases:
         _, g = boot()
@@ -1269,7 +1521,7 @@ def test_outgoing_is_typed_by_the_bridge_with_channel_prefix():
         assert frame == bridge.Frame(bridge.KIND_OUTGOING_AUTO, 1, head + "selam, nasılsın? şğüöçıİ"), frame
         assert not box.active, "kutuyu eklenti açmaz; köprü Enter ile açar"
 
-        box.text = "hi, how are you?"                # köprü yazdı ve Enter'a bastı
+        box.text = typed(frame, "hi, how are you?")  # köprü yazdı ve Enter'a bastı
         g.PreSend(box)
         assert box.text == "hi, how are you?", "köprünün yazdığı çeviri olduğu gibi gitmeli"
         box.text = "kale kapısında buluşalım"                 # sonraki mesaj yine yakalanır
@@ -1315,7 +1567,7 @@ def test_item_and_quest_links_are_not_translated():
     assert box.text == ""
     frame = bridge.decode(screen(g))
     assert "[Speedsteel Rapier]" in frame.text and "|H" not in frame.text, frame
-    box.text = "who has this sword [Speedsteel Rapier] and the [A Threat Within] quest"
+    box.text = typed(frame, "who has this sword [Speedsteel Rapier] and the [A Threat Within] quest")
     g.PreSend(box)                                   # köprünün yazdığı çeviri: adlar yine bağlantı olur
     assert box.text == "who has this sword " + item + " and the " + quest + " quest", box.text
 
@@ -1361,12 +1613,188 @@ def test_window_builds_and_toggles():
     assert g.TranslateForeverFrame.shown
 
 
+def _click_minimap(g, mouse="LeftButton", shift=False):
+    button = g.TranslateForeverMinimapButton
+    g.SHIFT = shift
+    button.scripts.OnClick(button, mouse)
+    g.SHIFT = False
+
+
+def test_minimap_button_is_hidden_with_shift_click_and_brought_back():
+    # A new install (language None) and a player who updates, with and without secret values (Forever and Retail / Classic Era).
+    for language, secrets in (("tr", False), ("en", True), (None, False), (None, True)):
+        _, g = boot(language=language, secrets=secrets)
+        tf, button = g.TranslateForever, g.TranslateForeverMinimapButton
+        assert button.shown and tf.GetSetting("minimap") is True, "shown until the player hides it"
+        _click_minimap(g)
+        assert g.TranslateForeverFrame.shown, "a left click opens the window"
+        _click_minimap(g)
+        assert not g.TranslateForeverFrame.shown, "and closes it"
+
+        prints = len(g.PRINTS)
+        _click_minimap(g, shift=True)
+        assert not button.shown and g.TranslateForeverDB.minimap is False, "Shift + left click hides it"
+        assert not g.TranslateForeverFrame.shown, "and opens nothing"
+        said = lines(g.PRINTS)[prints:]
+        assert len(said) == 1 and "/tf minimap" in said[0], said
+        box = "Minimap düğmesini göster" if language == "tr" else "Show the minimap button"
+        assert box in said[0], said
+
+        tf.SetSetting("auto", True)                  # another setting changes: it stays hidden
+        assert not button.shown
+        slash(g, "minimap")
+        assert button.shown and g.TranslateForeverDB.minimap is True, "the slash command brings it back"
+        slash(g, "minimap")
+        assert not button.shown, "and hides it"
+
+
+def test_minimap_button_right_click_still_opens_the_desktop_window():
+    for shift in (False, True):
+        _, g = boot()
+        _click_minimap(g, "RightButton", shift)
+        assert bridge.decode(screen(g)).kind == bridge.KIND_APP_TOGGLE
+        assert g.TranslateForeverMinimapButton.shown
+
+
+def test_minimap_button_stays_hidden_in_the_next_session_and_keeps_its_place():
+    _, g = boot(saved="minimap = false, minimapAngle = 90")
+    button = g.TranslateForeverMinimapButton
+    assert not button.shown and g.TranslateForeverDB.minimapAngle == 90
+    slash(g, "minimap")
+    assert button.shown and abs(button.cx) < 1e-9 and abs(button.cy - 76) < 1e-9, (button.cx, button.cy)
+
+
+def test_minimap_button_starts_at_160_degrees_and_a_saved_angle_is_kept():
+    # A new install, a player who never dragged the button, and one who left it at the old start (215).
+    for language, saved, angle in ((None, "", 160), ("tr", "", 160), ("tr", "minimapAngle = 215", 215)):
+        _, g = boot(language=language, saved=saved)
+        button = g.TranslateForeverMinimapButton
+        x, y = 76 * math.cos(math.radians(angle)), 76 * math.sin(math.radians(angle))
+        assert abs(button.cx - x) < 1e-6 and abs(button.cy - y) < 1e-6, (angle, button.cx, button.cy)
+        assert g.TranslateForeverDB.minimapAngle == (angle if saved else None), "saved only when it is dragged"
+
+
+def test_minimap_button_has_a_box_in_the_window_and_on_the_options_page():
+    lua, g = boot()
+    button = g.TranslateForeverMinimapButton
+    slash(g, "")
+    g.TranslateForeverOptions.scripts.OnShow(g.TranslateForeverOptions)
+    key_of = lua.eval("function(f) return rawget(f, 'key') end")
+    boxes = [f for f in g.FRAMES.values() if key_of(f) == "minimap"]
+    assert len(boxes) == 2 and all(box.checked is True for box in boxes)
+    for box in boxes:
+        box.checked = False
+        box.scripts.OnClick(box)
+        assert not button.shown and not any(other.checked for other in boxes), "both boxes follow the setting"
+        box.checked = True
+        box.scripts.OnClick(box)
+        assert button.shown and all(other.checked for other in boxes)
+    _click_minimap(g, shift=True)
+    assert not any(box.checked for box in boxes), "hidden with a click: the boxes are cleared"
+
+
+def test_minimap_button_tooltip_names_every_click():
+    expected = {
+        "tr": ["TranslateForever", "Sol tık: pencere", "Sağ tık: masaüstü penceresi", "Shift+sol tık: düğmeyi gizle",
+               "Sürükle: düğmeyi taşı"],
+        "en": ["TranslateForever", "Left-click: window", "Right-click: desktop window", "Shift+left-click: hide the button",
+               "Drag: move the button"],
+    }
+    for language, tip in expected.items():
+        _, g = boot(language=language)
+        before = len(g.FONTSTRINGS)
+        button = g.TranslateForeverMinimapButton
+        button.scripts.OnEnter(button)
+        assert [fs.text for fs in lines(g.FONTSTRINGS)[before:]] == tip
+
+
+def test_wheel_key_is_not_changed_in_combat():
+    """Savaşta SetBinding engellenir ve oyun "eklenti engellendi" uyarısı gösterirdi."""
+    lua, g = boot()
+    lua.execute("""
+        BLOCKED = 0
+        local bind = SetBinding
+        function SetBinding(...) if COMBAT then BLOCKED = BLOCKED + 1 else bind(...) end end
+        SetBinding("F7", "TRANSLATEFOREVER_WHEEL")
+    """)
+    slash(g, "")
+    handler = lua.eval("function(f) return rawget(f.scripts, 'OnClick') end")
+    button = next(f for f in g.FRAMES.values() if f.text == "F7" and handler(f))
+    warned = "Savaştayken tuş atanamaz."
+
+    g.COMBAT = True
+    button.scripts.OnClick(button, "RightButton")    # sağ tık: atamayı kaldır
+    assert g.BLOCKED == 0 and g.BINDINGS.TRANSLATEFOREVER_WHEEL == "F7" and lines(g.NOTES)[-1] == warned
+    g.COMBAT = False
+    button.scripts.OnClick(button, "LeftButton")     # tuş beklenirken savaş başladı
+    assert button.text == "Bir tuşa basın..."
+    g.COMBAT = True
+    count = len(g.NOTES)
+    button.scripts.OnKeyDown(button, "F8")
+    assert g.BLOCKED == 0 and g.BINDINGS.TRANSLATEFOREVER_WHEEL == "F7", "tuş değişmez"
+    assert len(g.NOTES) == count + 1 and lines(g.NOTES)[-1] == warned
+    assert button.text == "F7" and button.scripts.OnKeyDown is None, "düğme tuş beklemeyi bırakır"
+
+    g.COMBAT = False                                 # savaş dışında ikisi de çalışır
+    button.scripts.OnClick(button, "LeftButton")
+    button.scripts.OnKeyDown(button, "F8")
+    assert g.BINDINGS.TRANSLATEFOREVER_WHEEL == "F8"
+    button.scripts.OnClick(button, "RightButton")
+    assert g.BINDINGS.TRANSLATEFOREVER_WHEEL is None
+
+
+def test_dragging_the_minimap_button_saves_once():
+    lua, g = boot()
+    button, db = g.TranslateForeverMinimapButton, g.TranslateForeverDB
+    lua.execute('SAVES = 0; TranslateForever.On("settings", function() SAVES = SAVES + 1 end)')
+    button.scripts.OnDragStart(button)
+    for step in range(50):                           # every save refreshes all windows: not once per frame
+        g.CURSOR_X, g.CURSOR_Y = 900 + step, 1300
+        button.scripts.OnUpdate(button)
+    assert g.SAVES == 0 and db.minimapAngle is None and abs(button.cy) > 70, "the button still follows the cursor"
+    button.scripts.OnDragStop(button)
+    assert g.SAVES == 1 and abs(db.minimapAngle - math.degrees(math.atan2(400, 49))) < 1e-6
+    button.scripts.OnDragStop(button)
+    assert g.SAVES == 1, "nothing was dragged: nothing to save"
+
+    button.scripts.OnDragStart(button)               # hidden while it is dragged: the angle is not lost
+    g.CURSOR_X, g.CURSOR_Y = 1300, 900
+    button.scripts.OnUpdate(button)
+    button.scripts.OnHide(button)
+    assert button.scripts.OnUpdate is None and abs(db.minimapAngle) < 1e-6
+
+
+def test_minimap_button_is_dragged_round_the_minimap():
+    lua, g = boot()
+    button = g.TranslateForeverMinimapButton
+
+    def drag(x, y):
+        g.CURSOR_X, g.CURSOR_Y = x, y
+        button.scripts.OnDragStart(button)
+        button.scripts.OnUpdate(button)
+        button.scripts.OnDragStop(button)
+        assert button.scripts.OnUpdate is None
+        return button.cx, button.cy
+
+    x, y = drag(900, 1300)                           # straight above the middle of the minimap (900, 900)
+    assert abs(g.TranslateForeverDB.minimapAngle - 90) < 1e-6 and abs(x) < 1e-6 and abs(y - 76) < 1e-6
+    x, y = drag(1300, 1300)
+    assert abs(x - y) < 1e-6 and abs(x - 76 * 0.5 ** 0.5) < 1e-6, "on the circle"
+    lua.execute('function GetMinimapShape() return "SQUARE" end')
+    x, y = drag(1300, 1300)
+    assert 60 < x <= 76 and abs(x - y) < 1e-6, "a square minimap: out in its corner"
+
+    button.scripts.OnDragStart(button)               # hidden while it is dragged: it lets go of the cursor
+    button.scripts.OnHide(button)
+    assert button.scripts.OnUpdate is None
+
+
 def test_window_translate_and_put_in_chat():
     _, g = boot()
     got = []
     how = g.TranslateForever.TranslateOutgoing("bir dakika bekleyin", lambda result: got.append(result))
     assert how == "request"
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\ngame\n[pencere] sen\nbir dakika bekleyin")
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 1, "1CL\ngame\n[pencere] sen\nbir dakika bekleyin")
     g.ReceiverPaste("[[TF:1]]wait a minute")
     assert got == ["wait a minute"]
 
@@ -1393,8 +1821,8 @@ def test_dictionary_sentences_skip_the_service_only_when_incoming():
     box.text = "selam, nasılsın"
     g.PreSend(box)
     frame = bridge.decode(screen(g))
-    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_AUTO and frame.text.endswith("\n/p\nselam, nasılsın"), frame
-    box.text = "привет, как дела"                     # köprü kendi oyun diline çevirip yazdı
+    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_AUTO and frame.text.endswith("\n/p [[TF>1]]\nselam, nasılsın"), frame
+    box.text = typed(frame, "привет, как дела")       # köprü kendi oyun diline çevirip yazdı
     g.PreSend(box)
     assert box.text == "привет, как дела"
     drain(g)
@@ -1426,23 +1854,18 @@ def test_bridge_translations_are_kept_in_the_memory():
     tf = g.TranslateForever
     plain = "kale kapısında buluşalım"
     box = g.NewEditBox("SAY")
-    box.text = plain
-    g.PreSend(box)
-    assert box.text == "" and bridge.decode(screen(g)).text == "Say\n/s\n" + plain
-    box.text = "let's meet at the castle gate"     # köprü yazdı
+    frame = sent_for_translation(g, box, plain)
+    assert frame.text == "Say\n/s [[TF>1]]\n" + plain
+    box.text = typed(frame, "let's meet at the castle gate")     # köprü yazdı
     g.PreSend(box)
     assert tf.MemoryCount() == 1
-    drain(g)
 
     # Giden mesaj bellekten gelmez: köprünün oyun dili o arada değişmiş olabilir (İngilizce saklanan
     # çeviri, köprüde Rusça seçiliyken yine İngilizce giderdi). Köprü yeniden çevirir, bellek güncellenir.
-    box.text = "Kale  kapısında buluşalım "          # büyük harf ve boşluk farkı aynı mesajdır
-    g.PreSend(box)
-    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO, "köprüye gider"
-    box.text = "встретимся у ворот замка"
+    frame = sent_for_translation(g, box, "Kale  kapısında buluşalım ")   # büyük harf ve boşluk farkı aynı mesajdır
+    box.text = typed(frame, "встретимся у ворот замка")                  # (köprüye gitti)
     g.PreSend(box)
     assert tf.MemoryCount() == 1
-    drain(g)
 
     # gelen mesaj: köprünün çevirisi saklanır, aynı mesaj başka satırda bellekten gelir
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 41, "Player-1-OTHER")
@@ -1467,11 +1890,10 @@ def test_bridge_translations_are_kept_in_the_memory():
 
     # bağlantı içeren mesaj saklanmaz
     link = "|cff1eff00|Hitem:123::|h[Arcanite Bar]|h|r"
-    box.text = "kalede " + link + " satan var mı acaba ki"
+    frame = sent_for_translation(g, box, "kalede " + link + " satan var mı acaba ki")
+    box.text = typed(frame, "anyone selling [Arcanite Bar]")
     g.PreSend(box)
-    box.text = "anyone selling " + link
-    g.PreSend(box)
-    assert tf.MemoryCount() == 3
+    assert box.text == "anyone selling " + link and tf.MemoryCount() == 3
 
     # pencerenin Ayarlar sekmesinde sayısı ve iki tıklamayla temizleme
     slash(g, "")
@@ -1486,9 +1908,8 @@ def test_bridge_translations_are_kept_in_the_memory():
     assert tf.MemoryCount() == 0 and frame.memory.text == "Kayıtlı: 0 çeviri"
 
     # pencere açıkken yeni çeviri kaydedilince sayaç kendiliğinden güncellenir
-    box.text = plain
-    g.PreSend(box)
-    box.text = "let's meet at the castle gate"
+    request = sent_for_translation(g, box, plain)
+    box.text = typed(request, "let's meet at the castle gate")
     g.PreSend(box)
     assert frame.memory.text == "Kayıtlı: 1 çeviri"
 
@@ -1509,10 +1930,8 @@ def test_characters_the_game_font_lacks_are_replaced():
 
     # köprünün sohbet kutusuna yazdığı çeviri: düz tireyle gider ve belleğe öyle yazılır
     box = g.NewEditBox("PARTY")
-    box.text = "kimse yarım kalan zindana gelmez"
-    g.PreSend(box)
-    drain(g)
-    box.text = "nobody will show up for the half%sdone dungeon" % HYPHEN
+    frame = sent_for_translation(g, box, "kimse yarım kalan zindana gelmez")
+    box.text = typed(frame, "nobody will show up for the half%sdone dungeon" % HYPHEN)
     g.PreSend(box)
     assert box.text == "nobody will show up for the half-done dungeon"
     assert list(g.TranslateForeverDB.memory.entries.values()) == [box.text]
@@ -1553,11 +1972,9 @@ def test_memory_can_be_added_to_the_dictionary():
     tf = g.TranslateForever
     plain = "kale kapısında buluşalım"
     box = g.NewEditBox("SAY")
-    box.text = plain
+    frame = sent_for_translation(g, box, plain)
+    box.text = typed(frame, "let's meet at the castle gate")     # köprü yazdı
     g.PreSend(box)
-    box.text = "let's meet at the castle gate"     # köprü yazdı
-    g.PreSend(box)
-    drain(g)
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 41, "Player-1-OTHER")
     g.Click(41)
     g.ReceiverPaste("[[TF:1]]bugün hava tuhaf")
@@ -1587,16 +2004,152 @@ def test_memory_can_be_added_to_the_dictionary():
     assert offline.Translate(plain, "tr", "en")[0] == "let's meet at the castle gate"
 
 
+def test_long_messages_are_not_looked_up_in_the_dictionary_for_nothing():
+    """En fazla 8 sözcüklü cümle sözlükten gelebilir; uzun mesajda bütün dillerin taranması boşunaydı."""
+    lua, g = boot(saved='languagesSet = true, bridgeFollows = true, offlineMy = "tr", offlineGame = "en"')
+    lua.execute("""
+        LOOKUPS = 0
+        for _, name in ipairs({ "Detect", "Translate" }) do
+            local real = TranslateForever.Offline[name]
+            TranslateForever.Offline[name] = function(...) LOOKUPS = LOOKUPS + 1; return real(...) end
+        end
+    """)
+    trade = "WTS [Arcanite Bar] x5 and [Thunderfury] pst me with offers, also need tank and healer for sm tonight"
+    g.Filter("CHAT_MSG_SAY", trade, "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    assert _collect_frames(g)[-1].text.endswith(trade), "mesaj programa gider"
+    assert g.LOOKUPS == 0, g.LOOKUPS
+    g.ReceiverPaste("[[TF:1CL:tr>en]]satılık")
+    box = g.NewEditBox("PARTY")
+    sent_for_translation(g, box, "bu akşam saat dokuzda kale kapısında buluşup hep birlikte zindana gidelim mi")
+    assert g.LOOKUPS == 0, "giden uzun mesajda da"
+    g.Filter("CHAT_MSG_SAY", "need tank for sm", "Bob", 2, "Player-1-OTHER")
+    g.Click(2)                                       # kısa cümle eskisi gibi sözlükten
+    assert lines(g.CHATLINES)[-1].endswith("sm için tank lazım |cff999999(sözlük)|r") and g.LOOKUPS > 0
+
+
+def test_adding_the_memory_to_the_dictionary_is_spread_over_frames():
+    count = 40
+    entries = ["in:tr:zork blorp %d" % i for i in range(count)] + ["out:tr>en:kale kapısı %d" % i for i in range(count)]
+    lua, g = boot(saved="memory = { order = { %s }, entries = { %s } }" % (
+        ", ".join('"%s"' % key for key in entries), ", ".join('["%s"] = "sonuç %d"' % (key, i) for i, key in enumerate(entries))))
+    lua.execute("""
+        DETECTED = 0
+        local detect = TranslateForever.Offline.Detect
+        TranslateForever.Offline.Detect = function(...) DETECTED = DETECTED + 1; return detect(...) end
+    """)
+    tf = g.TranslateForever
+    slash(g, "")
+    button = g.TranslateForeverFrame.addMemory
+    g.RunTimers()
+    button.scripts.OnClick(button, "LeftButton")
+    steps, total = [g.DETECTED], g.DETECTED
+    assert "birkaç saniye" in lines(g.NOTES)[-1], lines(g.NOTES)
+    button.scripts.OnClick(button, "LeftButton")     # iş sürerken ikinci tıklama yeni bir iş başlatmaz
+    assert g.DETECTED == total
+    while tf.UserPhraseCount() < 2 * count and len(steps) < 200:
+        g.RunTimers()
+        steps.append(g.DETECTED - total)
+        total = g.DETECTED
+    g.RunTimers()
+    assert max(steps) <= 2, "bir karede en çok iki dil tahmini: %r" % steps
+    assert total == count and tf.UserPhraseCount() == 2 * count, "dili bilinen giden kayıtlarda tahmin yapılmaz"
+    assert lines(g.NOTES)[-1].startswith("80 çeviri sözlüğe eklendi"), lines(g.NOTES)[-1]
+
+    button.scripts.OnClick(button, "LeftButton")     # hepsi sözlükte: yeniden tahmin yapılmaz
+    assert g.DETECTED == total and tf.UserPhraseCount() == 2 * count
+    assert lines(g.NOTES)[-1] == "Bellekteki çevirilerin hepsi zaten sözlükte."
+
+
 def test_test_command_and_app_toggle():
     _, g = boot()
     slash(g, "test")
-    assert bridge.decode(screen(g)).text == "1L\nmy:lang\n[test]\nThe connection works."
+    assert bridge.decode(screen(g)).text == "1CL\nmy:lang\n[test]\nThe connection works."
     g.ReceiverPaste("[[TF:1]]Bağlantı çalışıyor.")
     assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
 
     drain(g)
     slash(g, "uygulama")
     assert bridge.decode(screen(g)).kind == bridge.KIND_APP_TOGGLE
+
+
+def test_own_message_is_never_saved_as_the_translation_of_another():
+    """Çeviri beklenirken yazılan ikinci mesaj ilkinin çevirisi sayılıp belleğe giriyor, ilk mesaj yeniden
+    yazılınca onun yerine gidiyordu."""
+    source, reply = "bu zindanda kalkanım kırıldı", "my shield broke in this dungeon"
+    for auto in (False, True):
+        lua, g = boot(saved='languagesSet = true, bridgeFollows = true, offlineMy = "tr", offlineGame = "en"')
+        tf, box = g.TranslateForever, g.NewEditBox("PARTY")
+        tf.SetSetting("auto", auto)
+        g.SHIFT = not auto
+        frame = sent_for_translation(g, box, source)
+        lua.execute("SHIFT = false; NOW = NOW + 3")
+        other = g.NewEditBox("SAY")
+        other.text = "brb phone"
+        g.PreSend(other)
+        assert tf.MemoryCount() == 0, "oyuncunun kendi mesajı saklanmaz"
+        if auto:                                     # o da her mesaj gibi çevrilir, çevrilmeden gitmez
+            assert other.text == "" and _collect_frames(g)[-1].text.endswith("\nbrb phone")
+        else:
+            assert other.text == "brb phone"
+
+        box.text = typed(frame, reply)               # köprünün yazdığı satır numarasından tanınır
+        g.PreSend(box)
+        assert box.text == reply
+        assert dict(g.TranslateForeverDB.memory.entries) == {"out:tr>en:" + source: reply}
+        g.SHIFT = not auto
+        box.text = source                            # aynı mesaj: bellekten, doğru çevirisiyle
+        g.PreSend(box)
+        assert box.text == reply, box.text
+
+
+def test_translation_is_saved_for_the_message_it_belongs_to():
+    _, g = boot()
+    first, second = g.NewEditBox("PARTY"), g.NewEditBox("GUILD")
+    a = sent_for_translation(g, first, "kale kapısında buluşalım")
+    b = sent_for_translation(g, second, "akşam baskına katılacak mısın")
+    second.text = typed(b, "will you join the raid tonight")     # ikincisi önce yazıldı
+    g.PreSend(second)
+    first.text = typed(a, "let's meet at the castle gate")
+    g.PreSend(first)
+    assert (first.text, second.text) == ("let's meet at the castle gate", "will you join the raid tonight")
+    assert dict(g.TranslateForeverDB.memory.entries) == {
+        "out::kale kapısında buluşalım": "let's meet at the castle gate",
+        "out::akşam baskına katılacak mısın": "will you join the raid tonight"}
+
+
+def test_hand_pasted_text_is_sent_as_it_is_but_not_saved():
+    lua, g = boot()
+    tf = g.TranslateForever
+    slash(g, "gonder")                               # tuş gönderimi kapalı: çeviri panoya gelir
+    box = g.NewEditBox("SAY")
+    box.text = "kale kapısında buluşalım"
+    g.PreSend(box)
+    lua.execute("NOW = NOW + 40")
+    box.text = "brb phone"                           # yapıştırılan çeviri mi, kendi mesajı mı: bilinemez
+    g.PreSend(box)
+    assert box.text == "brb phone" and tf.MemoryCount() == 0
+
+    _, g = boot()                                    # uzun mesaj işaretsiz gider: yeri daralmaz, zaten saklanmaz
+    box, long_text = g.NewEditBox("SAY"), "kale kapısında buluşalım " * 6
+    frame = sent_for_translation(g, box, long_text)
+    assert frame.text.split("\n")[1] == "/s", frame
+    box.text = typed(frame, "let's meet at the castle gate")
+    g.PreSend(box)
+    assert box.text == "let's meet at the castle gate" and g.TranslateForever.MemoryCount() == 0
+
+
+def test_program_types_the_prefix_it_was_given():
+    """Eklentinin işareti önekle gider; program satırı "önek çeviri" diye kurduğu sürece geri gelir."""
+    import threading
+    import types
+    main = _bridge_main()
+    typed_lines = []
+    main.set_clipboard = lambda text: True
+    fake = types.SimpleNamespace(config={}, delivery_lock=threading.Lock(),
+                                 _type_line=lambda line, started: typed_lines.append(line) or True)
+    assert main.App._deliver(fake, "hello", "auto", 0.0, "/p [[TF>7]]") == "sent"
+    assert typed_lines == ["/p [[TF>7]] hello"]
 
 
 def test_raw_mark_from_desktop_window_is_sent_untranslated():
@@ -1665,7 +2218,7 @@ def test_replies_can_be_added_and_removed():
     assert len(tf.GetReplies()) == 8 and tf.GetReplies()[2].text == "Ready!"
 
     slash(g, "ekle tank hazır mı?")                  # İngilizcesi köprüden gelir
-    assert bridge.decode(screen(g)).text == "1L\ngame\n[hazır mesaj]\ntank hazır mı?"
+    assert bridge.decode(screen(g)).text == "1CL\ngame\n[hazır mesaj]\ntank hazır mı?"
     g.ReceiverPaste("[[TF:1]]is the tank ready?")
     assert tf.GetReplies()[9].label == "tank hazır mı?" and tf.GetReplies()[9].text == "is the tank ready?"
 
@@ -1886,8 +2439,9 @@ def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
     lua.execute("SHIFT = true")
     g.PreSend(box)                                   # Shift+Enter: çevrilir
     assert box.text == ""
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING_AUTO, 1, "Party\n/p\nkale kapısında buluşalım")
-    box.text = "hello"                               # köprü yazdı; Shift hâlâ basılı olsa da yeniden çevrilmez
+    frame = bridge.decode(screen(g))
+    assert frame == bridge.Frame(bridge.KIND_OUTGOING_AUTO, 1, "Party\n/p [[TF>1]]\nkale kapısında buluşalım")
+    box.text = typed(frame, "hello")                 # köprü yazdı; Shift hâlâ basılı olsa da yeniden çevrilmez
     g.PreSend(box)
     assert box.text == "hello"
 
@@ -2036,10 +2590,13 @@ def test_english_interface_has_no_untranslated_text():
     # bildirim ve sohbet çıktısı veren yollar
     bar = g.TranslateForeverChatBar
     for command in ("yardim", "kare", "errors", "add", "lang", "service", "keys", "keys", "marker", "marker",
-                    "auto", "auto", "lock", "lock", "offline", "offline", "offline xx yy", "dict", "dict tank",
+                    "auto", "auto", "lock", "lock", "minimap", "minimap", "offline", "offline", "offline xx yy", "dict", "dict tank",
                     "dict qwzx", "offline tr en"):
         slash(g, command)
         drain(g)
+    minimap = g.TranslateForeverMinimapButton
+    minimap.scripts.OnEnter(minimap)
+    _click_minimap(g, shift=True)
     bar.autoToggle.scripts.OnDragStart(bar.autoToggle)               # kilitliyken sürükleme uyarısı
     bar.lock.scripts.OnClick(bar.lock, "LeftButton")
     bar.lock.scripts.OnClick(bar.lock, "LeftButton")
@@ -2128,7 +2685,7 @@ def test_chat_tab_shows_desktop_window_while_selected():
     tab.scripts.OnClick(tab, "LeftButton")
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 1, "show")
     advance(g, 0.35)
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1L\nmy:lang\n[ping]\nok"), "köprü soruluyor"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1CL\nmy:lang\n[ping]\nok"), "köprü soruluyor"
     g.ReceiverPaste("[[TF:1]]ok")                    # köprü yanıt verdi: uyarı yok
     assert lines(g.NOTES) == []
     drain(g)
@@ -2163,12 +2720,12 @@ def test_frames_are_always_the_top_left_block_even_on_wide_screens():
     assert g.TranslateForeverStrip is None, "üst kenar şeridi yok"
     slash(g, "test")
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1L\nmy:lang\n[test]\nThe connection works."
+    assert frame and frame.text == "1CL\nmy:lang\n[test]\nThe connection works."
     g.ReceiverPaste("[[TF:1:tr:s]]Bağlantı çalışıyor.")   # yeni köprünün şerit işareti bir şey değiştirmez
     assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
     drain(g)
     slash(g, "test")
-    assert bridge.decode(screen(g)).text.startswith("2L\nmy:lang"), "ikinci istek de büyük kare"
+    assert bridge.decode(screen(g)).text.startswith("2CL\nmy:lang"), "ikinci istek de büyük kare"
 
 
 def test_long_quest_parts_are_shown_as_blocks_one_after_another():
@@ -2183,21 +2740,6 @@ def test_long_quest_parts_are_shown_as_blocks_one_after_another():
         if not g.TranslateForeverBridge.shown:
             break
     assert len(seen) == 3 and all(f.kind == bridge.KIND_PART for f in seen), seen
-
-
-def test_bridge_marks_replies_to_strip_requests():
-    import types
-    main = _bridge_main()
-    calls = []
-    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
-                                 _recent_requests={}, _translate=lambda *args: calls.append(args))
-    fake._on_frame = lambda frame: main.App._on_frame(fake, frame)
-    fake._collect_part = lambda text: main.App._collect_part(fake, text)
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 1, "5\nmy:lang\n[x]\nhello", True))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 2, "6\ngame\n[x]\nhi", True))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 3, "7\nmy:lang\n[x]\nhey", False))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_PART, 4, "8\n1\n1\n8\nquest\n[q]\ntext", True))
-    assert [c[-1] for c in calls] == ["5:tr:s", "6::s", "7:tr", "8:tr:s"], calls
 
 
 def test_bridge_skips_a_repeated_outgoing_frame_it_already_took():
@@ -2235,6 +2777,97 @@ def test_bridge_skips_a_repeated_request_it_already_took():
         fake._recent_requests[key] -= main.RETRY_KEEP_SECONDS + 1
     main.App._on_frame(fake, bridge.Frame(request, 5, "5\nmy:lang\n↻ [Say] Bob\nhello"))
     assert len(calls) == 3 and fake._recent_requests and len(fake._recent_requests) == 1, fake._recent_requests
+
+
+def _returning_app(main, keys):
+    """_return_to_game'in gerçek hâli; pano ve tuşlar sahte. keys: panoya konan ve basılanların listesi."""
+    import threading
+    import types
+    main.get_clipboard = lambda: "pano"
+    main.set_clipboard = lambda text: keys.append(("pano", text)) or True
+    main.bridge.paste_and_enter = lambda hwnd, wanted=lambda: True: bool(wanted()) and (keys.append("yapıştır") or True)
+    app = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={}, _recent_requests={},
+                                _cancelled={}, delivery_lock=threading.Lock(), reader=types.SimpleNamespace(hwnd=1),
+                                calls=[])
+    app._translate = lambda *args: app.calls.append(args)
+    for name in ("_on_frame", "_collect_part", "_cancel_requests", "_is_cancelled", "_return_to_game"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    return app
+
+
+def test_program_does_not_press_keys_for_a_cancelled_request():
+    main, keys = _bridge_main(), []
+    paste = main.bridge.paste_and_enter
+    try:
+        app = _returning_app(main, keys)
+        app._on_frame(bridge.Frame(bridge.KIND_REQUEST, 1, "12CL\nmy:lang\n[Say] Bob\nhello"))
+        request_id = app.calls[0][-1]
+        assert request_id == "12CL:tr>en:c", "eklenti, programın iptali bildiğini yanıttan öğrenir"
+        started = main.time.monotonic()
+        assert app._return_to_game(request_id, "selam", started) == "returned"
+        assert keys == [("pano", "[[TF:12CL:tr>en:c]]selam"), "yapıştır", ("pano", "pano")]
+
+        keys.clear()
+        app._on_frame(bridge.Frame(bridge.KIND_CANCEL, 2, "12\n13"))
+        assert app._return_to_game(request_id, "selam", started) == "cancelled"
+        assert app._return_to_game("13CL:tr>en:c", "selam", started) == "cancelled"
+        assert keys == [], "panoya da dokunulmaz"
+        assert app._return_to_game("1CL:tr>en:c", "selam", started) == "returned", "öteki istekler etkilenmez"
+
+        keys.clear()                                 # /reload sonrası aynı numaralı yeni istek
+        app._cancelled["12"] -= 1
+        assert app._return_to_game(request_id, "selam", main.time.monotonic()) == "returned"
+
+        keys.clear()                                 # program tuşlara basmak üzereyken gelen iptal
+        wait = main.time.sleep
+        main.time.sleep = lambda seconds: app._cancel_requests(["12"])
+        try:
+            assert app._return_to_game(request_id, "selam", main.time.monotonic()) == "cancelled"
+        finally:
+            main.time.sleep = wait
+        assert "yapıştır" not in keys and keys[-1] == ("pano", "pano"), "pano eski hâline döner"
+
+        app._parts["14"] = {"total": 2, "pieces": {1: "x"}, "at": main.time.monotonic()}
+        app._on_frame(bridge.Frame(bridge.KIND_CANCEL, 3, "14"))
+        assert app._parts == {}, "yarım kalan parçalar da unutulur"
+        app._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5L\nmy:lang\n[Say] Bob\nhi"))      # 1.7.2 eklentisi
+        assert app.calls[-1][-1] == "5L:tr>en", "iptali bilmeyen eklentinin yanıtı değişmez"
+    finally:
+        main.bridge.paste_and_enter = paste
+
+
+def test_program_copies_the_screen_once_per_poll():
+    """Program her bakışta önce hiçbir eklenti sürümünün çizmediği bir şeridi, sonra asıl kareyi kopyalıyordu."""
+    import types
+    polls, grabs = [], []
+
+    class FakeCapture:
+        def __init__(self, width=bridge.WIDTH, height=bridge.HEIGHT):
+            self.size = (width, height)
+
+        def grab(self, x, y):
+            grabs.append(self.size)
+            return bytearray(self.size[0] * self.size[1] * 4)
+
+    reader = bridge.BridgeReader(lambda frame: None, lambda found: None)
+
+    def wait(seconds):
+        polls.append(seconds)
+        if len(polls) == 20:
+            reader._halt.set()
+
+    reader._halt.wait = wait
+    saved = {name: getattr(bridge, name) for name in ("Capture", "find_game_window", "client_origin", "user32")}
+    try:
+        bridge.Capture, bridge.find_game_window = FakeCapture, lambda title: 1
+        bridge.client_origin = lambda hwnd: (0, 0)
+        bridge.user32 = types.SimpleNamespace(IsWindow=lambda hwnd: True, IsIconic=lambda hwnd: False,
+                                              GetClientRect=lambda hwnd, rect: 0)
+        reader.run()
+    finally:
+        for name, value in saved.items():
+            setattr(bridge, name, value)
+    assert len(polls) == 20 and grabs == [(bridge.WIDTH, bridge.HEIGHT)] * 20, (len(polls), len(grabs), set(grabs))
 
 
 # ---- görev çevirisi ----------------------------------------------------------------------
@@ -2466,7 +3099,7 @@ def test_quest_translation_replaces_the_quest_text_in_place():
     assert len(frames) == 3 and all(f.kind == bridge.KIND_PART for f in frames), frames
     main, fake, whole = _assemble(frames)
     request_id, target, meta, text = whole.split("\n", 3)
-    assert (request_id, target, meta) == ("1L", "quest", "[görev]")
+    assert (request_id, target, meta) == ("1CL", "quest", "[görev]")
     assert text.startswith("Wanted: Hogger\n\nHogger and his gnolls")
     assert text.endswith("\n\nBring me his claw, Sabri.\n\nKill Hogger."), text[-80:]
     assert fake._parts == {}, "tamamlanan istek unutulur"
@@ -2676,6 +3309,56 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     assert g.TranslateForeverDB.quests.tr[95777].progress == "Liderleri öldü mü?", "hata satırı kütüphaneye girmez"
 
 
+def test_automatic_quest_request_holds_the_keyboard_only_briefly():
+    """Kullanıcının tıklamadığı istek: programı iptali bilen oyuncuda klavye en çok 4 sn (ve karelerin süresi)
+    tutulur ve pencere kapanınca hemen döner. Eski program geç yanıtı yine yazacağı için ona eskisi kadar süre tanınır."""
+    def page(reply):
+        lua, g = _quest_boot()
+        lua.execute("""
+            TranslateForeverQuestPacks = { tr = { Get = function(id) return { title = "Tek İyi Brinescale..." } end } }
+            QUEST_ID = 95776
+            function GetTitleText() return "The Only Good Brinescale..." end
+            function GetProgressText() return PROGRESS or "They are a foe worthy of my blade." end
+            DELAYS = {}
+            C_Timer.After = function(delay, fn) DELAYS[#DELAYS + 1] = delay; TIMERS[#TIMERS + 1] = fn end
+        """)
+        g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+        g.Click(1)
+        g.ReceiverPaste(reply)                       # program bu oturumda yanıt verdi
+        drain(g)
+        g.RunTimers()
+        open_page(lua, g)
+        assert g.ReceiverFocused() and [f.kind for f in _collect_frames(g)] == [bridge.KIND_PART]
+        return lua, g, max(lines(g.DELAYS)[-2:])
+
+    def open_page(lua, g):
+        _fire(g, "QUEST_PROGRESS")
+        lua.execute("QuestProgressTitleText:SetText(GetTitleText()); QuestProgressText:SetText(GetProgressText())")
+        g.RunTimers()
+
+    new, old = "[[TF:1CL:tr>en:c]]bugün hava tuhaf", "[[TF:1CL:tr>en]]bugün hava tuhaf"
+    lua, g, wait = page(new)
+    assert abs(wait - 4.3) < 1e-6, wait
+    lua.execute("QuestFrame.hooks.OnHide(QuestFrame)")
+    assert not g.ReceiverFocused() and _cancelled(g) == ["2"], "pencere kapandı: klavye hemen oyuna döner"
+    g.RunTimers()
+    open_page(lua, g)
+    assert g.ReceiverFocused(), "sayfa yeniden açılınca eksik bölüm yine istenir"
+    drain(g)
+    notes = len(g.NOTES)
+    g.RunTimers()                                    # bu kez pencere açıkken süre doldu
+    assert not g.ReceiverFocused() and _cancelled(g) == ["3"]
+    assert len(g.NOTES) == notes and not g.TranslateForever.BridgeKnownDown(), "tıklanmadı: uyarı yok, program yalnızca yavaş olabilir"
+    lua.execute('PROGRESS = "Another page."')
+    open_page(lua, g)
+    assert not g.ReceiverFocused(), "biri yanıtsız kaldı: program yeniden yanıt verene kadar kendiliğinden istek yok"
+
+    lua, g, wait = page(old)
+    assert abs(wait - 15.3) < 1e-6, wait
+    lua.execute("QuestFrame.hooks.OnHide(QuestFrame)")
+    assert g.ReceiverFocused(), "eski program yanıtı yine yazar: alıcı beklemezse Enter'ı sohbeti açardı"
+
+
 def test_quest_texts_missing_from_the_pack_are_captured():
     """Toplayıcı: paketin bilmediği görev metni, karakter adı ayıklanarak kayda yazılır."""
     lua, g = _quest_boot()
@@ -2695,6 +3378,9 @@ def test_quest_texts_missing_from_the_pack_are_captured():
         function GetBuildInfo() return "1.60.1", "71346" end
     """)
     db = g.TranslateForeverDB
+    _fire(g, "QUEST_PROGRESS")
+    assert db.questTexts is None, "oyuncuda toplanmaz: yalnızca geliştirici açarsa"
+    slash(g, "collect")
     _fire(g, "QUEST_PROGRESS")
     entry = db.questTexts[95776]
     assert entry.progress.text == "They are a foe worthy of my blade, $N.\n\nReturn when it is done."
@@ -2716,6 +3402,8 @@ def test_quest_texts_missing_from_the_pack_are_captured():
     lua.execute('TranslateForeverDB.questAuto = true; TranslateForeverQuestPacks = nil')
     _fire(g, "QUEST_PROGRESS")
     assert db.questTexts[95999] is None, "paket yoksa neyin eksik olduğu bilinmez: toplanmaz"
+    slash(g, "collect")                              # kapatılınca önceden toplananlar silinmez
+    assert db.questCapture is False and db.questTexts[95776].reward.text == "You have done well, $N."
 
 
 def _capture_tool():

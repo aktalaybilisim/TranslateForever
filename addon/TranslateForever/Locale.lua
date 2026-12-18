@@ -37,6 +37,11 @@ EN["Oyun şu an sohbet yazılarını eklentilerden gizliyor (battleground maçı
     "The game is hiding chat text from addons right now (in a battleground match or a boss fight, for example). Messages that arrive meanwhile get no "
 EN[" bağlantısı olmaz ve mesajlar çevrilemez; maç ya da savaş bitince yeniden çalışır."] =
     " link and cannot be translated; it works again once the match or fight is over."
+EN["Çeviriden vazgeçildi."] = "Translation cancelled."
+EN["Masaüstü programı çeviriyi sohbete yazamadı: çeviri çok uzun, geç geldi ya da o sırada bir tuşa basılıydı. Mesajınız sohbet kutusuna geri kondu; çeviri masaüstü penceresinde ve panoda (Ctrl+A, Ctrl+V)."] = "The desktop program could not type the translation into the chat: it is too long, came late, or a key was held down. Your message is back in the chat box; the translation is in the desktop window and on the clipboard (Ctrl+A, Ctrl+V)."
+EN["Masaüstü programı mesajı sohbete yazamadı (o sırada bir tuşa basılı olabilir); mesaj sohbet kutusuna kondu, Enter ile gönderin."] = "The desktop program could not type the message into the chat (a key may have been held down); it is in the chat box, press Enter to send it."
+EN["Masaüstü programı sohbete yazamadı ve şu mesaj gitmedi: "] = "The desktop program could not type into the chat, and this message was not sent: "
+EN["Görev metni toplama (geliştirici için, tools/import_quest_captures.py)"] = "Collecting quest texts (for the developer, tools/import_quest_captures.py)"
 EN["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"] =
     "The translation did not reach the game. Is the desktop bridge running? (It may be showing there.)"
 EN["Çeviri masaüstü penceresinde ("] = "The translation is in the desktop window ("
@@ -169,8 +174,8 @@ EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
 EN["Her mesajı çevir "] = "Translate every message "
 EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
 EN[", dil bağlantısı "] = ", language link "
-EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"] =
-    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf quest|r translate the open quest  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf lang tr|r Türkçe"
+EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf minimap|r minimap düğmesi  ·  |cffffffff/tf lang en|r English"] =
+    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf quest|r translate the open quest  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf minimap|r minimap button  ·  |cffffffff/tf lang tr|r Türkçe"
 
 -- Tuş atama adları
 EN["Hazır mesaj çarkı"] = "Ready-message wheel"
@@ -258,7 +263,13 @@ EN["Çevir: kapalı"] = "Translate: off"
 -- Minimap düğmesi
 EN["Sol tık: pencere"] = "Left-click: window"
 EN["Sağ tık: masaüstü penceresi"] = "Right-click: desktop window"
+EN["Shift+sol tık: düğmeyi gizle"] = "Shift+left-click: hide the button"
 EN["Sürükle: düğmeyi taşı"] = "Drag: move the button"
+EN["Minimap düğmesi"] = "Minimap button"
+EN["Minimap düğmesini göster"] = "Show the minimap button"
+EN["Düğmenin üzerinde Shift+sol tık da gizler. Komut: /tf minimap"] = "Shift+left-click on the button hides it too. Command: /tf minimap"
+EN["Minimap düğmesi gizlendi. Geri getirmek için: |cffffffff/tf minimap|r ya da Ayarlar > \"Minimap düğmesini göster\"."] =
+    "The minimap button is hidden. To bring it back: |cffffffff/tf minimap|r or Settings > \"Show the minimap button\"."
 
 -- Ayar sayfası
 EN["Simge seçin"] = "Pick an icon"
@@ -273,7 +284,7 @@ EN["Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"] = "Window: /tf  
 EN["Sohbet"] = "Chat"
 EN["Görevler"] = "Quests"
 EN["Sohbet çevirisi"] = "Chat translation"
-EN["Sohbet düğmeleri ve yazı"] = "Chat buttons and text"
+EN["Düğmeler ve yazı"] = "Buttons and text"
 EN["Masaüstü programı"] = "Desktop program"
 EN["Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."] =
     "The desktop program (TranslateForever.exe) translates chat and quests that are not in a pack. Its window must not cover the top-left corner of the game."
@@ -418,6 +429,7 @@ EN["Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin.
     "The translation memory is empty: translate a few messages with the desktop program first."
 EN[" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."] =
     " translations added to the dictionary. They are translated even when the desktop program is closed."
+EN["Çeviriler sözlüğe ekleniyor; birkaç saniye sürebilir."] = "Adding the translations to the dictionary; this can take a few seconds."
 EN["Bellekteki çevirilerin hepsi zaten sözlükte."] = "All translations in the memory are already in the dictionary."
 EN["Bellekteki çeviriler kendi sözlüğünüze eklenir: masaüstü programı kapalıyken de çevrilir ve Sözlük penceresinde görünür."] =
     "The translations in the memory are added to your own dictionary: they are translated even when the desktop program is closed, and they show in the Dictionary window."

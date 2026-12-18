@@ -9,6 +9,7 @@ import logging
 import logging.handlers
 import os
 import queue
+import re
 import sys
 import threading
 import winreg
@@ -84,6 +85,9 @@ LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi di
 # İstek numarasının sonundaki işaret: yeni eklenti (dilleri kendisi seçer) yanıtta iki dili de ister,
 # "[[TF:12L:tr>ru]]". Eski köprü numarayı olduğu gibi geri yazar ("12L:tr"); eski eklenti işareti koymaz.
 LANGS_FLAG = "L"
+# Numaranın içindeki ikinci işaret ("12CL"): eklenti isteği iptal edebilir (KIND_CANCEL). Yanıtın sonundaki
+# ":c" ona bu köprünün iptali bildiğini söyler: "[[TF:12CL:tr>ru:c]]".
+CANCEL_FLAG = "C"
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
 # Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
@@ -91,6 +95,7 @@ RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
+CANCEL_KEEP_SECONDS = 30                             # iptal bu kadar hatırlanır (en geç yanıt 14 sn'de yazılır)
 RETRY_MARK = "↻ "                                # eklenti giden mesajın ya da isteğin karesini yinelerken etiketin başına koyar
 RETRY_KEEP_SECONDS = 15                              # yinelenen kare, aynı mesaj bu süre içinde alındıysa atlanır
 LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
@@ -436,6 +441,7 @@ class App:
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
         self._last_auto: tuple[str, float] | None = None  # son giden mesaj (önek + metin) ve alındığı an
         self._recent_requests: dict[tuple, float] = {}   # yakında alınan istekler (no, hedef, metin) -> an
+        self._cancelled: dict[str, float] = {}           # eklentinin vazgeçtiği istekler: no -> iptalin anı
         self.languages_from_game = False                 # bu oturumda eklenti dilleri gönderdi: ayarlarda kilitli
         self.collapsed = False
         self.hidden = False
@@ -1052,7 +1058,9 @@ class App:
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:
-                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole, frame.strip))
+                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole))
+        elif frame.kind == bridge.KIND_CANCEL:
+            self._cancel_requests(frame.text.split())
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
             # Eklenti yanıt alamayınca isteğin karesini bir kez daha gösterir (etiketin başında RETRY_MARK).
@@ -1067,12 +1075,13 @@ class App:
                     trace.info("yinelenen istek atlandı (istek zaten alınmıştı)")
                     return
             recent[key] = now
+            can_cancel = CANCEL_FLAG in request_id
             if request_id.endswith(LANGS_FLAG):          # dilleri seçen eklenti: iki dil de yazılsın
                 request_id = f"{request_id}:{my}>{game}"   # (yanlışsa dilleri yeniden gönderir)
             elif target in (LANGUAGE_TARGET, QUEST_TARGET):  # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
-            if frame.strip:                              # eklenti şeridi kullanıyor: okunduğunu bildir
-                request_id += ":s" if ":" in request_id else "::s"
+            if can_cancel:
+                request_id += ":c"
             if target == QUEST_TARGET:
                 self._translate(text, my, meta, "quest", request_id)
                 return
@@ -1100,6 +1109,22 @@ class App:
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
         self._write([(tr("Diller oyundaki eklentiden alındı."), "note"), self._provider_note()])
+
+    def _cancel_requests(self, numbers: list[str]):
+        """Eklenti bu isteklerden vazgeçti (savaş başladı, Esc'e basıldı, görev penceresi kapandı): alıcı
+        kutusu artık beklemiyor. Çeviri yine bu pencerede gösterilir ama oyuna hiçbir tuş yollanmaz."""
+        now = time.monotonic()
+        for old in [n for n, at in self._cancelled.items() if now - at > CANCEL_KEEP_SECONDS]:
+            del self._cancelled[old]
+        for number in numbers:
+            self._cancelled[number] = now
+            self._parts.pop(number, None)
+
+    def _is_cancelled(self, request_id: str, started: float) -> bool:
+        """İptal, isteğin başlamasından sonra mı geldi? (Numaralar her oturumda baştan başlar: aynı numaralı
+        eski bir isteğin iptali yenisini durdurmaz.)"""
+        at = self._cancelled.get(re.match(r"\d*", request_id).group())
+        return at is not None and at >= started
 
     def _collect_part(self, text: str) -> str | None:
         """Parçalı isteğin bir parçasını saklar; hepsi gelince birleşik isteği döndürür."""
@@ -1229,19 +1254,26 @@ class App:
     def _return_to_game(self, request_id: str, answer: str, started: float,
                         max_seconds: float = RETURN_MAX_SECONDS) -> str:
         """Çeviriyi eklentinin alıcı kutusuna yapıştırır, sonra panoyu eski haline getirir.
-        Dönen: returned · overlay (oyuna yazılamadı, bu pencerede gösterilecek)."""
+        Dönen: returned · overlay (oyuna yazılamadı, bu pencerede gösterilecek) · cancelled (eklenti
+        vazgeçti: pencere kendiliğinden açılmaz)."""
         line = " ".join(answer.split())
         with self.delivery_lock:
+            if self._is_cancelled(request_id, started):
+                trace.info("oyuna geri yaz: eklenti vazgeçti")
+                return "cancelled"
             previous = get_clipboard()
             if not set_clipboard(f"[[TF:{request_id}]]{line}"):
                 return "overlay"
             time.sleep(max(0.0, RETURN_MIN_SECONDS - (time.monotonic() - started)))
             on_time = time.monotonic() - started <= max_seconds
-            returned = on_time and bridge.paste_and_enter(self.reader.hwnd)
+            returned = on_time and bridge.paste_and_enter(
+                self.reader.hwnd, lambda: not self._is_cancelled(request_id, started))
             trace.info("oyuna geri yaz: %s", "tamam" if returned else
                        "olmadı (" + (bridge.last_failure if on_time else "çeviri geç geldi") + ")")
             time.sleep(0.15)                             # oyun panoyu okusun
             set_clipboard(previous if previous is not None else line)
+        if not returned and self._is_cancelled(request_id, started):
+            return "cancelled"
         return "returned" if returned else "overlay"
 
     def _show(self, text, result, error, meta, outgoing, delivery):
@@ -1254,6 +1286,8 @@ class App:
             parts.append((tr("✔ gönderildi"), "note"))
         elif delivery == "returned":
             parts.append((tr("✔ oyuna yazıldı"), "note"))
+        elif delivery == "cancelled":
+            parts.append((tr("oyunda vazgeçildi (savaş ya da Esc); oyuna yazılmadı"), "note"))
         elif delivery == "clipboard":
             note = tr("✔ panoda — oyunda Enter, Ctrl+V, Enter")
             if len(result.encode("utf-8")) > CHAT_BYTE_LIMIT:

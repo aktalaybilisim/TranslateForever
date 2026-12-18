@@ -317,14 +317,15 @@ local On
 -- önbelleğinde tutmaz, yalnızca NPC ile konuşulurken gelir) görüldükleri anda özgün hâlleriyle
 -- TranslateForeverDB.questTexts[görev][rol] altına yazılır. Kayıt bilgisayarda kalır, hiçbir yere
 -- gönderilmez; tools/import_quest_captures.py onu veri setine aktarır. Karakterin adı metinden ayıklanır
--- ($N); sınıf ve ırk adı aktarma aracının "elle bakılmalı" uyarısı içindir.
+-- ($N); sınıf ve ırk adı aktarma aracının "elle bakılmalı" uyarısı içindir. Oyuncuya bir yararı yoktur ve
+-- kayıt hep büyür: yalnızca geliştirici "/tf collect" ile açtıysa (DB.questCapture) toplanır.
 local CAPTURE = { detail = { "title", "description", "objective" }, progress = { "title", "progress" },
                   complete = { "title", "reward" } }
 
 local function Capture(pageName)
     local roles = CAPTURE[pageName]
     local db = _G.TranslateForeverDB
-    if not roles or type(db) ~= "table" or not On() then return end
+    if not roles or type(db) ~= "table" or not db.questCapture or not On() then return end
     local id = tonumber(Call(GetQuestID))
     if not id or id == 0 then return end
     local pack = QuestPack()                             -- görev çevirisi açık: paket zaten yüklenecekti
@@ -851,7 +852,7 @@ local function FromLibrary(source)
     local translated, missing = Lookup(source, items, text)
     if not translated then return false end
     Apply(source, items, translated, key, missing > 0)
-    if missing > 0 and not asked[key] and not waiting and TF.BridgeAlive and TF.BridgeAlive()
+    if missing > 0 and not asked[key] and not waiting and TF.QuietAllowed and TF.QuietAllowed()
         and not (TF.ChatPending and TF.ChatPending()) then
         asked[key] = "auto"
         Request(source, items, text, key, true, translated, true)
@@ -910,6 +911,7 @@ Request = function(source, items, text, key, inPlace, have, quiet)
     local ok, reason, code = TF.Request("quest", T("[görev]"), sendText, function(result, why)
         local mine = waiting and waiting.key == key
         if mine then waiting = nil end
+        if quiet and (why == "combat" or why == "closed") then asked[key] = nil end   -- sayfa yeniden açılınca yine istenir
         local translated
         if result and result ~= "" then
             local failed = Failed(result)
@@ -940,7 +942,7 @@ Request = function(source, items, text, key, inPlace, have, quiet)
             Note(source, T("Çeviri gelmedi. Yeniden denemek için görev penceresindeki dil düğmesine tıklayın."), GREY)
         end
         UpdateButtons()
-    end)
+    end, quiet)
     if not ok then
         waiting = nil
         if quiet then
@@ -1041,7 +1043,10 @@ local function FollowSource(frame, name)
     if frame and frame.HookScript then
         frame:HookScript("OnHide", function()
             Restore(name)
-            if waiting and waiting.source == name then waiting = nil end
+            if waiting and waiting.source == name then
+                waiting = nil
+                TF.CancelQuiet()                          -- kimsenin istemediği çeviri klavyeyi tutmasın
+            end
             if panel and panel.source == frame then panel:Hide() end
             UpdateButtons()
         end)
@@ -1122,7 +1127,10 @@ events:SetScript("OnEvent", TF.Safe(function(_, event)
         page = PAGES[event]
         Capture(page)
         if panel and panel.source == QuestFrame then panel:Hide() end   -- yeni sayfa: eski not kapanır
-        if waiting and waiting.source == "dialog" then waiting = nil end
+        if waiting and waiting.source == "dialog" then
+            waiting = nil
+            TF.CancelQuiet()                                 -- eski sayfanın çevirisi klavyeyi tutmasın
+        end
         RefreshSoon()                                   -- oyun sayfanın metnini yazdıktan sonra
     elseif event == "QUEST_FINISHED" then
         Restore("dialog")

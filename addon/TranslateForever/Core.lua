@@ -49,14 +49,23 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
-local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
+local KIND_CANCEL = 10           -- "no" (her satırda bir): bu isteklerden vazgeçildi, çeviriyi oyuna yazma
+                                 -- (eski köprü bu türü de tanımaz ve yanıtı yine yazar)
+-- İstek numarasının sonundaki işaretler ("12CL"); her köprü numarayı yanıtta olduğu gibi geri yazar.
+-- "L": yanıtta iki dil de yazılsın, "[[TF:12CL:tr>ru]]". "C": eklenti isteği iptal edebilir; KIND_CANCEL'ı
+-- bilen köprü yanıtın sonuna ":c" koyar ("[[TF:12CL:tr>ru:c]]").
+local REQUEST_FLAGS = "CL"
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
 local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
+local TYPED_MARK = " [[TF>%d]]"         -- giden mesajın kanal önekine eklenir ("/p [[TF>7]]"): köprünün her sürümü satırı
+                                        -- "önek çeviri" diye yazdığından işaret çevirinin başında geri gelir
 local RETURN_WAIT = 6.5          -- geri dönüş en fazla bu kadar beklenir (sn); RETRY_AT'te yinelenen kareye
                                  -- köprünün yanıt süresi (3,3 sn) ve karenin görünme süresi kadar yer kalır
 local LONG_WAIT = 15             -- uzun metin (görev) çevirisi, parçalar gösterildikten sonra en fazla bu kadar beklenir
 local LONG_LIMIT = 2400          -- uzun istekte gönderilen en fazla bayt
+local QUIET_WAIT = 4             -- kullanıcının tıklamadığı istek klavyeyi bu kadar tutar (sn), sonra iptal edilir
+local ALIVE_FRESH = 120          -- köprü bu süre içinde yanıt verdiyse çalışıyor sayılır (sn)
 local TYPE_WAIT = 7              -- köprünün sohbete yazması en fazla bu kadar beklenir (sn)
 local RETRY_AT = 2.5             -- köprü bu sürede yanıt vermediyse giden mesajın ya da isteğin karesi bir kez daha gösterilir
 local OUT_HOLD = 0.6             -- giden mesajın karesi daha uzun görünür: köprünün kaçırma olasılığı azalır
@@ -249,8 +258,10 @@ local function Paint(owner, list, cells, cols, size)
     for i = total + 1, #list do list[i]:Hide() end
 end
 
+local showing                                    -- ekrandaki karenin sahibi (istek no) ya da nil
 local function ShowNext()
     local item = table.remove(queue, 1)
+    showing = item and item.owner
     if not item then
         bridge:Hide()
         return
@@ -266,14 +277,23 @@ bridge:SetScript("OnUpdate", function(_, elapsed)
     if remaining <= 0 then ShowNext() end
 end)
 
--- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
-local function SendToApp(kind, payload, hold)
+-- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır. owner: karenin ait
+-- olduğu isteğin numarası (iptal edilirse gösterilmemiş kareleri atılır).
+local function SendToApp(kind, payload, hold, owner)
     seq = seq % 255 + 1
-    queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD, owner = owner }
     if not bridge:IsShown() then
         Layout()
         ShowNext()
     end
+end
+
+-- İptal edilen isteğin sıradaki kareleri atılır; ekrandaki karesi de süresini doldurmadan kalkar.
+local function DropFrames(owner)
+    for i = #queue, 1, -1 do
+        if queue[i].owner == owner then table.remove(queue, i) end
+    end
+    if showing == owner then remaining = 0 end
 end
 
 -- Bir karenin en çok ne kadar ekranda kalacağı (istek bekleme süreleri için).
@@ -293,7 +313,7 @@ local function SendLong(id, payload)
         i = i + #piece
     end
     for n, piece in ipairs(parts) do
-        SendToApp(KIND_PART, id .. "\n" .. n .. "\n" .. #parts .. "\n" .. piece)
+        SendToApp(KIND_PART, id .. "\n" .. n .. "\n" .. #parts .. "\n" .. piece, nil, id)
     end
     return #parts
 end
@@ -322,6 +342,7 @@ local function Print(msg)
     if listeners.notify then Fire("notify", msg) else PrintChat(msg) end
 end
 TF.Print = Print
+TF.PrintChat = PrintChat
 
 -- Eklentinin kendi hataları oyunda görünmez; yakalanıp kaydedilir (TranslateForeverDB.errors) ve
 -- bildirimle gösterilir. fallback: hata olursa döndürülecek değer.
@@ -385,6 +406,7 @@ end
 TF.BridgeKnownDown = function() return BridgeKnownDown() end
 
 local aliveAt                     -- köprünün en son yanıt verdiği an; yanıt vermediği görülünce silinir
+local quietFailed = false         -- kendiliğinden gönderilen son istek yanıtsız kaldı
 
 local function BridgeDown()
     appDownAt = GetTime()
@@ -395,6 +417,7 @@ end
 local function BridgeUp()
     appDownAt = nil
     aliveAt = GetTime()
+    quietFailed = false
     Fire("bridge", true)
 end
 
@@ -420,6 +443,16 @@ TF.UseOffline = UseOffline
 -- yalnızca o zaman gönderilir: programı kullanmayan oyuncu boşuna bekletilmez, uyarı da görmez.
 function TF.BridgeAlive()
     return aliveAt ~= nil and not UseOffline()
+end
+
+-- Kendiliğinden istek gönderilebilir mi: biri yanıtsız kaldıysa, köprü yeniden yanıt verene kadar hayır.
+function TF.QuietAllowed()
+    return TF.BridgeAlive() and not quietFailed
+end
+
+-- Köprü az önce yanıt verdi: sohbete yazılamayan bir satır onun kapalı olduğunu göstermez.
+local function BridgeFresh()
+    return aliveAt ~= nil and GetTime() - aliveAt < ALIVE_FRESH
 end
 
 -- Benim dilimden oyun diline: çeviri ve kapsama (0-1); sözlükte hiçbir şey yoksa nil.
@@ -456,7 +489,7 @@ end
 
 local function PhraseToMine(text)
     local my = MyLanguage()
-    if not my then return nil end
+    if not my or TF.Offline.TooLong(text) then return nil end   -- uzun mesajda sözlük boşuna taranırdı (oyun takılır)
     local result, _, _, _, _, _, phrase = TF.Offline.Incoming(text, my)
     if result and phrase then return result end
     return nil
@@ -513,7 +546,7 @@ local function OutgoingShortcut(text)
     if not (TF.Offline and ProgramFollows()) then return nil end
     local known = MemoryGet("out", text)
     if known then return known end
-    if DB.offlineMy == DB.offlineGame then return nil end
+    if DB.offlineMy == DB.offlineGame or TF.Offline.TooLong(text) then return nil end
     local result, _, _, _, _, phrase = TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)   -- sözlükte yoksa nil
     if result and phrase then return result end
     return nil
@@ -549,11 +582,19 @@ end
 -- Bellekteki çeviriler kendi sözlüğüne eklenir (DB.userPhrases): masaüstü programı kapalıyken de
 -- çevrilir, Sözlük penceresinde görünür, bellek temizlense de kalır. Dil: giden mesajda kaynak benim
 -- dilim, çevirinin dili tahmin edilir (bulunamazsa sözlüğün oyun dili); gelen mesajda tersi.
--- Döner: yeni eklenen sayısı.
-function TF.AddMemoryToDictionary()
+-- Dil tahmini yavaştır (metin sözlüğün bütün dillerinde aranır): sözlükte olan kayıtlara hiç yapılmaz,
+-- ötekilerde oyun takılmasın diye karede en çok DETECT_STEP kez yapılır. Bitince done(yeni eklenen sayısı)
+-- çağrılır. Döner: iş hemen bittiyse true, sonraki karelerde sürecekse (ya da zaten sürüyorsa) false.
+local DETECT_STEP = 2
+local adding = false
+function TF.AddMemoryToDictionary(done)
+    if adding then return false end
     local Offline = TF.Offline
     local memory = DB and DB.memory
-    if not Offline or type(memory) ~= "table" or type(memory.entries) ~= "table" then return 0 end
+    if not Offline or type(memory) ~= "table" or type(memory.entries) ~= "table" then
+        if done then done(0) end
+        return true
+    end
     if type(DB.userPhrases) ~= "table" then DB.userPhrases = {} end
     local list, have = DB.userPhrases, {}
     for _, item in ipairs(list) do
@@ -561,35 +602,63 @@ function TF.AddMemoryToDictionary()
             if type(text) == "string" then have[lang .. ":" .. LowerAscii(text)] = true end
         end
     end
-    local game, added = DB.offlineGame, 0
-    for _, key in ipairs(memory.order or {}) do
+    local game, added, detected = DB.offlineGame, 0, 0
+    local function Detect(text)
+        detected = detected + 1
+        return Offline.Detect(text, game) or game
+    end
+    local function Known(source)                     -- gelen mesajın dili henüz bilinmez: hepsine bakılır
+        for _, lang in ipairs(Offline.LANGS) do
+            if have[lang .. ":" .. source] then return true end
+        end
+        return false
+    end
+    local function Add(key)
         local direction, langs, source = key:match("^(%a+):([^:]*):(.*)$")
         local mine, theirs = (langs or ""):match("^([^>]*)>?(.*)$")   -- "tr" ya da "tr>ru" (oyun dili biliniyordu)
         local result = memory.entries[key]
         if mine == "" then mine = DB.offlineMy end     -- köprünün dili bilinmiyordu: eklentinin "benim dilim"i
         local from, to
-        if not Offline.IS_LANG[mine] then             -- köprünün dili sözlükte yok: eklenmez
-            direction = nil
-        elseif direction == "out" then
-            from, to = mine, (theirs ~= "" and theirs) or Offline.Detect(result, game) or game
+        if not Offline.IS_LANG[mine] or type(result) ~= "string" then   -- köprünün dili sözlükte yok: eklenmez
+            return
+        elseif direction == "out" and not have[mine .. ":" .. source] then
+            from, to = mine, (theirs ~= "" and theirs) or Detect(result)
             if to == from then to = game end
-        elseif direction == "in" then
-            from, to = Offline.Detect(source, game) or game, mine
+        elseif direction == "in" and not Known(source) then
+            from, to = Detect(source), mine
             if from == to then from = game end
         end
         local usable = from and to and from ~= to and Offline.IS_LANG[from] and Offline.IS_LANG[to]
-            and type(result) == "string" and not (source .. result):find("[%%|]")
+            and not (source .. result):find("[%%|]")
         if usable and not have[from .. ":" .. source] then
             have[from .. ":" .. source] = true
             list[#list + 1] = { [from] = source, [to] = result }
             added = added + 1
         end
     end
-    if added > 0 then
-        Offline.SetUserPhrases(list)
-        Fire("settings")
-    end
-    return added
+    local keys, at = {}, 0                            -- iş sürerken bellek değişebilir: sıranın kopyasıyla çalışılır
+    for i, key in ipairs(memory.order or {}) do keys[i] = key end
+    local Step
+    Step = Safe(function()
+        adding = false                                -- bir hata işi yarıda keserse düğme yeniden çalışsın
+        detected = 0
+        while at < #keys and detected < DETECT_STEP do
+            at = at + 1
+            Add(keys[at])
+        end
+        if at < #keys then
+            adding = true
+            C_Timer.After(0, Step)
+            return
+        end
+        if added > 0 then
+            Offline.SetUserPhrases(list)
+            Fire("settings")
+        end
+        if done then done(added) end
+    end)
+    Step()
+    return not adding
 end
 
 function TF.UserPhraseCount()
@@ -726,25 +795,31 @@ local function ReleaseReceiver()
     receiver:Hide()
 end
 
--- why: yanıt gelmediyse nedeni; "nobridge" = köprü hiç yanıt vermedi (kullanıcıya zaten söylendi).
+local quietRequest                -- bekleyen kendiliğinden isteğin numarası
+
+-- why: yanıt gelmediyse nedeni; "nobridge" = köprü hiç yanıt vermedi (kullanıcıya zaten söylendi),
+-- iptal edildiyse TF.CancelNote'un bildiği nedenlerden biri.
 local function Resolve(id, result, why)
     local callback = pending[id]
     if not callback then return false end
     pending[id] = nil
+    if quietRequest == id then quietRequest = nil end
     pendingCount = pendingCount - 1
     ReleaseReceiver()
     if why then callback(result, why) else callback(result) end
     return true
 end
 
--- "[[TF:12]]çeviri", "[[TF:12:ru]]çeviri" ya da "[[TF:12L:tr>ru]]çeviri" biçimindeki yanıtı bekleyen isteğe
+-- "[[TF:12]]çeviri", "[[TF:12:ru]]çeviri" ya da "[[TF:12CL:tr>ru:c]]çeviri" biçimindeki yanıtı bekleyen isteğe
 -- teslim eder ("L": eklenti iki dili de istedi; yeni köprü "kendi dilim>oyun dili" yazar, eskisi yalnızca
--- kendi dilimi). Kendi dilim gelen mesajlardaki etikette görünür ([RU] gibi).
+-- kendi dilimi; sondaki "c": köprü iptal karesini biliyor). Kendi dilim gelen mesajlardaki etikette
+-- görünür ([RU] gibi).
 -- Artık beklenmeyen bir isteğin yanıtı (yinelenen kareyi eski bir köprü ikinci kez çevirdiyse) yok
 -- sayılır: yanıt olduğu için true döner, bekleyen başka istekler iptal edilmez.
 local function HandleReturn(text)
-    local id, lang, game, flag, result = text:match("%[%[TF:(%d+)L?:?([%a%-]*)>?([%a%-]*)(:?s?)%]%](.*)$")
+    local id, lang, game, flags, result = text:match("%[%[TF:(%d+)%u*:?([%a%-]*)>?([%a%-]*):?(%l*)%]%](.*)$")
     if not id then return false end
+    if DB then DB.appCancels = flags:find("c", 1, true) ~= nil end   -- saklanır: sonraki girişte ilk istekten önce bilinsin
     if lang ~= "" and DB then DB.bridgeMy = lang end
     if DB then ProgramLanguages(lang, game) end
     BridgeUp()
@@ -752,16 +827,54 @@ local function HandleReturn(text)
     return true
 end
 
-local function CancelAll()
-    for id in pairs(pending) do Resolve(id, nil) end
+-- Bekleyen isteklerden (ids) vazgeçer: klavye hemen oyuna döner ve köprüye haber verilir. Haber
+-- verilmezse köprü çeviriyi yine yazar; Ctrl+A, Ctrl+V ve Enter'ı alıcı kutusu yerine oyunun kendisi ya
+-- da oyuncunun o sırada yazdığı mesaj alır.
+local function Cancel(ids, why)
+    if #ids == 0 then return end
+    for _, id in ipairs(ids) do DropFrames(id) end
+    SendToApp(KIND_CANCEL, table.concat(ids, "\n"), OUT_HOLD)
+    for _, id in ipairs(ids) do Resolve(id, nil, why) end
+end
+
+local function CancelAll(why)
+    local ids = {}
+    for id in pairs(pending) do ids[#ids + 1] = id end
+    Cancel(ids, why)
+end
+
+-- Oyuncunun istemediği iptaller. İptali bilmeyen eski köprü (son yanıtında ":c" yoktu) yanıtı yine yazar:
+-- alıcı kutusu beklemezse onun Enter'ı sohbet kutusunu açar ve savaşın ortasında tuşlar, Esc'ye basılana
+-- kadar sohbete yazılırdı. Onunla beklemek daha kısa sürer. Henüz yanıt vermemiş köprü yeni sayılır.
+local function CancelUnasked(why)
+    if DB and DB.appCancels ~= false then CancelAll(why) end
+end
+
+-- Kendiliğinden istek, sayfası kapanınca iptal edilir (bunu da eski köprüde yapmaz).
+function TF.CancelQuiet()
+    if quietRequest and DB.appCancels then Cancel({ quietRequest }, "closed") end
+end
+
+-- İptal edilen isteğin kullanıcıya söylenecek açıklaması; yanıt başka bir nedenle gelmediyse nil.
+function TF.CancelNote(why)
+    if why == "escape" or why == "closed" or why == "slow" then return T("Çeviriden vazgeçildi.") end
+    local reason = (why == "combat" and T("savaştasınız")) or (why == "focus" and T("bir yazı kutusu açık"))
+    return reason and T("Çeviri masaüstü penceresinde (") .. reason .. ")." or nil
 end
 
 receiver:SetScript("OnEnterPressed", Safe(function(self)
     local text = self:GetText()
     self:SetText("")
-    if not HandleReturn(text) then CancelAll() end      -- kullanıcı Enter'a bastı: beklemeyi bırak
+    if not HandleReturn(text) then CancelAll("escape") end   -- kullanıcı Enter'a bastı: beklemeyi bırak
 end))
-receiver:SetScript("OnEscapePressed", CancelAll)
+receiver:SetScript("OnEscapePressed", function() CancelAll("escape") end)
+-- Odak başka bir yere geçtiyse (oyuncu bir yazı kutusuna tıkladı) yanıt alıcıya yazılamaz; köprü yazmaya
+-- kalkarsa Ctrl+A, Ctrl+V oyuncunun yazdığının yerine geçer. Bir sonraki karede bakılır: odak dönmüş olabilir.
+receiver:SetScript("OnEditFocusLost", function()
+    C_Timer.After(0, function()
+        if pendingCount > 0 and not receiver:HasFocus() then CancelUnasked("focus") end
+    end)
+end)
 receiver:SetScript("OnTextChanged", function(self, userInput)
     if not userInput then return end                    -- klavyeden yazılan tek harfler yutulur
     local text = self:GetText()
@@ -782,8 +895,9 @@ end
 -- Metni uygulamaya çevirtir; callback(çeviri) ya da zaman aşımında callback(nil) çağrılır.
 -- target: "my" (kendi dilim), "game" (oyun dili) ya da "quest" (görev metni: kendi dilime; satır
 -- sonları "<br>" olarak korunur, metin birkaç kareye bölünerek gönderilir). Kanal kullanılamıyorsa
--- false, neden ve (köprü az önce yanıt vermediyse) "down" döner.
-function TF.Request(target, meta, text, callback)
+-- false, neden ve (köprü az önce yanıt vermediyse) "down" döner. İstek beklerken klavye alıcı kutusundadır:
+-- savaş başlayınca iptal edilir (CancelUnasked). quiet: kullanıcı tıklamadı; klavye en çok QUIET_WAIT tutulur.
+function TF.Request(target, meta, text, callback, quiet)
     local ok, reason, code = CanReturn()
     if not ok then return false, reason, code end
     lastRequest = lastRequest % 9999 + 1
@@ -791,30 +905,35 @@ function TF.Request(target, meta, text, callback)
     pending[id] = callback
     pendingCount = pendingCount + 1
     local wait = RETURN_WAIT
-    local wid = id .. LANGS_FLAG                     -- yeni köprü yanıtta iki dili de yazar
+    local wid = id .. REQUEST_FLAGS
+    local short = quiet and DB.appCancels            -- iptali bilmeyen köprü geç yanıtı yine yazardı: ona süre tanınır
+    if quiet then quietRequest = id end
     if target == "quest" then
         local parts = SendLong(id, wid .. "\nquest\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, LONG_LIMIT))
-        wait = LONG_WAIT + parts * FrameTime()
+        wait = (short and QUIET_WAIT or LONG_WAIT) + parts * FrameTime()
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
         local wire = target == "my" and "my:lang" or target
         local rest = "\n" .. Utf8Cut(text, 255)
         meta = Utf8Cut(meta, 90)
-        SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
+        SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD, id)
         -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir:
         -- tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırmasın. Köprü çeviriyi yapıştırmaya
         -- başladıysa (alıcıda yazı var) ya da alıcı odağı kaybettiyse yinelenmez. İşaretli kareyi
         -- köprü, ilkini zaten aldıysa atlar.
         C_Timer.After(RETRY_AT, function()
             if pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
-            SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
+            SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD, id)
         end)
     end
     receiver:Show()
     receiver:SetText("")
     receiver:SetFocus()
     C_Timer.After(wait, function()
-        if pending[id] then
+        if pending[id] and short then                -- köprü kapanmış ya da yavaş olabilir: sessizce vazgeçilir
+            quietFailed = true
+            Cancel({ id }, "slow")
+        elseif pending[id] then
             -- Yanıt neden gelmedi? Alıcı kutusu odağı kaybettiyse ya da içinde yarım metin kaldıysa belli olur.
             local text = receiver:GetText()
             local focused = receiver:HasFocus()
@@ -1016,7 +1135,8 @@ local function OnLinkClicked(link, chatFrame)
             if why == "nobridge" then        -- köprü hiç yok (bu söylendi): sözlükle çevrilir
                 ShowOffline(m, chatFrame)
             else
-                Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
+                Print(TF.CancelNote(why)
+                    or T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
             end
             return
         end
@@ -1094,7 +1214,12 @@ local SLASH = {
 }
 
 local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
-local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen çeviriyle belleğe yazılır)
+local passSource        -- köprüye çevirmesi için gönderilen mesaj
+-- Kısa mesajın çevirisi numaralı işaretiyle (TYPED_MARK) geri gelir: hangi mesajın çevirisi olduğu kesindir
+-- ve belleğe yalnızca o yazılır. İşaretsiz gönderilen mesaj oyuncunun kendi mesajı ya da elle
+-- yapıştırdığı bir çeviri olabilir; ikisi ayırt edilemediğinden saklanmaz.
+local typedSource, lastTyped = {}, 0   -- no -> köprüye gönderilen mesaj; numaralar 1-99 arasında döner
+local passNo                           -- beklenen çevirinin numarası; nil: mesaj işaretsiz gönderildi
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
 local hintShown
@@ -1172,7 +1297,17 @@ end
 
 -- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
 -- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
-local function SendAuto(text, label, body, again)
+local function SendAuto(text, label, prefix, again)
+    local plain = Clean(text)
+    local head = Utf8Cut(prefix, 60)
+    passNo = nil
+    if #plain <= MEMORY_TEXT then                     -- uzun mesajda işaret, çevirinin 255 baytlık yerini daraltırdı
+        lastTyped = lastTyped % 99 + 1
+        passNo = lastTyped
+        typedSource[passNo] = text
+        head = head .. TYPED_MARK:format(passNo)
+    end
+    local body = head .. "\n" .. plain
     SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     local deadline = GetTime() + TYPE_WAIT
     passUntil, passSource = deadline, text
@@ -1185,12 +1320,12 @@ local function SendAuto(text, label, body, again)
     end)
     C_Timer.After(TYPE_WAIT, function()
         if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
-        passUntil = nil
+        passUntil, passNo = nil, nil
         if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor
             passTouched = nil
             local free = CloseEmptyChatBox()
             if again and free then                    -- köprü bir kez daha yazar
-                SendAuto(text, label, body, false)
+                SendAuto(text, label, prefix, false)
                 return
             end
             if free then
@@ -1199,6 +1334,16 @@ local function SendAuto(text, label, body, again)
             else                                      -- kutuda yeni bir yazı var: üstüne yazılmaz
                 Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve şu mesaj gitmedi: ") .. Escape(text))
             end
+            return
+        end
+        if BridgeFresh() then                         -- köprü çalışıyor ama satırı yazamadı: çeviri panoda kaldı
+            aliveAt = nil                             -- arada yanıt gelmeden yine olursa köprü kapanmıştır
+            if not CloseEmptyChatBox() then           -- kutuda yeni bir yazı var: üstüne yazılmaz
+                Print(T("Masaüstü programı sohbete yazamadı ve şu mesaj gitmedi: ") .. Escape(text))
+                return
+            end
+            TF.PutInChat(text)
+            Print(T("Masaüstü programı çeviriyi sohbete yazamadı: çeviri çok uzun, geç geldi ya da o sırada bir tuşa basılıydı. Mesajınız sohbet kutusuna geri kondu; çeviri masaüstü penceresinde ve panoda (Ctrl+A, Ctrl+V)."))
             return
         end
         BridgeDown()
@@ -1214,8 +1359,6 @@ local function OnPreSendText(_, box)
     if not (DB and box) then return end
     local text = box:GetText()
     if IsSecret(text) or type(text) ~= "string" or not text:find("%S") then return end
-    local chatType = box:GetChatType()
-    if IsSecret(chatType) then return end
 
     -- Alıcı kutusu için gelen yanıt yanlışlıkla sohbet kutusuna düştüyse asla sohbete gitmesin.
     local mark = text:find(RETURN_MARK, 1, true)
@@ -1231,10 +1374,32 @@ local function OnPreSendText(_, box)
 
     if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
         box:SetText(GameText(text:sub(#RAW_MARK + 1)))
-        passUntil, pasteBox = nil, nil
+        if not passNo then passUntil = nil end        -- numarası beklenen çeviri yine beklenir
+        pasteBox = nil
         BridgeUp()
         return
     end
+    local no, typed = text:match("^%s*%[%[TF>(%d+)%]%]%s*(.*)$")
+    if no then                                        -- köprünün yazdığı çeviri: hangi mesajın olduğu kesin
+        local final = GameText(typed)
+        box:SetText(final)                            -- önce işaret silinir: aşağıda bir hata olsa da sohbete gitmesin
+        no = tonumber(no)
+        local source = typedSource[no]
+        typedSource[no] = nil
+        if no == passNo then passUntil, passSource, passNo = nil, nil, nil end
+        pasteBox = nil
+        BridgeUp()
+        if source then
+            if source:find("|H", 1, true) then        -- düz ad olarak dönen bağlantılar
+                final = RestoreLinks(final, source)
+                box:SetText(final)
+            end
+            if final ~= source then MemoryPut("out", source, final) end
+        end
+        return
+    end
+    local chatType = box:GetChatType()
+    if IsSecret(chatType) then return end
     if passText and text == passText then             -- köprünün yazdığı hazır mesaj
         local onTime = GetTime() < passTextUntil
         passText = nil
@@ -1249,10 +1414,13 @@ local function OnPreSendText(_, box)
         pasteBox = nil
         return
     end
-    if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
-        local onTime = GetTime() < passUntil
+    if passUntil then
+        -- İşaretli çeviri beklenirken gelen bu mesajı köprü yazmadı: aşağıda her mesaj gibi işlenir. Bekleme
+        -- yine de biter: çeviriyi oyuncu elle yapıştırdıysa mesaj ikinci kez yazdırılmasın. (Köprünün
+        -- yazacağı satır numarasından tanınır.) İşaretsiz beklemede ilk mesaj çeviri sayılır.
+        local onTime = GetTime() < passUntil and not passNo
         local source = passSource
-        passUntil, passSource = nil, nil
+        passUntil, passSource, passNo = nil, nil, nil
         if onTime then
             BridgeUp()
             local final = GameText(text)
@@ -1260,8 +1428,7 @@ local function OnPreSendText(_, box)
                 final = RestoreLinks(final, source)
             end
             if final ~= text then box:SetText(final) end
-            if source and final ~= source then MemoryPut("out", source, final) end
-            return
+            return                                    -- saklanmaz: oyuncunun kendi mesajı da olabilir
         end
     end
 
@@ -1293,10 +1460,10 @@ local function OnPreSendText(_, box)
     box:SetText("")
     passSource = text
     if DB.autosend and prefix then
-        SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
+        SendAuto(text, label, prefix, true)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
-        passUntil = GetTime() + PASTE_WAIT
+        passUntil, passNo = GetTime() + PASTE_WAIT, nil
         if not hintShown then
             hintShown = true
             Print(T("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."))
@@ -1453,7 +1620,7 @@ end
 
 -- Masaüstü penceresi açılmak istendiğinde köprü çalışıyor mu? Yakın zamanda yanıt vermediyse kısa bir
 -- "[ping]" sorulur (köprü çevirmeden hemen yanıtlar). Yanıt yoksa programın kapalı olduğu söylenir.
-local ALIVE_FRESH, PING_GAP = 120, 30
+local PING_GAP = 30
 local pingAt
 
 local function AppNotRunning()
@@ -1466,7 +1633,7 @@ local function CheckAppRunning()
         return
     end
     local now = GetTime()
-    if (aliveAt and now - aliveAt < ALIVE_FRESH) or (pingAt and now - pingAt < PING_GAP) then return end
+    if BridgeFresh() or (pingAt and now - pingAt < PING_GAP) then return end
     pingAt = now
     TF.Request("my", "[ping]", "ok", function(result, why)       -- savaşta ya da yazarken sorulmaz
         if not result and why == "nobridge" then AppNotRunning() end
@@ -1620,6 +1787,16 @@ function TF.SendNow(text)
     C_Timer.After(TYPE_WAIT, function()               -- köprü yazmadıysa mesaj sohbet kutusuna konur
         if passText ~= text or passTextUntil ~= deadline then return end
         passText = nil
+        if BridgeFresh() then                         -- köprü çalışıyor ama satırı yazamadı
+            aliveAt = nil
+            if not CloseEmptyChatBox() then
+                Print(T("Masaüstü programı sohbete yazamadı ve şu mesaj gitmedi: ") .. Escape(text))
+                return
+            end
+            TF.PutInChat(text)
+            Print(T("Masaüstü programı mesajı sohbete yazamadı (o sırada bir tuşa basılı olabilir); mesaj sohbet kutusuna kondu, Enter ile gönderin."))
+            return
+        end
         BridgeDown()
         TF.PutInChat(text)
         BridgeNotice(typeIt)
@@ -1630,9 +1807,11 @@ end
 -- Uçtan uca dener: metin uygulamaya gider, çevirisi oyuna geri gelir.
 function TF.Test()
     appDownAt = nil
-    local sent = TF.Request("my", "[test]", "The connection works.", function(result)
+    local sent = TF.Request("my", "[test]", "The connection works.", function(result, why)
         if result then
             Print(T("|cff66dd66Bağlantı çalışıyor.|r Gelen çeviri: ") .. Escape(result))
+        elseif TF.CancelNote(why) then
+            Print(TF.CancelNote(why))
         else
             Print(T("|cffdd6666Köprü yanıt vermedi|r (") .. (TF.returnDiag or "?") .. T("). TranslateForever.exe çalışıyor mu?"))
         end
@@ -1667,7 +1846,7 @@ end
 
 function TF.SetSetting(key, value)
     DB[key] = value
-    if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
+    if key == "auto" or key == "autosend" then passUntil, passNo, passText, pasteBox = nil, nil, nil, nil end
     if key == "fixFont" then FixChatFonts() end
     Fire("settings")
 end
@@ -1735,6 +1914,10 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         Print(T("Çeviri servisinin ayarları masaüstünde açıldı (Alt+Tab): servis ve anahtar. Diller oyunda seçilir: /tf ayar."))
     elseif cmd == "kilit" or cmd == "lock" then
         Toggle("chatBarLocked", T("Sohbet düğmeleri kilidi"))
+    elseif cmd == "minimap" then
+        Toggle("minimap", T("Minimap düğmesi"))
+    elseif cmd == "collect" then                         -- geliştirici: yardımda yazmaz (Quest.lua, Capture)
+        Toggle("questCapture", T("Görev metni toplama (geliştirici için, tools/import_quest_captures.py)"))
     elseif cmd == "ayar" or cmd == "ayarlar" or cmd == "settings" or cmd == "options" then
         if TF.OpenOptions then TF.OpenOptions() end
     elseif cmd == "cark" or cmd == "çark" or cmd == "wheel" then
@@ -1756,7 +1939,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         end
     else
         PrintChat(T("Her mesajı çevir ") .. OnOff(DB.auto) .. T(" (kapalıyken Shift+Enter çevirir), tuş gönderimi ") .. OnOff(DB.autosend) .. T(", dil bağlantısı ") .. OnOff(DB.marker))
-        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf lang en|r English"))
+        PrintChat(T("|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf minimap|r minimap düğmesi  ·  |cffffffff/tf lang en|r English"))
     end
 end)
 
@@ -1766,6 +1949,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("UI_SCALE_CHANGED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:SetScript("OnEvent", Safe(function(self, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 ~= ADDON_NAME then return end
@@ -1786,6 +1970,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.chatBar == nil then DB.chatBar = true end
         if DB.chatBarLocked == nil then DB.chatBarLocked = true end
         if DB.fixFont == nil then DB.fixFont = true end
+        if DB.minimap == nil then DB.minimap = true end
         if DB.offlineAlways == nil then DB.offlineAlways = false end
         if DB.questAuto == nil then DB.questAuto = true end   -- görevler kendiliğinden çevrilir (ayarlardan kapatılır)
         if not TF.IsLanguage(DB.offlineMy) then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
@@ -1816,6 +2001,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             SendLanguages()                              -- program dilleri oyundan alır (seçildiyse)
         end)
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
+    elseif event == "PLAYER_REGEN_DISABLED" then         -- savaş: klavye alıcı kutusunda kalmasın
+        CancelUnasked("combat")
     else
         Layout()
     end

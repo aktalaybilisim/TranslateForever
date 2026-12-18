@@ -81,6 +81,7 @@ EN = {
     "[hazır mesaj]": "[ready message]",
     "Çeviri yapılamadı: ": "Translation failed: ",
     "✔ oyuna yazıldı": "✔ written into the game",
+    "oyunda vazgeçildi (savaş ya da Esc); oyuna yazılmadı": "cancelled in game (combat or Esc); not written into the game",
     "✔ panoda — oyunda Enter, Ctrl+V, Enter": "✔ on the clipboard — Enter, Ctrl+V, Enter in game",
     "  (uyarı: sohbet sınırı olan 255 karakterden uzun)": "  (warning: longer than the 255 character chat limit)",
     "Panoya kopyalanamadı; elle kopyalayın.": "Could not copy to the clipboard; copy it by hand.",
