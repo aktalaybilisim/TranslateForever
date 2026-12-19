@@ -472,12 +472,31 @@ end
 
 local function GsubSafe(s) return (s:gsub("%%", "%%%%")) end
 
--- Görev hedefi sayılarını ($1oa, $2oa, $3oa...) döndürür: önce oyunun görev hedefi API'si
--- (C_QuestLog.GetQuestObjectives, ya da Classic'te seçili görev uyuşuyorsa GetQuestLogLeaderBoard),
--- görev henüz alınmadıysa oyunun pencereye zaten doldurduğu özgün hedef metnindeki sayılar kullanılır.
-local function ObjectiveAmounts(questID, origText, template)
+-- Görev hedefi sayıları ($1oa, $2oa...: 1., 2. hedefin sayısı) paketlerde yoktur, yalnızca oyun bilir.
+-- Oyunun gösterdiği özgün metinde bu sayılar yazılıdır: metindeki sırayla döner. Çeviride zaten yazan sabit
+-- sayılar ("Hazine Malası 3000" gibi) atlanır. Kalan sayı adedi yer tutucu adedini tutmuyorsa hangisinin
+-- hangisi olduğu bilinemez: nil (yanlış sayı göstermektense oyunun hedef listesine bakılır).
+local function ShownAmounts(origText, template)
+    if type(origText) ~= "string" then return nil end
+    local rest, count = template:gsub("%$%d+oa", "")
+    local fixed, amounts = {}, {}
+    for num in rest:gmatch("%d+") do fixed[num] = (fixed[num] or 0) + 1 end
+    for num in origText:gmatch("%d+") do
+        if (fixed[num] or 0) > 0 then
+            fixed[num] = fixed[num] - 1
+        else
+            amounts[#amounts + 1] = num
+        end
+    end
+    return #amounts == count and amounts or nil
+end
+
+-- Aynı sayılar oyunun hedef listesinden, hedef numarasına göre: C_QuestLog.GetQuestObjectives, o yoksa ve
+-- günlükte seçili görev buysa GetQuestLogLeaderBoard ("Ad: 0/10").
+local function ObjectiveAmounts(questID)
     local amounts = {}
-    if questID and C_QuestLog and C_QuestLog.GetQuestObjectives then
+    if not questID then return amounts end
+    if C_QuestLog and C_QuestLog.GetQuestObjectives then
         local objs = Call(C_QuestLog.GetQuestObjectives, questID)
         if type(objs) == "table" then
             for i, obj in ipairs(objs) do
@@ -486,7 +505,7 @@ local function ObjectiveAmounts(questID, origText, template)
             end
         end
     end
-    if not amounts[1] and questID and GetQuestLogSelection and GetQuestLogTitle
+    if not next(amounts) and GetQuestLogSelection and GetQuestLogTitle
         and GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
         local sel = tonumber(Call(GetQuestLogSelection))
         if sel and sel > 0 then
@@ -500,20 +519,6 @@ local function ObjectiveAmounts(questID, origText, template)
                         if need and tonumber(need) and tonumber(need) > 0 then amounts[i] = need end
                     end
                 end
-            end
-        end
-    end
-    if type(origText) == "string" and origText ~= "" then
-        -- Çeviri şablonunun kendisinde zaten geçen sabit sayılar ("Hazine Malası 3000" gibi) atlanır.
-        local fixed = {}
-        if type(template) == "string" then
-            for num in template:gsub("%$%d+oa", ""):gmatch("%d+") do fixed[num] = true end
-        end
-        local idx = 0
-        for num in origText:gmatch("%d+") do
-            if not fixed[num] then
-                idx = idx + 1
-                if not amounts[idx] then amounts[idx] = num end
             end
         end
     end
@@ -546,9 +551,14 @@ local function ExpandTokens(value, questID, origText)
         return (word:gsub("^%s+", ""):gsub("%s+$", ""))   -- "$g efendim : hanımefendi;" boşluklu yazılmış olabilir
     end)
     if value:find("%$%d+oa") then
-        local amounts = ObjectiveAmounts(questID, origText, value)
+        -- Metindeki sayılar yazılış sırasıyla eşleşir, numarayla değil: 96992'de altı çevirinin hepsi "$2oa ... $1oa"
+        -- sırasında (özgün metin de öyle olmalı), 94292'nin açıklamasında yalnızca $2oa var. Bilinmeyen sayı
+        -- boşluğuyla birlikte atılır.
+        local shown, nth = ShownAmounts(origText, value), 0
+        local amounts = shown or ObjectiveAmounts(questID)
         value = value:gsub("%$(%d+)oa(%s*)", function(index, space)
-            local num = amounts[tonumber(index)]
+            nth = nth + 1
+            local num = amounts[shown and nth or tonumber(index)]
             if num then return num .. space end
             return ""
         end)

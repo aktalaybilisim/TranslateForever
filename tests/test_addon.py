@@ -3874,6 +3874,66 @@ def test_offline_quest_pack_expands_objective_amounts_and_unicode_tokens():
     assert "$" not in g.QuestProgressText.text and "Human" in g.QuestProgressText.text, g.QuestProgressText.text
 
 
+def test_offline_quest_amounts_come_from_the_text_the_game_shows():
+    """$1oa, $2oa: oyunun gösterdiği metindeki sayılar, yoksa hedef listesi; ikisi de yoksa yer tutucu silinir."""
+    lua, g = _quest_boot()
+    _load_quest_pack(lua, "TranslateForever_Quests_trTR")
+    lua.execute("""
+        function GetQuestText() return BODY end
+        function GetObjectiveText() return GOAL end
+    """)
+
+    def goal(quest_id, text, objectives=(), body="Body."):
+        g.QUEST_ID, g.GOAL, g.BODY = quest_id, text, body
+        g.OBJECTIVES = lua.table(*[lua.table(numRequired=n) for n in objectives])
+        lua.execute("C_QuestLog = { GetQuestObjectives = function() return OBJECTIVES end }; QuestInfo_Display()")
+        _fire(g, "QUEST_DETAIL")
+        g.RunTimers()
+        assert "$" not in g.QuestInfoObjectivesText.text, g.QuestInfoObjectivesText.text
+        return g.QuestInfoObjectivesText.text
+
+    motes = "Nuara Tremorhoof'a %sKararsiz Büyü Zerresi getir."
+    assert goal(98477, "Bring 10 Motes of Unstable Magic to Nuara Tremorhoof.") == motes % "10 "
+    assert goal(98477, "Bring Motes of Unstable Magic.", [10]) == motes % "10 ", "metinde sayı yok: hedef listesi"
+    assert goal(98477, "Bring Motes of Unstable Magic.") == motes % "", "sayı bilinmiyor: boşluğuyla birlikte silinir"
+    assert goal(98477, "Bring 10 of the 25 Motes.") == motes % "", "hangi sayı olduğu belirsiz: yanlışı gösterilmez"
+    assert goal(98477, "Bring 10 of the 25 Motes.", [10]) == motes % "10 "
+
+    assert goal(94981, "Bring 7 Thick Leather and 3 Iron Bars to Alphonse Dumas.") == (
+        "Alphonse Dumas'ya 7 Kalin Deri ve 3 Demir Külçesi getir.")
+    # pakette "$2oa ... $1oa" sırasında: sayılar yer değiştirmez
+    assert "4 Metal Destek ve 15 Çivi" in goal(96992, "Search for 4 Metal Braces and 15 Nails.", [15, 4])
+    assert "4 Metal Destek ve 15 Çivi" in goal(96992, "Search for Metal Braces and Nails.", [15, 4])
+    # aynı yer tutucu iki kez
+    assert "12 Twilight Ritüelcisi ve 12 Güç" in goal(95643, "Kill 12 Twilight Ritualists and 12 Empowered Brutes.")
+    # açıklamada yalnızca $2oa var
+    goal(94292, "Bring it.", body="<The note asks for 2 Comfortable Leather Hat.>")
+    assert "notta 2 Comfortable Leather Hat" in g.QuestInfoDescriptionText.text, g.QuestInfoDescriptionText.text
+
+
+def test_offline_quest_amounts_fall_back_to_the_classic_quest_log():
+    """C_QuestLog.GetQuestObjectives yoksa sayılar günlükteki "Ad: 0/10" satırlarından gelir."""
+    lua, g = _quest_boot()
+    _load_quest_pack(lua, "TranslateForever_Quests_trTR")
+    lua.execute("""
+        C_QuestLog = nil
+        QUEST_ID, LOG_ID = 94981, 94981
+        function GetQuestText() return "Body." end
+        function GetObjectiveText() return "Bring Thick Leather and Iron Bars." end
+        function GetQuestLogSelection() return 1 end
+        function GetQuestLogTitle() return "Key Materials", 50, nil, false, false, nil, 1, LOG_ID end
+        function GetNumQuestLeaderBoards() return 2 end
+        function GetQuestLogLeaderBoard(i) return i == 1 and "Thick Leather: 2/7" or "Iron Bar: 0/3", "item", false end
+        QuestInfo_Display()
+    """)
+    _fire(g, "QUEST_DETAIL")
+    g.RunTimers()
+    assert g.QuestInfoObjectivesText.text == "Alphonse Dumas'ya 7 Kalin Deri ve 3 Demir Külçesi getir."
+    lua.execute("LOG_ID = 1; QuestInfo_Display()")          # günlükte başka görev seçili: sayısı kullanılmaz
+    g.RunTimers()
+    assert g.QuestInfoObjectivesText.text == "Alphonse Dumas'ya Kalin Deri ve Demir Külçesi getir."
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
