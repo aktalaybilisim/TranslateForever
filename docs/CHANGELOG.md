@@ -2,6 +2,15 @@
 
 Notes for versions up to 1.7.2 are on the [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) page.
 
+## 1.8.1 (2026-12-19)
+
+- **Amounts in offline quest texts stand next to the right item.** The quest packs do not contain the amounts ("bring 10
+  ..."); the addon takes them from the game. Where a quest lists its amounts in an unusual order, two of them could be
+  swapped, and a description that names only the second amount could lose it. The amounts are now read from the text the
+  game shows, in the order they are written there.
+- If that text does not settle which amount is which, the game's objective list is used; an amount that is still unknown
+  is left out instead of guessed.
+
 ## 1.8.0 (2026-12-19)
 
 - **The minimap button can be hidden.** Shift + left-click on it hides it, and a chat line says how to bring it back:
