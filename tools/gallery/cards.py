@@ -92,6 +92,42 @@ for code in ("tr", "da", "sv", "hr", "ro", "pl"):
 # ---- cards -------------------------------------------------------------------------------------------------------
 C = {}
 
+# 00: Getting started — the addon alone and what the desktop program adds (first picture of the page)
+PARTS = [
+    ("1", "The addon", "From CurseForge. Works on its own.",
+     ["Quests in your language with a free quest pack", "Common chat phrases from the built-in dictionary",
+      "The ready-message wheel"]),
+    ("2", "The desktop program", "A free Windows installer from GitHub",
+     ["Every chat line, both ways, in 35 languages", "Live quest translation for every language",
+      "Google Translate or your own AI"]),
+]
+STEPS = [
+    ("1", "Run the setup and keep the program running while you play"),
+    ("2", "Windowed or Fullscreen (Windowed), top-left corner uncovered"),
+    ("3", "Type <span style=\"color:#ffd24a\">/tf test</span> in game: &ldquo;The connection works.&rdquo;"),
+]
+C["00_setup"] = page("bg_path", DARK, '''
+<div class=in>
+<h1>The addon and the desktop program</h1>
+<p class=s style="width:1700px">The CurseForge app installs the addon. For full chat translation, add the free desktop program.</p>
+</div>
+<div class=abs style="left:96px;top:330px;width:1728px;display:grid;grid-template-columns:repeat(2,844px);gap:40px">'''
+    + "".join(
+        '<div class=plate style="padding:30px 38px 34px;border-radius:8px">'
+        '<div class="row" style="gap:22px"><div class=h2 style="font-size:64px;line-height:1">%s</div>'
+        '<div><div class=h2>%s</div><div class="lab dim" style="margin-top:4px">%s</div></div></div>'
+        '<ul class=lab style="margin-top:22px;padding-left:36px;line-height:1.55">%s</ul></div>'
+        % (n, title, sub, "".join("<li>%s</li>" % x for x in items)) for n, title, sub, items in PARTS
+    ) + '''</div>
+<div class="abs plate" style="left:96px;top:704px;width:1728px;padding:26px 38px 32px;border-radius:8px">
+<div class=h2>Setting up the desktop program</div>
+<div style="margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px">'''
+    + "".join(
+        '<div class=row style="gap:16px;align-items:flex-start"><div class=h2 style="font-size:40px;line-height:1.1">%s</div>'
+        '<div class=lab style="font-size:28px">%s</div></div>' % st for st in STEPS
+    ) + '''</div></div>
+''')
+
 # 01: Hero
 C["01_hero"] = page("bg_beach", HERO, '''
 <img class="abs logo" src=%s style="left:60px;top:22px;width:580px">

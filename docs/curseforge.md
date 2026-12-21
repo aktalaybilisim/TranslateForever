@@ -14,6 +14,16 @@ Type in your own language and send it in the language of your group. Click any i
 
 No more alt-tabbing to a browser for every party message. No more guessing what a quest asks you to do. No more leaving a group because nobody shares a language.
 
+## Getting started: the addon and the desktop program
+
+![The addon and the desktop program](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/00_setup.jpg)
+
+The CurseForge app installs the addon. On its own it translates quests with a free quest pack and common chat phrases with its built-in dictionary, and sends your ready messages. **For full chat translation in 35 languages, add the free desktop program:**
+
+1. Install **TranslateForever** (and your free **TranslateQuest Forever** pack if you play in Turkish, Danish, Swedish, Croatian, Romanian or Polish).
+2. Download the Windows installer (`TranslateForever-setup-<version>.exe`) or the portable zip from the **[latest release on GitHub](https://github.com/aktalaybilisim/TranslateForever/releases/latest)**, run it, and keep the program running while you play.
+3. Play in **Windowed** or **Fullscreen (Windowed)** mode (keep the top-left corner uncovered), pick your languages on `/tf` **Settings**, and type `/tf test` in game — you should see *"The connection works"*.
+
 ## In short
 
 - **Two-way chat in 35 languages.** Click a line's language tag to read it; press **Shift+Enter** to translate and reply in the same channel.
@@ -108,11 +118,7 @@ Choose **My language** and **Game language** right on the **Settings** tab in ga
 
 One addon and one desktop program work on **WoW Forever (1.60.1)**, **WoW Classic Era (1.15.9)** and **Retail (12.1.7)**. Switch the interface between English and Turkish any time with `/tf lang en` or `/tf lang tr`.
 
-## Getting started
-
-1. Install **TranslateForever** (and your free **TranslateQuest Forever** pack if you play in Turkish, Danish, Swedish, Croatian, Romanian or Polish).
-2. For full 35-language chat and live quest translation, download the companion Windows installer (`TranslateForever-setup.exe`) or portable zip from **[GitHub](https://github.com/aktalaybilisim/TranslateForever)** and run it.
-3. Play in **Windowed** or **Fullscreen (Windowed)** mode (keep the top-left corner uncovered), pick your languages on `/tf` **Settings**, and type `/tf test` in game — you should see *"The connection works"*.
+## Commands
 
 | Command | Action |
 |---|---|
@@ -169,6 +175,14 @@ TranslateForever is free and open source (MIT). If it helps you, you can support
 Kendi dilinizde yazıp grubunuzun dilinde gönderin, gelen herhangi bir sohbet satırına tıklayıp kendi dilinizde okuyun. Görev penceresini açtığınızda başlık, hikâye ve hedef doğrudan parşömenin üzerinde kendi dilinizde görünsün. Oyun dışında da herhangi bir Windows programında metin seçip **Ctrl+Shift+Space** tuşlarına basarak anında çevirin.
 
 Artık her parti mesajı için tarayıcıya dönmek yok. Görevlerin ne istediğini tahmin etmeye çalışmak yok. Ortak dil bilmediğiniz için gruptan ayrılmak yok.
+
+### Başlarken: eklenti ve masaüstü programı
+
+CurseForge uygulaması eklentiyi kurar. Eklenti tek başına görevleri ücretsiz görev paketiyle, yaygın sohbet ifadelerini dahili sözlüğüyle çevirir ve hazır mesajlarınızı gönderir. **35 dilde tam sohbet çevirisi için ücretsiz masaüstü programını da kurun:**
+
+1. **TranslateForever** eklentisini kurun (Türkçe, Danca, İsveççe, Hırvatça, Rumence veya Lehçe oynuyorsanız ücretsiz **TranslateQuest Forever** görev paketini de ekleyin).
+2. **[GitHub'daki son sürümden](https://github.com/aktalaybilisim/TranslateForever/releases/latest)** Windows kurulumunu (`TranslateForever-setup-<sürüm>.exe`) veya taşınabilir zip'i indirip çalıştırın; oynarken program açık kalsın.
+3. Oyunu **Pencereli** veya **Tam Ekran (Pencereli)** kipte açın (sol üst köşe kapalı olmasın), `/tf` **Ayarlar** sekmesinden dillerinizi seçin ve oyunda `/tf test` yazın — *"Bağlantı çalışıyor"* mesajını görmelisiniz.
 
 ### Kısaca
 
@@ -242,11 +256,7 @@ WoW eklentileri tek başına internete erişemediği için tam çevirileri küç
 - **Dahili çevrimdışı sözlüklü (8 dil):** İngilizce, Türkçe, Almanca, Fransızca, İspanyolca, Portekizce, İtalyanca, Rusça.
 - **Masaüstü programıyla (27 dil daha):** Lehçe, Felemenkçe, İsveççe, Danca, Norveççe, Fince, Çekçe, Macarca, Rumence, Bulgarca, Yunanca, Ukraynaca, Sırpça, Hırvatça, Azerbaycanca, Kazakça, Arapça, Farsça, İbranice, Hintçe, Endonezce, Vietnamca, Tayca, Basitleştirilmiş Çince, Geleneksel Çince, Japonca, Korece.
 
-### Başlarken
-
-1. **TranslateForever** eklentisini kurun (Türkçe, Danca, İsveççe, Hırvatça, Rumence veya Lehçe oynuyorsanız ücretsiz **TranslateQuest Forever** görev paketini de ekleyin).
-2. 35 dilde tam sohbet ve canlı görev çevirisi için **[GitHub](https://github.com/aktalaybilisim/TranslateForever)** üzerinden Windows kurulumunu (`TranslateForever-setup.exe`) veya taşınabilir zip'i indirip çalıştırın.
-3. Oyunu **Pencereli** veya **Tam Ekran (Pencereli)** kipte açın (sol üst köşe kapalı olmasın), `/tf` **Ayarlar** sekmesinden dillerinizi seçin ve oyunda `/tf test` yazın — *"Bağlantı çalışıyor"* mesajını görmelisiniz.
+### Komutlar
 
 | Komut | İşlev |
 |---|---|
