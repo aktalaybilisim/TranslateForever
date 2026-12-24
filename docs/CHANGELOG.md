@@ -2,6 +2,14 @@
 
 Notes for versions up to 1.7.2 are on the [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) page.
 
+## 1.8.2 (2026-12-24)
+
+- **Whispers no longer stay on the clipboard.** Where the addon cannot write a `/w Name` command (whispers to Battle.net
+  friends, and whispers whose name the game hides from addons), the translation was only put on the clipboard and had to
+  be pasted with Ctrl+V. It is now typed and sent like any other message.
+- If you switch to another person or channel while such a translation is on its way, it is not sent; a chat line says so
+  and the translation stays on the clipboard.
+
 ## 1.8.1 (2026-12-19)
 
 - **Amounts in offline quest texts stand next to the right item.** The quest packs do not contain the amounts ("bring 10
