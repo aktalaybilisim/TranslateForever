@@ -3,7 +3,7 @@
     python tools/gallery/quest_cards.py              all six languages, five cards each
     python tools/gallery/quest_cards.py tr pl 02     only these languages, only these cards
 
-The look is gallery.py's; the pictures come from quest_art.py (src/quests). Every quest text on a card is read from the
+The look is the older one, gallery_old.py's; the pictures come from quest_art.py (src/quests). Every quest text on a card is read from the
 pack itself and drawn the way the game shows it: Turkish with the game font's letters, Croatian, Polish and Romanian in
 the fonts that come with TranslateForever. A headline in the pack's language with the English line under it, so one
 set serves both halves of a page (docs/curseforge-quests).
@@ -17,8 +17,8 @@ import numpy as np
 from PIL import Image
 
 sys.dont_write_bytecode = True
-import gallery
-from gallery import ALL, DARK, HERO, NOTE, ROOT, TOP, page
+import gallery_old as gallery
+from gallery_old import ALL, DARK, HERO, NOTE, ROOT, TOP, page
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from quest_pack_facts import PACKS, counts, number, percent, quests, total

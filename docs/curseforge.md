@@ -16,7 +16,7 @@ No more alt-tabbing to a browser for every party message. No more guessing what 
 
 ## Getting started: the addon and the desktop program
 
-![The addon and the desktop program](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/00_setup.jpg)
+![Two parts, both free](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/00_setup.jpg)
 
 The CurseForge app installs the addon. On its own it translates quests with a free quest pack and common chat phrases with its built-in dictionary, and sends your ready messages. **For full chat translation in 35 languages, add the free desktop program:**
 
@@ -35,15 +35,21 @@ The CurseForge app installs the addon. On its own it translates quests with a fr
 
 ## Click a line to read it, Shift+Enter to reply
 
-![Click a line to read it, Shift+Enter to reply](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/02_chat.jpg)
+![Click to read it](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/02_chat.gif)
 
 - **Incoming messages:** every chat line gets a clickable tag with your own language code (`[EN]`, `[TR]`, `[DE]`, `[RU]` and 31 more). Click it and the translation appears right in your chat window.
+
+![Write as you speak](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/11_reply.gif)
+
 - **Outgoing messages:** **Enter** sends what you typed as it is; **Shift+Enter** translates it and sends it to the same channel. Party, guild, trade, general and whispers all stay where they belong.
+
+![Three small icons](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/12_buttons.jpg)
+
 - **Three small icons beside your chat tabs:** toggle **Translate every message** (so plain **Enter** translates), open the **Desktop window**, or open **Ready messages**. Unlock and move them, or snap them back to your chat tabs.
 
 ## Read every quest right on the parchment
 
-![Read every quest right on the parchment](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/03_quests.jpg)
+![Quests on the parchment](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/03_quests.gif)
 
 - **Right inside the quest window:** a small blue language button appears on the NPC quest window and in your quest log or world map quest details. Click it (or type `/tf quest`) and the title, description, objective, greeting and turn-in text appear in your language right on the parchment.
 - **Automatic by default:** quests in your quest pack and quests you translated before open in your language without a click. Click the blue button to switch back to the original English text any time.
@@ -52,7 +58,7 @@ The CurseForge app installs the addon. On its own it translates quests with a fr
 
 ## Six free offline quest packs
 
-![Six free offline quest packs](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/04_quest_packs.jpg)
+![Six free quest packs](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/04_quest_packs.jpg)
 
 Install the free quest pack for your language next to TranslateForever — no desktop program needed for quests (the CurseForge app installs TranslateForever alongside it). Each pack loads only when your language matches and you open a quest, so it uses nothing otherwise.
 
@@ -68,15 +74,17 @@ Install the free quest pack for your language next to TranslateForever — no de
 
 The packs are made for WoW Forever quests and also load on Classic Era (not used on Retail). For Turkish, the game's own parchment font is kept and missing letters (`ş, ğ, ı, İ`) appear as `s, g, i, I` (`ç, ö, ü` stay). Languages with many letters the game fonts lack (Polish, Czech, Hungarian, Croatian, Romanian) use open-licensed Alegreya and Metamorphous fonts so every letter reads cleanly.
 
+![Every letter in its place](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/13_letters.jpg)
+
 ## Say it in one flick with the message wheel
 
-![Say it in one flick with the message wheel](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/05_wheel.jpg)
+![Say it in one flick](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/05_wheel.gif)
 
 Bind one key, hold it, flick your mouse toward a ready message and let go — **Hello**, **Ready**, **One sec**, **Wait for mana**, **Summon please**, **Thanks**, **Sorry**, **GG** or your own phrases. Up to eight messages sit on the game's own radial wheel, and you can edit every icon, label and translated text in **Options > AddOns > TranslateForever**.
 
 ## Built-in dictionary for offline chat
 
-![Built-in dictionary for offline chat](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/06_offline.jpg)
+![Works offline too](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/06_offline.jpg)
 
 - **Works without the desktop program:** a built-in game dictionary covers eight languages (**English, Turkish, German, French, Spanish, Italian, Portuguese and Russian**) with greetings, group and LFG phrases, roles, classes, cities, dungeons and abbreviations (`inv`, `lf2m`, `sm`, `zg`).
 - **Instant answers, fewer service calls:** even while the desktop program is running, short sentences the dictionary fully knows and short messages you translated before answer at once from your account-wide translation memory without calling Google or your AI service again.
@@ -84,7 +92,7 @@ Bind one key, hold it, flick your mouse toward a ready message and let go — **
 
 ## Translate anywhere in Windows
 
-![Translate anywhere in Windows](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/07_windows.jpg)
+![Outside the game too](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/07_windows.gif)
 
 While the desktop program is running (even hidden in the background), select text in any Windows program — a browser, Discord, WhatsApp Web, a forum or an e-mail — and press **Ctrl+Shift+Space**. The translation opens right beside your cursor in 35 languages.
 
@@ -94,7 +102,7 @@ While the desktop program is running (even hidden in the background), select tex
 
 ## Google Translate or your own AI
 
-![Google Translate or your own AI](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/08_bridge.jpg)
+![Google or your own AI](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/08_bridge.jpg)
 
 WoW addons cannot reach the internet on their own, so full translations are handled by a small open-source Windows companion program: **[TranslateForever on GitHub](https://github.com/aktalaybilisim/TranslateForever)** (installer or portable zip).
 
@@ -105,7 +113,7 @@ WoW addons cannot reach the internet on their own, so full translations are hand
 
 ## 35 languages, chosen right inside the game
 
-![35 languages, chosen right inside the game](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/09_languages.jpg)
+![35 languages](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/09_languages.jpg)
 
 Choose **My language** and **Game language** right on the **Settings** tab in game (or with `/tf offline`) and the desktop program follows automatically. All 35 languages are available:
 
@@ -114,7 +122,7 @@ Choose **My language** and **Game language** right on the **Settings** tab in ga
 
 ## Set up once, across all three clients
 
-![Set up once, across all three clients](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/10_settings.jpg)
+![Set it up once](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/10_settings.jpg)
 
 One addon and one desktop program work on **WoW Forever (1.60.1)**, **WoW Classic Era (1.15.9)** and **Retail (12.1.7)**. Switch the interface between English and Turkish any time with `/tf lang en` or `/tf lang tr`.
 
@@ -163,6 +171,8 @@ Yes. It runs cleanly alongside **Portal Forever**, **Docks Forever**, **Navigato
 Report issues or grab the companion Windows program on **[GitHub](https://github.com/aktalaybilisim/TranslateForever)**, or leave a comment here on CurseForge.
 
 Offline quest pack translations combine MIT-licensed texts from **Forever Rosetta Stone** (Raphaël / rphlmr), **Världen av Krigskraft** (Swedish, MIT), and **PlusWorks Studio** (1,122 Turkish quests, MIT). Open-licensed **Alegreya** and **Metamorphous** fonts are bundled under the SIL Open Font License (OFL).
+
+Pictures marked "Drawn illustration" are drawn with the game's own art; the names in their chat lines are invented.
 
 TranslateForever is free and open source (MIT). If it helps you, you can support its development on **[Buy Me a Coffee](https://buymeacoffee.com/plusworks)**.
 

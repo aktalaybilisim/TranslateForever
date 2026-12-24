@@ -1,252 +1,362 @@
-"""TranslateForever's picture cards (CurseForge page and gallery). See gallery.py and store-page.md.
+"""TranslateForever's picture cards (CurseForge page and gallery): 1120x560, five of them moving. See gallery.py.
 
-Every game picture is a crop of a real screenshot; src/ keeps the crops so cards can be rendered again later.
-No character name or version number may be in any card.
+Windows are crops of the user's own screenshots; src/ keeps them. What a screenshot cannot show (a chat line being
+clicked, the wheel turning) is drawn with the game's own pictures and fonts (game_art.py) and the addon's icons, in the
+colours and measures of Core.lua, UI.lua and app/theme.py, and the card says so. All names in the chat lines are invented.
+The quest pack pages have cards of their own: quest_cards.py, still in the older look (gallery_old.py).
 """
+import html
+import json
+import math
 import os
 import sys
 
 sys.dont_write_bytecode = True
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
-from gallery import ALL, DARK, HERO, LEFT, ROOT, SRC, TOP, page, render, scene
+import game_art
+from gallery import NOTE, ROOT, SHOTS, SRC, Film, card, mouse, part, path, render, scene
 
-LOGO = "../../../docs/logo/translateforever-logo-800.png"  # seen from src/
-PACK_DIR = os.path.join(ROOT, "docs", "logo", "quests")
-UP = r"C:\Users\Sabri AKTALAY\.gemini\antigravity\brain\90be10ea-4bce-43b3-beaa-9e35f4325b67\.user_uploaded"
-DOCS_SHOTS = os.path.join(ROOT, "docs", "screenshots")
+ICONS = os.path.join(ROOT, "addon", "TranslateForever", "Icons")
 
-# ---- backgrounds (clean 16:9 pieces of the world, no UI or names) ------------------------------------------------
+
+def once(name, make):
+    """src/<name>.png, made only when it is not there yet"""
+    to = os.path.join(SRC, name + ".png")
+    if not os.path.exists(to):
+        make().save(to)
+
+
+# ---- pictures ------------------------------------------------------------------------------------------------------
+# These older crops are only in src/ by now, their screenshots are gone: bridge_main, dict_clean, langs_menu, opt_chat
 scene("121526_134310", (480, 60, 1560, 667), "bg_forest")
 scene("120826_195319", (90, 40, 1180, 653), "bg_beach")
 scene("120626_120453", (300, 60, 1480, 723), "bg_path")
-scene("121526_123848", (300, 170, 1250, 704), "bg_dune")
 scene("120626_121953", (440, 40, 1250, 496), "bg_camp")
 
 
-def save_crop(src_path, box, name, blur_boxes=None, size=None, mask_boxes=None):
-    """Crop from an image into src/<name>.png, optionally blurring player names or masking version numbers."""
-    to = os.path.join(SRC, name + ".png")
-    if not os.path.exists(src_path):
-        if os.path.exists(to):
-            return
-        sys.exit("no screenshot for %s: %s" % (name, src_path))
-    im = Image.open(src_path).convert("RGB")
-    if blur_boxes:
-        for bx in blur_boxes:
-            region = im.crop(bx).filter(ImageFilter.GaussianBlur(9))
-            im.paste(region, bx[:2])
-    if mask_boxes:
-        d = ImageDraw.Draw(im)
-        for mx, color in mask_boxes:
-            d.rectangle(mx, fill=color)
-    if box:
-        im = im.crop(box)
-    if size:
-        im = im.resize(size, Image.LANCZOS)
-    os.makedirs(SRC, exist_ok=True)
-    im.save(to)
+def world(stamp, y, name):
+    """A scene with the character at CX in the card, as on the other addons' cards"""
+    to = os.path.join(SRC, name + ".jpg")
+    if os.path.exists(SHOTS % stamp) and not os.path.exists(to):
+        Image.open(SHOTS % stamp).convert("RGB").crop((688, y, 1193, y + 370)).resize((1515, 1110), Image.LANCZOS).save(to, quality=90, optimize=True)
 
 
-def save_circle(src_path, cx, cy, r, name):
-    """Cut a clean circular RGBA wheel out of a screenshot."""
-    to = os.path.join(SRC, name + ".png")
-    if not os.path.exists(src_path):
-        if os.path.exists(to):
-            return
-        sys.exit("no screenshot for %s: %s" % (name, src_path))
-    im = Image.open(src_path).convert("RGBA").crop((cx - r, cy - r, cx + r, cy + r))
-    mask = Image.new("L", (r * 2, r * 2), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, r * 2 - 1, r * 2 - 1), fill=255)
-    im.putalpha(mask)
-    os.makedirs(SRC, exist_ok=True)
-    im.save(to)
+CX = 770
+world("122326_222812", 345, "barrens")
 
 
-# ---- crops (kept in src/ so the repo stays self-contained) -------------------------------------------------------
-save_crop(
-    os.path.join(UP, "media_1797354982209_33e67df9.jpg"),
-    (34, 34, 434, 354),
-    "chat_clean",
-    blur_boxes=[(216, 130, 326, 150), (269, 170, 369, 192), (217, 250, 299, 272)],
-)
-save_circle(os.path.join(UP, "media_1797355005515_5cce2335.jpg"), 402, 304, 265, "wheel_circle")
-save_crop(os.path.join(UP, "media_1797355049390_7fef1459.jpg"), (48, 86, 540, 485), "dict_clean")
-save_crop(os.path.join(DOCS_SHOTS, "12-quest-before-after.png"), None, "quest_before_after")
-save_crop(os.path.join(DOCS_SHOTS, "08-everyday-translation-en.png"), None, "everyday_win")
-save_crop(
-    os.path.join(UP, "media_1797355778857_4c4c361c.png"),
-    (6, 6, 436, 248),
-    "bridge_main",
-    mask_boxes=[((149, 10, 190, 40), Image.open(os.path.join(UP, "media_1797355778857_4c4c361c.png")).convert("RGB").getpixel((148, 14)))],
-)
-save_crop(os.path.join(UP, "media_1797355914102_c4f43acb.jpg"), (463, 458, 985, 740), "langs_menu")
-save_crop(os.path.join(UP, "media_1797355164457_20736d28.jpg"), (254, 152, 932, 610), "opt_chat")
-save_crop(os.path.join(UP, "media_1797355104199_8ac590a2.jpg"), (254, 152, 932, 610), "opt_quests")
-save_crop(os.path.join(UP, "media_1797355153079_c404fabe.jpg"), (254, 152, 932, 540), "opt_replies")
-
-for code in ("tr", "da", "sv", "hr", "ro", "pl"):
-    save_crop(os.path.join(PACK_DIR, "translatequest-forever-%s.png" % code), None, "pack_" + code, size=(200, 200))
+def bridge():
+    """The desktop program's window without two lines of its log (one of them in Turkish)"""
+    im = Image.open(os.path.join(SRC, "bridge_main.png")).convert("RGB")
+    out, y = Image.new("RGB", (im.width, im.height - 42)), 0
+    for a, b in ((0, 40), (48, 113), (147, im.height)):
+        out.paste(im.crop((0, a, im.width, b)), (0, y))
+        y += b - a
+    return out
 
 
-# ---- cards -------------------------------------------------------------------------------------------------------
+def languages():
+    """The list of languages without what shines through its dark ground"""
+    im = Image.open(os.path.join(SRC, "langs_menu.png")).convert("RGB")
+    light = im.convert("L").point(lambda v: max(0, min(255, (v - 36) * 5)))
+    return Image.composite(im, Image.new("RGB", im.size, (12, 11, 12)), light)
+
+
+once("bridge_card", bridge)
+once("langs_card", languages)
+once("opt_card", lambda: Image.open(os.path.join(SRC, "opt_chat.png")).convert("RGB").crop((16, 4, 678, 454)))
+once("dict_card", lambda: Image.open(os.path.join(SRC, "dict_clean.png")).convert("RGB").crop((0, 0, 492, 382)))
+for n in ("translate", "desktop", "quick"):
+    once("tf_" + n, lambda: Image.open(os.path.join(ICONS, n + ".tga")).convert("RGBA").resize((192, 192), Image.LANCZOS))
+
+CASC = ATLAS = None
+
+
+def game():
+    global CASC, ATLAS
+    if not CASC:
+        CASC = game_art.Casc("wowf")
+        ATLAS = game_art.atlases(CASC)
+    return CASC
+
+
+def atlas(name):
+    c = game()
+    f, *box = ATLAS[name]
+    return game_art.picture(c.get(f)).crop(box)
+
+
+def bubble():
+    """The game's chat bubble, its nine pieces as one picture for border-image"""
+    out = Image.new("RGBA", (96, 96))
+    for piece, at in (("chatbubble-nineslice-cornertopleft", (0, 0)), ("_chatbubble-nineslice-edgetop", (32, 0)), ("chatbubble-nineslice-cornertopright", (64, 0)),
+                      ("!chatbubble-nineslice-edgeleft", (0, 32)), ("chatbubble-nineslice-center", (32, 32)), ("!chatbubble-nineslice-edgeright", (64, 32)),
+                      ("chatbubble-nineslice-cornerbottomleft", (0, 64)), ("_chatbubble-nineslice-edgebottom", (32, 64)), ("chatbubble-nineslice-cornerbottomright", (64, 64))):
+        out.paste(atlas(piece), at)
+    return out
+
+
+def edit_box():
+    """The frame of the game's chat edit box, its three pieces side by side"""
+    out = Image.new("RGBA", (96, 32))
+    for k, n in enumerate(("Left2", "Mid2", "Right2")):
+        out.paste(game_art.picture(game().get("Interface\\ChatFrame\\UI-ChatInputBorder-%s.blp" % n)), (32 * k, 0))
+    return out
+
+
+once("ui_bubble", bubble)
+once("ui_tail", lambda: atlas("chatbubble-tail"))
+once("ui_edit", edit_box)
+once("ui_key", lambda: atlas("housing-hotkey-icon-key-9slice"))
+once("wheel_bg", lambda: atlas("gamepad-radial-menu-wheelbg"))
+once("wheel_on", lambda: atlas("gamepad-radial-menu-selected"))
+once("wheel_ring", lambda: atlas("talents-node-circle-gray"))
+once("wheel_ring_on", lambda: atlas("talents-node-circle-yellow"))
+once("wheel_x", lambda: atlas("radial_wheel_icon_close-2x"))
+# The eight ready messages every player starts with (Core.lua): label, text, icon
+REPLIES = [("Hello", "Hello!", "Spell_Holy_WordFortitude"), ("Ready", "Ready!", "Ability_Warrior_BattleShout"), ("One sec", "One sec, brb", "INV_Misc_PocketWatch_01"),
+           ("Wait for mana", "Wait for mana please", "INV_Drink_07"), ("Summon please", "Summon please", "Spell_Shadow_Twilight"), ("Thanks", "Thanks!", "INV_Misc_Gift_01"),
+           ("Sorry", "My bad, sorry", "Ability_Rogue_FeignDeath"), ("GG", "Thanks, GG!", "Spell_Holy_GreaterBlessingofKings")]
+for n, (_, _, icon) in enumerate(REPLIES):
+    once("reply%d" % n, lambda: game_art.picture(game().get("Interface\\Icons\\%s.blp" % icon)).convert("RGB").crop((5, 5, 59, 59)))
+
+
+# ---- parts ---------------------------------------------------------------------------------------------------------
+STYLE = """<style>
+@font-face{font-family:Alegreya;src:url(../../../addon/TranslateForever/Fonts/Alegreya.ttf);font-weight:400 900}
+@font-face{font-family:Metamorphous;src:url(../../../addon/TranslateForever/Fonts/Metamorphous-Regular.ttf)}
+.chat{position:absolute;background:linear-gradient(90deg,#000b,#0009);padding:12px 16px;font-size:26px;line-height:1.22;text-shadow:2px 2px 0 #000;color:#fff}
+.chat p{padding-left:22px;text-indent:-22px;margin-bottom:5px}
+.party{color:#aaaaff}.say{color:#fff}.by{color:#ffd100}.tag{color:#5fb4d6}
+.edit{position:absolute;height:52px;border:solid #0000;border-width:0 24px;border-image:url(ui_edit.png) 0 32 fill stretch;font-size:26px;line-height:52px;white-space:nowrap;text-shadow:2px 2px 0 #000}
+.bub{position:absolute;transform:translate(-50%,-100%);border:26px solid #0000;border-image:url(ui_bubble.png) 32 fill stretch;font-size:30px;line-height:1.2;color:#fff;white-space:nowrap;text-shadow:1px 1px 0 #000}
+.bub b{font-weight:400;display:block;margin:-6px 2px}
+.bub img{position:absolute;left:50%;bottom:-57px;width:44px;height:44px;margin-left:-22px}
+.key{display:inline-block;border:10px solid #0000;border-image:url(ui_key.png) 12 fill stretch;font-size:24px;line-height:1.1;padding:2px 9px;margin:0 3px;color:#fff;text-shadow:1px 1px 0 #000}
+.key.down{filter:brightness(1.7) sepia(.6) saturate(2);transform:translateY(2px)}
+.sheet{border:19px solid #0000;border-image:url(quests/sheet.png) 48 fill stretch;filter:drop-shadow(0 8px 14px #000b);color:#2a1a0c;font:500 22px/1.18 Alegreya,serif}
+.sheet h3{font:400 25px/1.12 Metamorphous,serif;color:#140b04;margin-bottom:9px}
+.app{background:#0e0c0a;border:1px solid #7a6a45;color:#f1e7d0;font-family:'Segoe UI',sans-serif;box-shadow:0 0 0 2px #0008}
+.app .bar{display:flex;justify-content:space-between;align-items:center;background:#1d1712;color:#ffd100;font:bold 19px Georgia,serif;padding:5px 6px 5px 14px}
+.app .bar i{font:bold 17px 'Segoe UI';background:#7a1010;padding:3px 13px}
+.app .btn{display:inline-block;border:1px solid #7a6a45;background:#1d1712;color:#ffd100;font:bold 18px 'Segoe UI';padding:6px 22px;margin-left:8px}
+.app .btn.go{background:#7a1010}.app .btn.on{background:#b32a2a}
+</style>"""
+
+
+def img(name, x, y, w, h, style=""):
+    return '<img class=abs src=%s.png style="left:%.1fpx;top:%.1fpx;width:%.1fpx;height:%.1fpx;%s">' % (name, x, y, w, h, style)
+
+
+def line(by, text, tag="", kind="party", glow=False):
+    """A chat line as the game writes it, with the addon's language tag behind it"""
+    who = "%s says: " % by if kind == "say" else "[Party] [%s]: " % by
+    if tag:
+        tag = ' <span class=tag%s>[%s]</span>' % (' style="color:#fff"' if glow else "", tag)
+    return "<p class=%s>%s%s%s</p>" % (kind, who, text, tag)
+
+
+def answer(by, text, alpha=1.0):
+    """The translation as ShowResult in Core.lua writes it"""
+    return '<p style="opacity:%.2f"><span class=tag>[EN]</span> <span class=by>%s:</span> %s</p>' % (alpha, by, text)
+
+
+def three(x, y, z=40, lit=False):
+    """The three icons beside the chat tabs"""
+    return "".join(img("tf_" + n, x + k * (z + 10), y, z, z, "" if lit or n != "translate" else "filter:brightness(.8)") for k, n in enumerate(("translate", "desktop", "quick")))
+
+
+def says(text, x, y, alpha=1.0):
+    return '<div class=bub style="left:%dpx;top:%dpx;opacity:%.2f"><b>%s</b><img src=ui_tail.png></div>' % (x, y, alpha, text) if alpha > 0 else ""
+
+
+def keys(names, down=False):
+    return "+".join("<span class='key%s'>%s</span>" % (" down" if down else "", k) for k in names)
+
+
+def fades(t, a, b, end):
+    """Comes at a, starts to go at b, is gone at end"""
+    return part(t, a, a + .25) * (1 - part(t, b, end))
+
+
+def quest(name, x, y, w, h, style=""):
+    """A quest page of the real before-and-after screenshot, down to height h"""
+    return '<div class="abs shot" style="left:%dpx;top:%dpx;width:%dpx;height:%dpx;background:url(quests/%s.png) 0 0/%dpx auto padding-box no-repeat;%s"></div>' % (x, y, w, h, name, w - 32, style)
+
+
 C = {}
 
-# 00: Getting started — the addon alone and what the desktop program adds (first picture of the page)
-PARTS = [
-    ("1", "The addon", "From CurseForge. Works on its own.",
-     ["Quests in your language with a free quest pack", "Common chat phrases from the built-in dictionary",
-      "The ready-message wheel"]),
-    ("2", "The desktop program", "A free Windows installer from GitHub",
-     ["Every chat line, both ways, in 35 languages", "Live quest translation for every language",
-      "Google Translate or your own AI"]),
-]
-STEPS = [
-    ("1", "Run the setup and keep the program running while you play"),
-    ("2", "Windowed or Fullscreen (Windowed), top-left corner uncovered"),
-    ("3", "Type <span style=\"color:#ffd24a\">/tf test</span> in game: &ldquo;The connection works.&rdquo;"),
-]
-C["00_setup"] = page("bg_path", DARK, '''
-<div class=in>
-<h1>The addon and the desktop program</h1>
-<p class=s style="width:1700px">The CurseForge app installs the addon. For full chat translation, add the free desktop program.</p>
-</div>
-<div class=abs style="left:96px;top:330px;width:1728px;display:grid;grid-template-columns:repeat(2,844px);gap:40px">'''
-    + "".join(
-        '<div class=plate style="padding:30px 38px 34px;border-radius:8px">'
-        '<div class="row" style="gap:22px"><div class=h2 style="font-size:64px;line-height:1">%s</div>'
-        '<div><div class=h2>%s</div><div class="lab dim" style="margin-top:4px">%s</div></div></div>'
-        '<ul class=lab style="margin-top:22px;padding-left:36px;line-height:1.55">%s</ul></div>'
-        % (n, title, sub, "".join("<li>%s</li>" % x for x in items)) for n, title, sub, items in PARTS
-    ) + '''</div>
-<div class="abs plate" style="left:96px;top:704px;width:1728px;padding:26px 38px 32px;border-radius:8px">
-<div class=h2>Setting up the desktop program</div>
-<div style="margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px">'''
-    + "".join(
-        '<div class=row style="gap:16px;align-items:flex-start"><div class=h2 style="font-size:40px;line-height:1.1">%s</div>'
-        '<div class=lab style="font-size:28px">%s</div></div>' % st for st in STEPS
-    ) + '''</div></div>
-''')
+# ---- cards -------------------------------------------------------------------------------------------------------
+LOGO = '<img src=../../../docs/logo/translateforever-logo-800.png style="display:block;width:300px;height:300px;margin:-40px 0 -6px 14px;mix-blend-mode:screen;mask-image:linear-gradient(90deg,#0000 2%,#000 14%,#000 86%,#0000 98%),linear-gradient(#0000 2%,#000 10%,#000 93%,#0000);mask-composite:intersect">'
+C["01_hero"] = card("Chat and quests<br>in your language", "35 languages. In the game, right where you read.", scene="bg_beach.jpg", light=.8, note=NOTE,
+    art=STYLE + quest("page_en_tr", 470, 36, 370, 270) + quest("page_tr", 680, 76, 370, 262)
+    + '<div class=chat style="left:470px;top:352px;width:580px;height:150px;font-size:25px;background:#000c">' + line("Marwen", "Wartet kurz, ich brauche Mana", "EN")
+    + answer("Marwen", "Wait a moment, I need mana") + line("Tilda", "&iquest;Alguien tiene agua?", "EN") + answer("Tilda", "Does anyone have water?") + "</div>",
+    ).replace("<h1>", LOGO + '<h1 style="font-size:43px">')
 
-# 01: Hero
-C["01_hero"] = page("bg_beach", HERO, '''
-<img class="abs logo" src=%s style="left:60px;top:22px;width:580px">
-<div class=abs style="left:96px;top:636px;width:960px">
-<h1>Chat and quests in your language</h1>
-<p class=s style="width:900px">Two-way chat in 35 languages, quests right on the parchment, six free offline quest packs, and a translator that works anywhere in Windows.</p>
-</div>
-<img class="shot abs" src=chat_clean.png style="left:1080px;top:170px;width:744px">
-''' % LOGO)
+PARTS = [("The addon", "From CurseForge. Works on its own.", ("Quests, with a free quest pack", "Common chat phrases", "The message wheel")),
+         ("The desktop program", "Free for Windows, from GitHub.", ("Every chat line, both ways", "Every quest, in 35 languages", "Text anywhere in Windows"))]
+C["00_setup"] = card("Two parts, both free", "Start with the addon. Add the program for full chat translation.", kind="top", scene="bg_path.jpg",
+    art=STYLE + '<div class="abs row" style="left:62px;top:186px;width:988px;gap:64px">' + "".join(
+        '<div class=plate style="flex:1;padding:16px 24px 14px"><div class="gold name" style="font-size:29px">%s</div><div class=lab style="font-size:22px;color:#d9b584;margin:3px 0 9px">%s</div>%s</div>'
+        % (a, b, "".join('<div class=lab style="font-size:25px;line-height:1.4">%s</div>' % x for x in c)) for a, b, c in PARTS)
+    + '</div><div class="abs gold" style="left:530px;top:246px;width:60px;text-align:center;font:400 70px/1 Marcellus,serif;text-shadow:0 3px 4px #000">+</div>'
+    + '<div class="abs row" style="left:62px;top:422px;width:996px;justify-content:space-between">' + "".join(
+        '<div class=row style="gap:12px"><span class=gold style="font:400 50px/1 Marcellus,serif">%d</span><span class=lab style="font-size:23px">%s</span></div>' % (i + 1, s)
+        for i, s in enumerate(("Run the setup, keep<br>the program open", "Play in a window or in<br>Fullscreen (Windowed)", 'Type <span class=gold>/tf test</span>:<br>&ldquo;The connection works.&rdquo;'))) + "</div>")
 
-# 02: Two-way chat
-C["02_chat"] = page("bg_forest", LEFT, '''
-<div class=in><div style="width:820px">
-<h1>Click a line to read it, Shift+Enter to reply</h1>
-<p class=s>Every chat line gets a clickable tag with your own language code: [EN], [TR], [DE], [RU] and 31 more. Click it and the translation appears right in chat.</p>
-<p class=s>Type in your language and press Shift+Enter to translate and send it to the same channel. Party, guild, trade and whispers stay intact.</p>
-<p class=s>Three small icons sit beside your chat tabs: Translate every message, Desktop window and Ready messages.</p>
-</div></div>
-<img class="shot abs" src=chat_clean.png style="left:1040px;top:196px;width:784px">
-''')
 
-# 03: Quest translation on parchment
-C["03_quests"] = page("bg_camp", ALL, '''
-<div class=in>
-<h1>Read every quest right on the parchment</h1>
-<p class=s style="width:1680px">Click the blue language button on any quest window or in the quest log. Title, story, objectives and item amounts appear in your language, and every translated quest is saved for your whole account.</p>
-</div>
-<img class="shot abs" src=quest_before_after.png style="left:510px;top:310px;width:900px">
-''')
+def read(t):
+    """A click on [EN] behind a German line: its translation comes in as the newest line, and the others move up"""
+    k, a = part(t, 2.1, 2.3) * (1 - part(t, 6.7, 6.95)), part(t, 2.2, 2.45) * (1 - part(t, 6.6, 6.8))
+    mx, my = path(t, [(0, 990, 200), (.6, 990, 200), (1.5, 597, 450), (2.3, 597, 450), (3.2, 990, 200), (7, 990, 200)])
+    x = three(464, 66, 44) + '<div class=chat style="left:464px;top:120px;width:586px;height:372px;font-size:30px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden">'
+    x += line("Oswin", "Alle bereit?", "EN") + line("Tilda", "Ja, los geht's!", "EN") + line("Marwen", "Wartet kurz, ich brauche noch Mana", "EN", glow=1.4 < t < 2.2)
+    x += '<div style="height:%.1fpx;flex:none;overflow:hidden">%s</div></div>' % (78 * k, answer("Marwen", "Wait a moment, I still need mana", a))
+    return card("Click to read it", "Every chat line gets a small tag. One click, and you read it in your language.", "The tag shows your own language: EN, DE, FR, TR and 31 more.",
+                scene="bg_forest.jpg", light=.75, art=STYLE + x + mouse(mx, my, 54), note=NOTE)
 
-# 04: Six free offline quest packs
-PACKS = [
-    ("tr", "Turkish", "TranslateQuest Forever TR", "6,886 quests (99.8%)"),
-    ("da", "Danish", "TranslateQuest Forever DA", "6,855 quests (99.4%)"),
-    ("sv", "Swedish", "TranslateQuest Forever SV", "6,855 quests (99.4%)"),
-    ("hr", "Croatian", "TranslateQuest Forever HR", "6,855 quests (99.4%)"),
-    ("ro", "Romanian", "TranslateQuest Forever RO", "6,853 quests (99.3%)"),
-    ("pl", "Polish", "TranslateQuest Forever PL", "6,845 quests (99.2%)"),
-]
-C["04_quest_packs"] = page("bg_dune", DARK, '''
-<div class=in>
-<h1>Six free offline quest packs</h1>
-<p class=s style="width:1680px">Install the free pack for your language next to TranslateForever — no desktop program needed. Each pack loads only when your language matches and you open a quest.</p>
-</div>
-<div class=abs style="left:96px;top:372px;width:1728px;display:grid;grid-template-columns:repeat(2,844px);gap:30px 40px">'''
-    + "".join(
-        '<div class="plate row" style="padding:20px 28px;gap:28px;border-radius:8px">'
-        '<img class=logo src=pack_%s.png style="width:142px;height:142px;flex:none">'
-        '<div><div class=h2>%s</div><div class=lab style="margin-top:8px">%s</div>'
-        '<div class="lab dim" style="margin-top:4px">%s</div></div></div>' % p for p in PACKS
-    ) + '</div>')
 
-# 05: Ready-message radial wheel
-C["05_wheel"] = page("bg_forest", LEFT, '''
-<div class=in><div style="width:820px">
-<h1>Say it in one flick with the message wheel</h1>
-<p class=s>Bind one key, hold it, flick toward a ready message and let go: Hello, Ready, Wait for mana, Summon please, Thanks, Sorry, GG.</p>
-<p class=s>Your message goes out in the group’s language without typing a word. Edit icons, labels and texts for up to eight slots in Options &gt; AddOns.</p>
-</div></div>
-<img class=abs src=wheel_circle.png style="left:1100px;top:210px;width:660px;height:660px;filter:drop-shadow(0 20px 38px #000d)">
-''')
+C["02_chat"] = Film(read, 7, 4, fps=10, colours=160)
 
-# 06: Built-in offline dictionary & translation memory
-C["06_offline"] = page("bg_path", LEFT, '''
-<div class=in><div style="width:760px">
-<h1>Built-in dictionary for offline chat</h1>
-<p class=s>Even without the desktop program, a built-in game dictionary covers eight languages: greetings, roles, dungeons, trading and abbreviations like inv, lf2m or sm.</p>
-<p class=s>Short phrases the dictionary knows and messages you already translated answer at once, without calling any service again.</p>
-<p class=s>Browse, search or click any line into chat with /tf dict.</p>
-</div></div>
-<img class="shot abs" src=dict_clean.png style="left:960px;top:158px;width:864px">
-''')
+TYPED, SENT = "Want to group up?", "Wollen wir eine Gruppe machen?"
 
-# 07: Everyday Windows translator outside the game
-C["07_windows"] = page("bg_dune", LEFT, '''
-<div class=in><div style="width:760px">
-<h1>Translate anywhere in Windows</h1>
-<p class=s>Not only inside the game: while the desktop program runs in the background, select text in a browser, Discord, WhatsApp Web or an e-mail and press Ctrl+Shift+Space.</p>
-<p class=s>The translation opens right beside your cursor in 35 languages. Click Copy to take it, or Replace to write back in another language.</p>
-</div></div>
-<img class="shot abs" src=everyday_win.png style="left:960px;top:146px;width:864px">
-''')
 
-# 08: Companion desktop program + channel picker + Google/AI services
-SERVICES = [
-    ("Google Translate", "Works out of the box, no key needed"),
-    ("Groq (free plan)", "Natural casual chat with your own key"),
-    ("Gemini, Grok, Ollama", "Cloud AI or local models, Everyday / Plain / Polite styles"),
-]
-C["08_bridge"] = page("bg_camp", LEFT, '''
-<div class=in><div style="width:820px">
-<h1>Google Translate or your own AI</h1>
-<p class=s>Run the small open-source Windows companion for full translations. Pick the target channel right beside the text box — Say, Party, Raid, Guild, General or Whisper — and it remembers your last five recipients.</p>
-<div style="margin-top:34px;display:flex;flex-direction:column;gap:18px">'''
-    + "".join(
-        '<div class=plate style="padding:16px 24px;border-radius:6px"><div class=h2 style="font-size:34px">%s</div>'
-        '<div class="lab dim" style="margin-top:4px;font-size:28px">%s</div></div>' % s for s in SERVICES
-    ) + '''</div></div></div>
-<img class="shot abs" src=bridge_main.png style="left:980px;top:240px;width:844px">
-<div class="abs lab dim" style="left:980px;top:760px;width:844px">Never reads game memory, never modifies game files, and never plays the game.</div>
-''')
+def reply(t):
+    """Typed in English, Shift+Enter, said in German"""
+    n = int(len(TYPED) * max(0, min(1, (t - .6) / 1.6)))
+    press, a = 2.7 < t < 3.05, fades(t, 3.7, 7.0, 7.4)
+    x = ""
+    if t < 3.05 or t > 7.4:
+        typed = TYPED[:n] if t < 7.4 else ""
+        x += '<div class=edit style="left:470px;top:436px;width:580px">Say: %s%s</div>' % (typed, "|" if t < 2.6 and int(t * 2.5) % 2 == 0 else "")
+    x += says(SENT, CX + 15, 236, a)
+    if a > 0:
+        x += '<div class=chat style="left:470px;top:436px;width:580px;height:54px;padding:10px 16px;opacity:%.2f">%s</div>' % (a, line("Tilda", SENT, kind="say"))
+    x += '<div class=abs style="left:%dpx;top:380px;width:260px;text-align:right;opacity:%.2f">%s</div>' % (CX + 20, part(t, 2.2, 2.4) * (1 - part(t, 3.2, 3.5)), keys(("Shift", "Enter"), press))
+    return card("Write as you speak", "Type in your language and press Shift+Enter.", "It goes out in your group's language, to the same channel. Plain Enter sends it as you typed it.",
+                scene="barrens.jpg", light=1.25, art=STYLE + x, note=NOTE)
 
-# 09: 35 languages chosen inside the game
-C["09_languages"] = page("bg_beach", ALL, '''
-<div class=in>
-<h1>35 languages, chosen right inside the game</h1>
-<p class=s style="width:1680px">Pick your language and the game’s language on the Settings tab and the desktop program follows automatically. Languages in gold also work in the offline dictionary.</p>
-</div>
-<img class="shot abs" src=langs_menu.png style="left:320px;top:322px;width:1280px">
-''')
 
-# 10: Settings across Forever, Classic Era and Retail
-C["10_settings"] = page("bg_forest", ALL, '''
-<div class=in>
-<h1>Set up once, across all three clients</h1>
-<p class=s style="width:1680px">One addon and one desktop program work on WoW Forever (1.60.1), Classic Era (1.15.9) and Retail (12.1.7). Switch between English and Turkish any time.</p>
-</div>
-<div class=abs style="left:96px;top:340px;width:840px"><img class=shot src=opt_chat.png style="width:840px"><div class=lab style="margin-top:24px;font-size:34px">Chat translation, languages and connection</div></div>
-<div class=abs style="left:984px;top:340px;width:840px"><img class=shot src=opt_quests.png style="width:840px"><div class=lab style="margin-top:24px;font-size:34px">Automatic quests, quest packs and library</div></div>
-''')
+C["11_reply"] = Film(reply, 7.8, 5, fps=10, colours=160)
+
+
+def parchment(t):
+    """A click on the blue [TR]: the same page in Turkish; one more, and the English is back"""
+    k = part(t, 1.75, 1.95) * (1 - part(t, 5.55, 5.75))
+    mx, my = path(t, [(0, 985, 430), (.5, 985, 430), (1.4, 965, 70), (2.1, 965, 70), (2.9, 1000, 420), (4.5, 1000, 420), (5.3, 965, 70), (5.9, 965, 70), (6.8, 985, 430)])
+    x = quest("page_en_tr", 500, 26, 530, 490) + quest("page_tr", 500, 26, 530, 490, "opacity:%.2f" % k)
+    return card("Quests on the parchment", "One click on the blue tag, and the quest is in your language.", "Quests from your pack open that way by themselves. Click again for the English.",
+                scene="bg_camp.jpg", light=.7, art=STYLE + x + mouse(mx, my, 54), note=NOTE)
+
+
+C["03_quests"] = Film(parchment, 7, 3.2, fps=10, colours=160)
+
+PACKS = [("tr", "Turkish", "6,886", "99.8%"), ("da", "Danish", "6,855", "99.4%"), ("sv", "Swedish", "6,855", "99.4%"), ("hr", "Croatian", "6,855", "99.4%"), ("ro", "Romanian", "6,853", "99.3%"), ("pl", "Polish", "6,845", "99.2%")]
+C["04_quest_packs"] = card("Six free quest packs", "Over 99% of the quests of WoW Forever, without the desktop program.", kind="top", scene="bg_path.jpg",
+    art='<div class=abs style="left:78px;top:196px;width:964px;display:grid;grid-template-columns:repeat(3,300px);gap:18px 32px">' + "".join(
+        '<div class="plate row" style="padding:9px 12px;gap:16px"><img src=pack_%s.png style="width:116px;height:116px;border-radius:6px"><div><div class="gold name" style="font-size:27px">%s</div>'
+        '<div class=lab style="font-size:24px;margin-top:5px;white-space:nowrap">%s quests<br><span style="color:#d9b584">%s</span></div></div></div>' % p for p in PACKS) + "</div>")
+
+with open(os.path.join(SRC, "letters.json"), encoding="utf-8") as f:  # quest 151 of the three packs, as it stands there
+    LETTERS = json.load(f)
+C["13_letters"] = card("Every letter in its place", "Polish, Croatian and Romanian quests come in a font that has all their letters.", kind="top", note=NOTE, scene="bg_camp.jpg",
+    art=STYLE + '<div class=abs style="left:62px;top:206px;width:996px;display:flex;justify-content:space-between">' + "".join(
+        '<div class=sheet style="width:320px;height:290px;font-size:23px"><h3>%s</h3>%s<br><br>%s</div>' % tuple(html.escape(LETTERS[c][k]) for k in ("title", "objective", "progress"))
+        for c in ("pl", "hr", "ro")) + "</div>")
+
+WX, WY, WS = 770, 296, 440 / 540.0  # the middle of the wheel, and how big it is against the game's
+
+
+def wheel_at(aimed, alpha):
+    """The addon's wheel (UI.lua): the game's own wheel, eight messages 150 from its middle, the aimed one bigger"""
+    if alpha <= 0:
+        return ""
+    s = lambda v: v * WS
+    x = '<div class=abs style="inset:9px;background:#0006;mask-image:linear-gradient(90deg,#0000 36%,#000 50%)"></div>'  # (the game goes a little darker behind it)
+    x += img("wheel_bg", WX - s(270), WY - s(270), s(540), s(541))
+    for i, (label, text, _) in enumerate(REPLIES):
+        a, on = -math.pi / 2 + i * math.pi / 4, i == aimed
+        cx, cy, z = WX + s(150) * math.cos(a), WY + s(150) * math.sin(a), s(44 * (1.18 if on else 1))
+        if on:
+            x += img("wheel_on", cx - s(84.5), cy - s(82.5), s(169), s(165), "transform:rotate(%ddeg)" % (180 + i * 45))
+    for i, (label, text, _) in enumerate(REPLIES):
+        a, on = -math.pi / 2 + i * math.pi / 4, i == aimed
+        cx, cy, z = WX + s(150) * math.cos(a), WY + s(150) * math.sin(a), s(44 * (1.18 if on else 1))
+        x += img("reply%d" % i, cx - z / 2, cy - z / 2, z, z, "border-radius:50%")
+        r = z * 1.13
+        x += img("wheel_ring_on" if on else "wheel_ring", cx - r / 2, cy - r / 2, r, r, "" if on else "filter:sepia(.6)")
+        x += '<div class=abs style="left:%.1fpx;top:%.1fpx;width:120px;text-align:center;font-size:15px;color:%s;text-shadow:0 0 3px #000,1px 1px 0 #000">%s</div>' % (cx - 60, cy + s(28), "#ffd100" if on else "#fff", label)
+    if aimed is None:
+        x += img("wheel_x", WX - 14, WY - 14, 28, 28)
+    else:
+        x += '<div class=abs style="left:%dpx;top:%dpx;width:110px;text-align:center;font-size:17px;line-height:1.15;text-shadow:0 0 3px #000,1px 1px 0 #000"><span style="color:#ffd100">%s</span><br><span style="color:#7fe07f">%s</span></div>' % (WX - 55, WY - 28, REPLIES[aimed][0], REPLIES[aimed][1])
+    return '<div class=abs style="inset:0;opacity:%.2f">%s</div>' % (alpha, x)
+
+
+def wheel(t):
+    """Hold the key, flick to a message, let go: it is said"""
+    x0, y0 = WX, WY  # (the wheel opens where the pointer is)
+    mx, my = path(t, [(0, x0, y0), (1.7, x0, y0), (2.5, x0 + 6, y0 + 166), (4.4, x0 + 6, y0 + 166), (6.4, x0, y0)])
+    far = math.hypot(mx - WX, my - WY) > 50 * WS
+    up = part(t, .8, .95) * (1 - part(t, 3.6, 3.7))
+    down = .7 < t < 3.55
+    x = wheel_at(4 if far else None, up)
+    x += says(REPLIES[4][1], CX + 15, 236, fades(t, 3.85, 6.0, 6.4))
+    step = "1. Hold your key" if t < 1.7 else "2. Flick to a message" if t < 3.2 else "3. Let go"
+    x += '<div class="abs row" style="left:62px;top:434px;gap:12px"><span class="key%s">C</span><span class=lab style="font-size:28px;text-shadow:none">%s</span></div>' % (" down" if down else "", step if t < 5 else "Said!")
+    return card("Say it in one flick", "Ready messages on a wheel, for when there is no time to type.", "Eight of your own, with the icons you like.",
+                scene="barrens.jpg", light=1.25, art=STYLE + x + mouse(mx, my, 50), note=NOTE).replace('<div class=text>', '<div class=text style="bottom:70px">')
+
+
+C["05_wheel"] = Film(wheel, 6.8, 2.8, fps=10, colours=160)
+
+C["12_buttons"] = card("Three small icons", "They sit beside your chat tabs, out of the way.", "Unlock them to move them anywhere.", scene="bg_forest.jpg", light=.7,
+    art="".join(img("tf_" + n, 486, 62 + 150 * k, 124, 124, "filter:drop-shadow(0 6px 10px #000c)")
+        + '<div class=abs style="left:640px;top:%dpx;width:420px"><div class="gold name" style="font-size:32px;text-shadow:0 2px 4px #000">%s</div><div class=lab style="font-size:26px;margin-top:5px">%s</div></div>' % (76 + 150 * k, a, b)
+        for k, (n, a, b) in enumerate((("translate", "Translate", "On: plain Enter translates every message you send."), ("desktop", "Desktop window", "Shows or hides the program over the game."),
+                                       ("quick", "Ready messages", "Opens the wheel, a click sends.")))))
+
+C["06_offline"] = card("Works offline too", "A game dictionary is built in: greetings, roles, dungeons, trade and short forms like lf2m.", "Eight languages. Search it with /tf dict and click a line into your chat.",
+    scene="bg_path.jpg", light=.7, art='<img class="shot abs" src=dict_card.png style="left:462px;top:42px;width:590px;height:462px">')
+
+POST = "Heute Abend um 20 Uhr gehen wir nach Zul'Gurub. Bringt bitte Tr&auml;nke mit und seid p&uuml;nktlich."
+POST_EN = "Tonight at 8 pm we are going to Zul'Gurub. Please bring potions and be on time."
+
+
+def windows(t):
+    """Outside the game: select, press the keys, read it, copy it"""
+    sel, pop = part(t, .6, 1.6) * (1 - part(t, 7.2, 7.4)), part(t, 2.7, 2.95) * (t < 7.0)
+    rows = ["Heute Abend um 20 Uhr gehen wir", "nach Zul'Gurub. Bringt bitte", "Tr&auml;nke mit und seid p&uuml;nktlich."]
+    x = '<div class=abs style="left:470px;top:44px;width:574px;height:452px;background:#23252b;border-radius:8px;box-shadow:0 10px 26px #000b;font-family:\'Segoe UI\',sans-serif;color:#dfe2e8;overflow:hidden">'
+    x += '<div style="background:#1a1c21;padding:9px 18px;font-size:19px;color:#a9afba"># raid-plan</div><div style="padding:16px 20px;font-size:26px;line-height:1.36"><div style="font-size:20px;color:#8fb4ff">Marwen</div>'
+    for i, r in enumerate(rows):
+        u = max(0, min(1, sel * 3 - i)) * 100
+        x += '<div><span style="background:linear-gradient(90deg,#2f6fd0 %.1f%%,#0000 %.1f%%)">%s</span></div>' % (u, u, r)
+    x += '</div></div>'
+    a = part(t, 1.8, 2.0) * (1 - part(t, 2.9, 3.1))
+    if a > 0:
+        x += '<div class=abs style="left:470px;top:330px;width:574px;text-align:center;opacity:%.2f;font-size:26px">%s</div>' % (a, keys(("Ctrl", "Shift", "Space"), 2.3 < t < 2.75))
+    if pop > 0:
+        copied = t > 5.9
+        x += ('<div class="abs app" style="left:530px;top:238px;width:500px;opacity:%.2f"><div class=bar><span>TranslateForever</span><i>&#10005;</i></div><div style="padding:9px 16px 13px"><div style="font-size:16px;color:#9a8c74">%s</div>'
+              '<div style="font-size:24px;line-height:1.3;margin:7px 0 4px">%s</div><div style="font-size:16px;color:#e0c070;height:24px">%s</div><div style="text-align:right"><span class="btn go%s">Copy</span><span class=btn>Replace</span><span class=btn>Close</span></div></div></div>'
+              % (pop, POST, POST_EN, "&#10004; copied (paste it with Ctrl+V)" if copied else "", " on" if 5.75 < t < 6.05 else ""))
+    return card("Outside the game too", "Select text in any program and press Ctrl+Shift+Space.", "Discord, a browser, an e-mail: copy the translation, or let it replace your own text.", art=STYLE + x, note=NOTE)
+
+
+C["07_windows"] = Film(windows, 7.6, 4.6, fps=10, colours=160)
+
+C["08_bridge"] = card("Google or your own AI", "Google Translate works at once, without an account.", "Or use your own key for Groq, Gemini or Grok, or a local Ollama model.", scene="bg_camp.jpg", light=.7,
+    art='<img class="shot abs" src=bridge_card.png style="left:462px;top:44px;width:590px;height:292px"><div class=abs style="left:474px;top:362px;width:566px">'
+    + "".join('<div class=row style="height:40px;font-size:25px;text-shadow:0 2px 4px #000"><span class=gold style="width:128px">%s</span><span>%s</span></div>' % r
+              for r in (("Everyday", "casual, the way players chat"), ("Plain", "short and simple sentences"), ("Polite", "friendly and correct"))) + "</div>")
+
+C["09_languages"] = card("35 languages", "Pick yours in the game. The desktop program follows.", "The eight golden ones are in the offline dictionary too.", scene="bg_beach.jpg", light=.7,
+    art='<img class="shot abs" src=langs_card.png style="left:452px;top:96px;width:610px;height:344px">')
+
+C["10_settings"] = card("Set it up once", "One page for chat, quests and ready messages.", "For WoW Forever, Classic Era and Retail, in English and Turkish.", scene="bg_forest.jpg", light=.7,
+    art='<img class="shot abs" src=opt_card.png style="left:446px;top:62px;width:616px;height:429px">')
 
 render(C)

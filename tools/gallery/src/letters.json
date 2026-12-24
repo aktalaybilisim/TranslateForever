@@ -1,0 +1,17 @@
+{
+ "pl": {
+  "title": "Biedna stara Blanchy",
+  "objective": "Verna Furlbrow w Westfall prosi o przyniesienie 8 garści owsa.",
+  "progress": "Stara Blanchy ledwo trzyma się na nogach. Czy udało ci się znaleźć dla niej owies?"
+ },
+ "hr": {
+  "title": "Jadna stara Blanchy",
+  "objective": "Verna Furlbrow u Westfallu želi da joj doneseš 8 pregršti zobi.",
+  "progress": "Stara Blanchy jedva stoji na nogama. Jesi li možda pronašao zob za nju?"
+ },
+ "ro": {
+  "title": "Sărmana bătrână Blanchy",
+  "objective": "Verna Furlbrow din Westfall vrea să-i aduci 8 pumni de ovăz.",
+  "progress": "Bătrâna Blanchy abia se mai ține pe picioare. Ai găsit cumva niște ovăz pentru ea?"
+ }
+}

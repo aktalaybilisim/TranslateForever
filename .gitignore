@@ -20,3 +20,6 @@ data/quests/index.json
 # internal notes: agent instructions, handoffs, prompts
 AGENTS.md
 .private/
+
+# The game fonts lie here while a card is drawn; never publish them
+tools/gallery/src/_*
