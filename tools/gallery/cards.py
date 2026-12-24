@@ -3,7 +3,7 @@
 Windows are crops of the user's own screenshots; src/ keeps them. What a screenshot cannot show (a chat line being
 clicked, the wheel turning) is drawn with the game's own pictures and fonts (game_art.py) and the addon's icons, in the
 colours and measures of Core.lua, UI.lua and app/theme.py, and the card says so. All names in the chat lines are invented.
-The quest pack pages have cards of their own: quest_cards.py, still in the older look (gallery_old.py).
+The quest pack pages have cards of their own: quest_cards.py.
 """
 import html
 import json

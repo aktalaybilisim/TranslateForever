@@ -23,9 +23,9 @@ No more skipping the story because the English takes too long. No more typing qu
 - **Your character is in the text:** your name, class and race are filled in where the quest uses them.
 - **Letters:** the text is written in two open-licensed fonts that have ą, ć, ę, ł, ń, ś, ź and ż, because the game's quest font lacks some of them.
 
-## From accepting to turning in, every page
+## Every page, from accepting to turning in
 
-![From accepting to turning in, every page](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/quests/pl/03_every_page.jpg)
+![Every page, from accepting to turning in](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/quests/pl/03_every_page.jpg)
 
 The pack has what the NPC says when you take the quest, when you come back before it is done and when you turn it in. A page that is not in the pack yet stays in English. You can also read a quest again later: in the quest details beside the world map on WoW Forever, in the quest log on Classic Era.
 
