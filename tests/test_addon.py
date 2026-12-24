@@ -1529,6 +1529,50 @@ def test_outgoing_is_typed_by_the_bridge_with_channel_prefix():
         assert box.text == ""
 
 
+def test_whisper_without_a_command_is_typed_to_the_same_person():
+    """Battle.net fısıltısında ve adı gizli fısıltıda "/w Ad" yazılamaz: köprü satırı komutsuz yazar."""
+    text = "kale kapısında buluşalım"
+
+    def whisper(chat_type, secret):
+        lua, g = boot(secrets=True)
+        box = g.NewEditBox(chat_type, g.SECRET if secret else "|Kq1|k")
+        frame = sent_for_translation(g, box, text)
+        assert frame.kind == bridge.KIND_OUTGOING_AUTO, "panoda kalmamalı"
+        assert frame.text.split("\n")[1:] == [" [[TF>1]]", text], frame
+        lua.execute("NOW = NOW + 1")
+        return lua, g, box, typed(frame, "let's meet at the gate")
+
+    for chat_type, secret in (("BN_WHISPER", False), ("BN_WHISPER", True), ("WHISPER", True)):
+        _, g, box, line = whisper(chat_type, secret)
+        box.text = line
+        g.PreSend(box)
+        assert box.text == "let's meet at the gate" and lines(g.NOTES) == []
+
+        _, g, box, line = whisper(chat_type, secret)     # o arada başka bir fısıltıya geçildi
+        box.SetTellTarget(box, "Jaina")
+        box.text = line
+        g.PreSend(box)
+        assert box.text == "" and "let's meet at the gate" in lines(g.NOTES)[-1]
+
+        _, g, box, line = whisper(chat_type, secret)     # o arada başka bir kanala geçildi
+        box.chatType = "SAY"
+        box.text = line
+        g.PreSend(box)
+        assert box.text == "" and "let's meet at the gate" in lines(g.NOTES)[-1]
+
+        _, g, box, line = whisper(chat_type, secret)     # köprünün Enter'ı başka bir kutuyu açtı
+        other = g.NewEditBox(chat_type, "Jaina")
+        other.text = line
+        g.PreSend(other)
+        assert other.text == "" and len(g.NOTES) == 1
+
+    _, g, box, line = whisper("BN_WHISPER", False)       # aynı kişi yeniden seçildi: gider
+    box.SetTellTarget(box, "|Kq1|k")
+    box.text = line
+    g.PreSend(box)
+    assert box.text == "let's meet at the gate" and lines(g.NOTES) == []
+
+
 def test_pass_window_expires():
     lua, g = boot()
     box = g.NewEditBox("SAY")

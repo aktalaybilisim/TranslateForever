@@ -41,6 +41,7 @@ EN["Çeviriden vazgeçildi."] = "Translation cancelled."
 EN["Masaüstü programı çeviriyi sohbete yazamadı: çeviri çok uzun, geç geldi ya da o sırada bir tuşa basılıydı. Mesajınız sohbet kutusuna geri kondu; çeviri masaüstü penceresinde ve panoda (Ctrl+A, Ctrl+V)."] = "The desktop program could not type the translation into the chat: it is too long, came late, or a key was held down. Your message is back in the chat box; the translation is in the desktop window and on the clipboard (Ctrl+A, Ctrl+V)."
 EN["Masaüstü programı mesajı sohbete yazamadı (o sırada bir tuşa basılı olabilir); mesaj sohbet kutusuna kondu, Enter ile gönderin."] = "The desktop program could not type the message into the chat (a key may have been held down); it is in the chat box, press Enter to send it."
 EN["Masaüstü programı sohbete yazamadı ve şu mesaj gitmedi: "] = "The desktop program could not type into the chat, and this message was not sent: "
+EN["Fısıltının alıcısı değişti; yanlış kişiye gitmesin diye şu çeviri gönderilmedi (panoda, Ctrl+V): "] = "The whisper's recipient changed, so this translation was not sent, to keep it from reaching the wrong person (it is on the clipboard, Ctrl+V): "
 EN["Görev metni toplama (geliştirici için, tools/import_quest_captures.py)"] = "Collecting quest texts (for the developer, tools/import_quest_captures.py)"
 EN["Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"] =
     "The translation did not reach the game. Is the desktop bridge running? (It may be showing there.)"

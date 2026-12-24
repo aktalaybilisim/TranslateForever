@@ -1249,6 +1249,33 @@ local function ChannelPrefix(box, chatType)
     return nil
 end
 
+-- Battle.net fısıltısının ve adı eklentilerden gizlenen fısıltının komutu yazılamaz (ChannelPrefix nil).
+-- Oyun fısıltıyı kutuda seçili bırakır: köprünün Enter'ı aynı kişiye açar ve satır komutsuz yazılır. Alıcı
+-- o arada değiştiyse çeviri gönderilmez (SameWhisper). Gizli ad karşılaştırılamaz: kutunun alıcısının
+-- yeniden seçilip seçilmediğine bakılır.
+local typedWhisper = {}         -- no -> { box, chatType, target, at }
+local targetSetAt = {}          -- kutu -> alıcısının en son seçildiği an
+
+local function WhisperOf(box, chatType)
+    if chatType ~= "WHISPER" and chatType ~= "BN_WHISPER" then return nil end
+    if not hooksecurefunc or type(box.SetTellTarget) ~= "function" then return nil end
+    local target = box:GetAttribute("tellTarget")
+    if not IsSecret(target) and (type(target) ~= "string" or target == "") then return nil end
+    if targetSetAt[box] == nil then
+        targetSetAt[box] = -1
+        hooksecurefunc(box, "SetTellTarget", function() targetSetAt[box] = GetTime() end)
+    end
+    return { box = box, chatType = chatType, target = target, at = GetTime() }
+end
+
+local function SameWhisper(whisper, box)
+    local chatType = box:GetChatType()
+    if box ~= whisper.box or IsSecret(chatType) or chatType ~= whisper.chatType then return false end
+    if targetSetAt[box] <= whisper.at then return true end      -- gönderimin kendisi aynı anda seçebilir
+    local target = box:GetAttribute("tellTarget")
+    return not IsSecret(target) and not IsSecret(whisper.target) and target == whisper.target
+end
+
 -- Blizzard bu bildirimi, komutlar işlendikten sonra ve metin okunmadan hemen önce yollar;
 -- kutuyu boşaltmak gönderimi iptal eder.
 -- Çevrimdışı gönderim beklemesizdir: çeviri cümle olarak kullanılabiliyorsa (Offline.Whole) mesaj
@@ -1296,14 +1323,17 @@ local function CloseEmptyChatBox()
 end
 
 -- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
--- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
-local function SendAuto(text, label, prefix, again)
+-- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır. whisper: komutu yazılamayan
+-- fısıltı (WhisperOf); prefix o zaman boştur.
+local function SendAuto(text, label, prefix, again, whisper)
     local plain = Clean(text)
     local head = Utf8Cut(prefix, 60)
     passNo = nil
-    if #plain <= MEMORY_TEXT then                     -- uzun mesajda işaret, çevirinin 255 baytlık yerini daraltırdı
+    -- Uzun mesajda işaret, çevirinin 255 baytlık yerini daraltırdı; komutsuz fısıltıda alıcı onunla denetlenir.
+    if #plain <= MEMORY_TEXT or whisper then
         lastTyped = lastTyped % 99 + 1
         passNo = lastTyped
+        typedWhisper[passNo] = whisper
         typedSource[passNo] = text
         head = head .. TYPED_MARK:format(passNo)
     end
@@ -1325,7 +1355,7 @@ local function SendAuto(text, label, prefix, again)
             passTouched = nil
             local free = CloseEmptyChatBox()
             if again and free then                    -- köprü bir kez daha yazar
-                SendAuto(text, label, prefix, false)
+                SendAuto(text, label, prefix, false, whisper)
                 return
             end
             if free then
@@ -1384,8 +1414,8 @@ local function OnPreSendText(_, box)
         local final = GameText(typed)
         box:SetText(final)                            -- önce işaret silinir: aşağıda bir hata olsa da sohbete gitmesin
         no = tonumber(no)
-        local source = typedSource[no]
-        typedSource[no] = nil
+        local source, whisper = typedSource[no], typedWhisper[no]
+        typedSource[no], typedWhisper[no] = nil, nil
         if no == passNo then passUntil, passSource, passNo = nil, nil, nil end
         pasteBox = nil
         BridgeUp()
@@ -1395,6 +1425,10 @@ local function OnPreSendText(_, box)
                 box:SetText(final)
             end
             if final ~= source then MemoryPut("out", source, final) end
+        end
+        if whisper and not SameWhisper(whisper, box) then
+            box:SetText("")                           -- özel mesaj başka birine ya da kanala gitmesin
+            Print(T("Fısıltının alıcısı değişti; yanlış kişiye gitmesin diye şu çeviri gönderilmedi (panoda, Ctrl+V): ") .. Escape(final))
         end
         return
     end
@@ -1444,6 +1478,7 @@ local function OnPreSendText(_, box)
     if OnlyLinks(text) then return end                -- yalnızca eşya/görev bağlantısı: çevrilecek metin yok
 
     local prefix = ChannelPrefix(box, chatType)
+    local whisper = not prefix and WhisperOf(box, chatType) or nil
     local label = LABELS[chatType] or chatType
     if chatType == "WHISPER" and prefix then label = label .. " > " .. Clean(prefix:match("^%S+%s+(.*)$") or "") end
 
@@ -1459,8 +1494,8 @@ local function OnPreSendText(_, box)
     end
     box:SetText("")
     passSource = text
-    if DB.autosend and prefix then
-        SendAuto(text, label, prefix, true)
+    if DB.autosend and (prefix or whisper) then
+        SendAuto(text, label, prefix or "", true, whisper)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
         passUntil, passNo = GetTime() + PASTE_WAIT, nil
