@@ -20,17 +20,26 @@ from i18n import tr
 SAMPLES = {"tr": "bana uyar, tekrar yaparız", "en": "sounds good, let's run it again"}
 
 
-def current_service(config: dict) -> str:
-    """Kayıtlı ayarların hangi servis seçimine denk geldiği."""
-    if config.get("provider") != "openai":
-        return "google"
-    if config.get("service") in translator.SERVICE_BY_ID and config.get("service") != "google":
-        return config["service"]
-    base_url = ((config.get("openai") or {}).get("base_url") or "").rstrip("/")
-    for service in translator.SERVICES:
-        if service["base_url"] and service["base_url"].rstrip("/") == base_url:
-            return service["id"]
-    return "custom"
+def saved_services(config: dict) -> dict:
+    """Servis kimliği -> kayıtlı adres, model ve anahtar. Anahtarlar servis başına tutulur: servis
+    değiştirince birinin anahtarı ötekine gönderilmez, geri dönünce yeniden girilmez."""
+    services = {service: dict(entry) for service, entry in (config.get("services") or {}).items()
+                if service in translator.SERVICE_BY_ID and isinstance(entry, dict)}
+    active = config.get("openai") or {}
+    if active.get("base_url") or active.get("api_key"):      # tek servis tutan eski ayar ya da elle düzenleme
+        service = translator.current_service(config)
+        if service == "google":
+            service = translator.service_by_address(active.get("base_url"))
+        services[service] = dict(active)
+    return services
+
+
+def services_to_save(services: dict) -> dict:
+    """Yalnızca kişinin doldurduğu servisler yazılır; anahtarı silinen servis dosyada kalmaz. Hazır
+    servislerin ek parametreleri translator.SERVICES'ten gelir, yazılmaz."""
+    return {service: {key: value for key, value in entry.items() if key != "extra" or service == "custom"}
+            for service, entry in services.items()
+            if entry.get("api_key") or (service in ("local", "custom") and entry.get("model"))}
 
 
 def open_settings(app) -> None:
@@ -42,7 +51,7 @@ def open_settings(app) -> None:
         return
 
     config = app.config
-    saved = config.get("openai") or {}
+    services_saved = saved_services(config)
     win = app.settings_window = tk.Toplevel(app.root)
     win.title(f'{tr("TranslateForever ayarları")} {getattr(app, "version", "")}'.strip())
     win.attributes("-topmost", True)
@@ -68,16 +77,15 @@ def open_settings(app) -> None:
     ui_language = tk.StringVar(value=dict(i18n.LANGUAGES)[i18n.language()])
     my_language = tk.StringVar(value=name_of.get(config.get("my_language"), name_of["tr"]))
     game_language = tk.StringVar(value=name_of.get(config.get("game_language"), name_of["en"]))
-    service = tk.StringVar(value=label_of[current_service(config)])
+    service = tk.StringVar(value=label_of[translator.current_service(config)])
     styles = [(code, tr(label)) for code, label, _prompt in translator.STYLES]
     style_labels = [label for _code, label in styles]
     style_code_of = {label: code for code, label in styles}
     style_label_of = {code: label for code, label in styles}
     style = tk.StringVar(value=style_label_of.get(config.get("style"), style_label_of[translator.DEFAULT_STYLE]))
-    model = tk.StringVar(value=saved.get("model") or "")
-    base_url = tk.StringVar(value=saved.get("base_url") or "")
-    api_key = tk.StringVar(value=saved.get("api_key") or "")
+    model, address, api_key = tk.StringVar(), tk.StringVar(), tk.StringVar()    # load_service doldurur
     show_key = tk.BooleanVar(value=False)
+    use_backups = tk.BooleanVar(value=bool(config.get("backup_services", True)))
     sample = tk.StringVar(value=SAMPLES.get(config.get("my_language"), SAMPLES["en"]))
     result = tk.StringVar(value="")
     hotkeys = [(code, tr(text)) for code, text in hotkey.CHOICES]
@@ -86,9 +94,11 @@ def open_settings(app) -> None:
     hotkey_label_of = {code: text for code, text in hotkeys}
     hotkey_choice = tk.StringVar(value=hotkey_label_of.get(config.get("hotkey", hotkey.DEFAULT), hotkey_labels[0]))
 
-    def row(index: int, label: str, widget: tk.Widget) -> None:
-        ttk.Label(body, text=label, style="TF.TLabel").grid(row=index, column=0, sticky="w", pady=4, padx=(0, 10))
+    def row(index: int, label: str, widget: tk.Widget) -> ttk.Label:
+        name = ttk.Label(body, text=label, style="TF.TLabel")
+        name.grid(row=index, column=0, sticky="w", pady=4, padx=(0, 10))
         widget.grid(row=index, column=1, sticky="we", pady=4)
+        return name
 
     def heading(index: int, text: str) -> None:
         ttk.Label(body, text=text, style="TF.Heading.TLabel").grid(row=index, column=0, columnspan=2, sticky="w",
@@ -121,8 +131,8 @@ def open_settings(app) -> None:
     row(9, tr("Konuşma tarzı"), style_box)
     model_entry = ttk.Entry(body, textvariable=model, width=37, style="TF.TEntry")
     row(10, tr("Model"), model_entry)
-    url_entry = ttk.Entry(body, textvariable=base_url, width=37, style="TF.TEntry")
-    row(11, tr("Adres"), url_entry)
+    url_entry = ttk.Entry(body, textvariable=address, width=37, style="TF.TEntry")
+    url_label = row(11, tr("Adres"), url_entry)
     key_frame = ttk.Frame(body, style="TF.TFrame")
     key_entry = ttk.Entry(key_frame, textvariable=api_key, width=27, show="•", style="TF.TEntry")
     key_entry.pack(side="left")
@@ -133,19 +143,49 @@ def open_settings(app) -> None:
     key_link.grid(row=13, column=1, sticky="w")
     hint = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
     hint.grid(row=14, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    backup_box = ttk.Checkbutton(body, text=tr("Yanıt vermezse anahtarını girdiğim öteki ücretsiz servisleri dene"),
+                                 variable=use_backups, style="TF.TCheckbutton", command=lambda: show_order())
+    backup_box.grid(row=15, column=0, columnspan=2, sticky="w", pady=(8, 0))
+    order = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
+    order.grid(row=16, column=0, columnspan=2, sticky="w")
 
     def chosen() -> dict:
         return service_of[service.get()]
 
-    def refresh(fill: bool) -> None:
-        """Seçilen servise göre alanları açar/kapatır; fill doğruysa hazır değerleri yazar."""
+    shown = chosen()                                 # kutuları dolduran servis
+
+    def keep_fields() -> None:
+        """Kutulardaki değerleri ait oldukları servisin altına alır."""
+        if shown["id"] != "google":
+            services_saved[shown["id"]] = {**services_saved.get(shown["id"], {}), **llm_settings(shown)}
+
+    def show_order() -> None:
+        """Seçili servis yanıt vermezse kimin çevireceğini yazar."""
         preset = chosen()
-        if fill and preset["id"] not in ("google", "custom"):
-            model.set(preset["model"])
-            base_url.set(preset["base_url"])
+        backups = translator.backup_services(preset["id"], services_saved)
+        backup_box.configure(state="disabled" if preset["id"] == "google" else "normal")
+        if preset["id"] == "google":
+            order.configure(text="")
+        elif not backups:
+            order.configure(text=tr("Yanıt vermezse Google Translate çevirir. Başka bir ücretsiz servisin de "
+                                    "anahtarını girerseniz önce o denenir."))
+        else:
+            names = [label_of[service_id] for service_id, _settings in backups] if use_backups.get() else []
+            order.configure(text=tr("Sıra: ") + " → ".join([service.get(), *names, "Google Translate"]))
+
+    def load_service() -> None:
+        """Seçilen servisin kendi değerlerini kutulara yazar ve alanları ona göre açar/kapatır."""
+        nonlocal shown
+        preset = shown = chosen()
+        entry = services_saved.get(preset["id"], {})
+        model.set(entry.get("model") or preset["model"])
+        address.set(translator.shown_address(preset, entry.get("base_url") or preset["base_url"]))
+        api_key.set(entry.get("api_key") or "")
         is_google = preset["id"] == "google"
-        for entry in (model_entry, url_entry, key_entry):
-            entry.configure(state="disabled" if is_google else "normal")
+        with_account = translator.needs_account(preset)
+        url_label.configure(text=tr("Hesap kimliği (Account ID)") if with_account else tr("Adres"))
+        for box in (model_entry, url_entry, key_entry):
+            box.configure(state="disabled" if is_google else "normal")
         style_box.configure(state="disabled" if is_google else "readonly")
         key_link.configure(text=tr("Anahtar al: ") + preset["key_url"] if preset["key_url"] else "")
         if is_google:
@@ -155,33 +195,49 @@ def open_settings(app) -> None:
         elif preset["id"] == "local":
             hint.configure(text=tr("Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın."))
         else:
-            hint.configure(text=tr("Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır. Anahtar boşsa ya da "
-                                   "servis yanıt vermezse çeviriyi Google Translate yapar."))
+            notes = [tr(preset[note]) for note in ("free", "paid") if preset.get(note)]
+            if with_account:
+                notes.append(tr("Bağlantıdaki sayfada \"Use REST API\"ye tıklayın: anahtar ve hesap kimliği orada."))
+            notes.append(tr("Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır; boşsa çeviriyi "
+                            "Google Translate yapar."))
+            hint.configure(text=" ".join(notes))
+        show_order()
 
-    service_box.bind("<<ComboboxSelected>>", lambda _event: refresh(True))
+    def service_changed(_event) -> None:
+        keep_fields()
+        load_service()
+        result.set("")
+
+    service_box.bind("<<ComboboxSelected>>", service_changed)
     key_link.bind("<Button-1>", lambda _event: chosen()["key_url"] and webbrowser.open(chosen()["key_url"]))
 
-    def llm_settings() -> dict:
-        preset = chosen()
-        extra = preset["extra"] if preset["id"] != "custom" else (saved.get("extra") or {})
-        return {"base_url": base_url.get().strip(), "model": model.get().strip(),
+    def llm_settings(preset: dict) -> dict:
+        extra = preset["extra"] if preset["id"] != "custom" else (services_saved.get("custom", {}).get("extra") or {})
+        return {"base_url": translator.full_address(preset, address.get()), "model": model.get().strip(),
                 "api_key": api_key.get().strip(), "extra": extra}
 
+    def account_missing(preset: dict) -> bool:
+        """Anahtar girilmiş ama hesap kimliği yok ya da yanlış: sessizce Google'a dönmek yerine söylenir."""
+        if not translator.needs_account(preset) or not api_key.get().strip() or translator.account_id(address.get()):
+            return False
+        result.set(tr("Hesap kimliği eksik ya da yanlış: 32 karakterdir, rakamlardan ve a-f harflerinden oluşur."))
+        return True
+
     # ---- deneme ----
-    ttk.Separator(body, style="TF.TSeparator").grid(row=15, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=17, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(16, tr("Deneme cümlesi"), test_frame)
+    row(18, tr("Deneme cümlesi"), test_frame)
     ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
-        row=17, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        row=19, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
-        preset, preset_label, settings = chosen(), service.get(), llm_settings()
+        preset, preset_label, settings = chosen(), service.get(), llm_settings(chosen())
         style_code = style_code_of[style.get()]
-        if not text:
+        if not text or account_missing(preset):
             return
         result.set(tr("deneniyor..."))
         test_button.configure(state="disabled")
@@ -209,6 +265,9 @@ def open_settings(app) -> None:
     # ---- kaydet / vazgeç ----
     def save() -> None:
         preset = chosen()
+        if account_missing(preset):
+            return
+        keep_fields()
         config["ui_language"] = ui_code_of[ui_language.get()]
         if not getattr(app, "languages_from_game", False):   # oyundan seçiliyorsa eklentinin gönderdiği kalır
             config["my_language"] = code_of[my_language.get()]
@@ -216,20 +275,23 @@ def open_settings(app) -> None:
         config["service"] = preset["id"]
         config["style"] = style_code_of[style.get()]
         config["hotkey"] = hotkey_code_of[hotkey_choice.get()]
+        config["services"] = services_to_save(services_saved)
+        config["backup_services"] = bool(use_backups.get())
         if preset["id"] == "google":
             config["provider"] = "google"
+            config["openai"] = {"base_url": "", "model": "", "api_key": "", "extra": {}}
         else:
             config["provider"] = "openai"
-            config["openai"] = llm_settings()
+            config["openai"] = llm_settings(preset)
         app.config_saved()
         win.destroy()
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=18, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=20, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 
-    refresh(False)
+    load_service()
     win.update_idletasks()
     x = max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)
     y = max(0, (win.winfo_screenheight() - win.winfo_height()) // 3)

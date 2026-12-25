@@ -108,7 +108,7 @@ WoW addons cannot reach the internet on their own, so full translations are hand
 
 - **Pick the channel right in the desktop window:** click the button beside the text box to send to the game's active channel, **Say**, **Party**, **Raid**, **Instance**, **Guild**, **General** or **Whisper…** (two-word WoW Forever names work). Your choice and last five whisper recipients are remembered; typing `/p`, `/1` or `/w Name` at the start of a line sends just that one message there.
 - **Google Translate out of the box:** works right away with no account or key.
-- **Natural gamer chat with AI:** add your own key for **Groq** (free plan available at console.groq.com), **Google Gemini**, **xAI Grok**, a local **Ollama** model or any OpenAI-compatible service. Choose **Everyday** (casual chat), **Plain** (short simple sentences) or **Polite** speaking style. If an AI service hits a limit or does not answer, Google Translate steps in automatically.
+- **Natural gamer chat with AI:** add your own key for **Cloudflare Workers AI**, **Groq**, **Google Gemini**, **OpenRouter** or **Z.ai** (all five have free usage), **Claude** or **xAI Grok** (paid), a local **Ollama** model or any OpenAI-compatible service. Choose **Everyday** (casual chat), **Plain** (short simple sentences) or **Polite** speaking style. If a service hits its limit or does not answer, the other free services you entered a key for are tried next, and Google Translate last.
 - **Safe and transparent:** the companion never reads game memory, never modifies game files and never plays the game. It only translates what you ask for and pastes it into chat while the game window is in front (turn key sending off with `/tf keys` to keep translations on the clipboard instead).
 
 ## 35 languages, chosen right inside the game
@@ -161,7 +161,7 @@ During battleground matches and boss fights on WoW Forever (and in dungeons, rai
 Click the blue language button at the top of any quest window to toggle back to the original text and pause automatic quest translation, or untick **Translate quests automatically** on the **Quests** tab.
 
 **Where does my chat text or API key go?**
-Only the text you ask to translate is sent to the service you picked (Google Translate by default). Offline quests and dictionary lookups never leave your computer, and any API key you enter stays only on your own PC.
+Only the text you ask to translate is sent to the service you picked (Google Translate by default), or to its backups if it does not answer. Offline quests and dictionary lookups never leave your computer, and any API key you enter stays only on your own PC.
 
 **Does it work with our other Forever addons?**
 Yes. It runs cleanly alongside **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** and **Spell Forever**.
@@ -256,7 +256,7 @@ WoW eklentileri tek başına internete erişemediği için tam çevirileri küç
 
 - **Masaüstü penceresinde kanal seçici:** yazı kutusunun solundaki düğmeden mesajın gideceği kanalı seçin — Oyundaki kanal, **Say**, **Grup**, **Raid**, **Instance**, **Lonca**, **Genel** ya da **Fısıltı…** (WoW Forever'ın iki kelimelik adları da desteklenir). Seçiminiz ve son beş fısıltı alıcısı hatırlanır; satır başına `/p`, `/1` veya `/w İsim` yazarsanız yalnızca o mesaj oraya gider.
 - **Anahtarsız Google Translate:** hesap ya da anahtar gerekmeden kurar kurmaz çalışır.
-- **Doğal oyuncu dili için yapay zekâ:** kendi anahtarınızla **Groq** (console.groq.com ücretsiz plan), **Google Gemini**, **xAI Grok**, yerel **Ollama** veya OpenAI uyumlu herhangi bir servisi kullanabilirsiniz. **Günlük**, **Sade** veya **Kibar** konuşma tarzı seçilebilir; servis limitine takılırsa otomatik olarak Google Translate devreye girer.
+- **Doğal oyuncu dili için yapay zekâ:** kendi anahtarınızla **Cloudflare Workers AI**, **Groq**, **Google Gemini**, **OpenRouter** veya **Z.ai** (beşinin de ücretsiz kullanımı vardır), **Claude** veya **xAI Grok** (ücretli), yerel **Ollama** veya OpenAI uyumlu herhangi bir servisi kullanabilirsiniz. **Günlük**, **Sade** veya **Kibar** konuşma tarzı seçilebilir; servis limitine takılırsa önce anahtarını girdiğiniz öteki ücretsiz servisler, en son Google Translate devreye girer.
 - **Güvenli ve şeffaf:** program oyun belleğini okumaz, oyun dosyalarına dokunmaz ve oyunu oynamaz. Yalnızca sizin istediğiniz çeviriyi oyun penceresi öndeyken sohbete yazar (`/tf keys` ile tuş gönderimini kapatıp yalnızca panoda tutabilirsiniz).
 
 ### Oyun içinden seçilen 35 dil
@@ -301,7 +301,7 @@ WoW Forever'da savaş alanı ve boss savaşlarında (Retail'de zindan, raid ve P
 Görev penceresinin üstündeki mavi dil düğmesine tıklayarak özgün metne dönebilir ve otomatik görev çevirisini duraklatabilirsiniz; ya da **Görevler** sekmesinde **Görevleri kendiliğinden çevir** kutusunun işaretini kaldırabilirsiniz.
 
 **Sohbet metnim veya API anahtarım nereye gider?**
-Yalnızca çevrilmesini istediğiniz metin seçtiğiniz servise (varsayılan Google Translate) gönderilir. Çevrimdışı görevler ve sözlük aramaları bilgisayarınızdan hiç çıkmaz; girdiğiniz API anahtarı yalnızca kendi bilgisayarınızda saklanır.
+Yalnızca çevrilmesini istediğiniz metin seçtiğiniz servise (varsayılan Google Translate), o yanıt vermezse yedeklerine gönderilir. Çevrimdışı görevler ve sözlük aramaları bilgisayarınızdan hiç çıkmaz; girdiğiniz API anahtarı yalnızca kendi bilgisayarınızda saklanır.
 
 **Diğer Forever eklentilerimizle birlikte çalışır mı?**
 Evet. **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** ve **Spell Forever** ile sorunsuz çalışır.

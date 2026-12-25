@@ -2011,6 +2011,317 @@ def test_program_sends_only_characters_the_game_can_show():
         translator.openai_compatible = original
 
 
+# ---- masaüstü programının çeviri servisleri ----------------------------------------------
+ACCOUNT = "0123456789abcdef0123456789abcdef"
+seen_versions = []                                 # _ai_server'a gelen anthropic-version başlıkları
+
+
+def _ai_server(status=200, answer="hello", headers=(), reply=None):
+    """OpenAI uyumlu sahte servis; gelen istekleri (yol, anahtar, gövde) biriktirir. reply: yanıtın kendisi."""
+    import http.server
+    import json
+    import threading
+    seen = []
+    seen_versions.clear()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8")
+            seen.append((self.path, self.headers.get("Authorization"), json.loads(body)))
+            seen_versions.append(self.headers.get("anthropic-version"))
+            chat = {"choices": [{"message": {"content": answer}}]} if status == 200 else {"error": body}
+            self.send_response(status)
+            for name, value in headers:
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(json.dumps(reply or chat).encode("utf-8"))
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+def test_cloudflare_address_is_built_from_the_account_id():
+    translator = _bridge_main().translator
+    cloudflare = translator.SERVICE_BY_ID["cloudflare"]
+    url = "https://api.cloudflare.com/client/v4/accounts/%s/ai/v1" % ACCOUNT
+    for typed in (ACCOUNT, "  " + ACCOUNT.upper() + "\n", "https://dash.cloudflare.com/%s/ai/workers-ai" % ACCOUNT, url):
+        assert translator.full_address(cloudflare, typed) == url, typed
+    assert translator.shown_address(cloudflare, url) == ACCOUNT
+    assert translator.shown_address(cloudflare, cloudflare["base_url"]) == "", "yer tutucu kutuda görünmez"
+    for wrong in ("", "abc", ACCOUNT + "0", ACCOUNT[:-1]):
+        assert translator.full_address(cloudflare, wrong) == "", wrong
+        settings = {"base_url": translator.full_address(cloudflare, wrong), "model": "m", "api_key": "k"}
+        assert not translator.llm_ready(settings), "hesap kimliği olmadan Google kullanılır"
+    for service in translator.SERVICES:
+        if service["base_url"]:
+            assert translator.service_by_address(translator.full_address(service, service["base_url"].format(
+                account=ACCOUNT)) + "/") == service["id"]
+    assert translator.service_by_address("https://example.com/v1") == translator.service_by_address("") == "custom"
+
+
+def test_every_ai_service_sends_its_own_key_model_and_parameters():
+    translator = _bridge_main().translator
+    server, seen = _ai_server()
+    try:
+        for service in translator.SERVICES:
+            if service["id"] in ("google", "local", "custom", "claude"):     # Claude'un testi ayrı
+                continue
+            assert service["model"] and service["key_url"].startswith("https://"), service["id"]
+            settings = {"base_url": "http://127.0.0.1:%d/v1" % server.server_port, "model": service["model"],
+                        "api_key": "key-" + service["id"], "extra": service["extra"]}
+            assert translator.openai_compatible("selam", "en", settings) == "hello"
+            path, key, body = seen.pop()
+            assert path == "/v1/chat/completions" and key == "Bearer key-" + service["id"]
+            assert body["model"] == service["model"] and body["messages"][1]["content"] == "selam"
+            assert all(body[name] == value for name, value in service["extra"].items())
+    finally:
+        server.shutdown()
+
+
+def _claude_answers(translator, status=200, **reply):
+    """Claude seçiliyken sahte servise bir çeviri yaptırır: (çeviri ya da hata, gelen istek)."""
+    server, seen = _ai_server(status, reply=reply)
+    claude = translator.SERVICE_BY_ID["claude"]
+    original, translator.CLAUDE_HOST = translator.CLAUDE_HOST, "127.0.0.1"
+    try:
+        return translator.openai_compatible("gizli mesaj", "en", {
+            "base_url": "http://127.0.0.1:%d/v1/" % server.server_port, "model": claude["model"], "api_key": "k",
+            "extra": claude["extra"]}), seen[0]
+    except translator.TranslationError as exc:
+        return exc, seen[0]
+    finally:
+        translator.CLAUDE_HOST = original
+        server.shutdown()
+
+
+def test_claude_is_asked_through_its_own_api():
+    translator = _bridge_main().translator
+    claude = translator.SERVICE_BY_ID["claude"]
+    assert claude["base_url"] == "https://%s/v1" % translator.CLAUDE_HOST and claude["key_url"].startswith("https://")
+    assert translator.service_by_address(claude["base_url"]) == "claude"
+    # model önce düşünebilir: yalnızca metin parçaları çeviridir
+    answer, (path, key, body) = _claude_answers(translator, stop_reason="end_turn", content=[
+        {"type": "thinking", "thinking": "", "signature": "x"}, {"type": "text", "text": " secret "},
+        {"type": "text", "text": "message "}])
+    assert answer == "secret message", answer
+    assert path == "/v1/messages" and key == "Bearer k" and seen_versions == [translator.CLAUDE_VERSION]
+    assert body["model"] == claude["model"] and body["max_tokens"] >= 4000
+    assert body["messages"] == [{"role": "user", "content": "gizli mesaj"}] and "English" in body["system"]
+    assert body["output_config"] == {"effort": "low"}, "oyun bekliyor: az düşünür"
+    assert not {"temperature", "top_p", "top_k"} & set(body), "bu alanlar 400 döndürür"
+    # başka bir adres OpenAI biçiminde sorulmaya devam eder
+    server, seen = _ai_server()
+    settings = {"base_url": "http://127.0.0.1:%d/v1" % server.server_port, "model": "claude-haiku-5-5", "api_key": "k"}
+    assert translator.openai_compatible("selam", "en", settings) == "hello" and seen[0][0] == "/v1/chat/completions"
+    server.shutdown()
+
+
+def test_claude_answer_that_is_cut_or_refused_is_not_used():
+    translator = _bridge_main().translator
+    for reason in ("max_tokens", "refusal"):
+        answer, _ = _claude_answers(translator, stop_reason=reason, content=[{"type": "text", "text": "yarım"}])
+        assert isinstance(answer, translator.TranslationError) and "yarım" not in str(answer), reason
+    for reply in ({"content": None, "stop_reason": "end_turn"}, {"content": [{"type": "text", "text": "x"}]}):
+        assert isinstance(_claude_answers(translator, **reply)[0], translator.TranslationError), reply
+
+
+def test_paid_services_say_so_and_are_never_a_backup():
+    translator = _bridge_main().translator
+    paid = [service["id"] for service in translator.SERVICES if service.get("paid")]
+    assert paid == ["claude", "xai"] and not any(translator.SERVICE_BY_ID[name].get("free") for name in paid)
+    services = {service["id"]: {"base_url": "https://x", "model": "m", "api_key": "k"} for service in translator.SERVICES}
+    assert not set(paid) & {name for name, _settings in translator.backup_services("groq", services)}
+    assert [name for name, _settings in translator.backup_services("claude", services)] == [
+        "cloudflare", "groq", "gemini", "openrouter", "zai"], "Claude seçiliyken ücretsizler yedektir"
+
+
+def test_reason_hidden_in_a_bad_request_is_told():
+    main = _bridge_main()
+    translator = main.translator
+    answers = {"Your credit balance is too low to access the Anthropic API.": 402,
+               "This API key is not scoped to a workspace, so this request must include the header": 403,
+               "Incorrect API key provided. You can obtain an API key from": 401, "Please pass a valid API key": 401,
+               "messages: something else": 400}
+    for message, status in answers.items():
+        error, _ = _claude_answers(translator, 400, error={"message": message + " gizli mesaj"})
+        assert error.status == status, (message, error.status)
+        assert ("(" in str(error)) == (status != 400) and "gizli" not in str(error), error
+    assert {status for _sign, status, _hint in translator.BAD_REQUEST_REASONS} <= set(translator.REST_CODES)
+
+
+def test_service_error_says_why_without_repeating_the_message():
+    main = _bridge_main()
+    translator = main.translator
+    original = translator.google
+    translator.google = lambda text, target, timeout=0: "google"
+    try:
+        for status, hint in translator.HTTP_HINTS.items():
+            server, _ = _ai_server(status)
+            tool = translator.Translator({"provider": "openai", "openai": {
+                "base_url": "http://127.0.0.1:%d/v1" % server.server_port, "model": "m", "api_key": "k"}})
+            assert tool.translate("gizli mesaj", "en") == "google"
+            server.shutdown()
+            assert str(status) in tool.last_fallback and main.tr(hint) in tool.last_fallback, tool.last_fallback
+            assert "gizli" not in tool.last_fallback, "hata günlüğe yazılır, sohbet metni yazılmaz"
+    finally:
+        translator.google = original
+
+
+def _backup_config(**extra):
+    """Groq seçili; Cloudflare, OpenRouter ve ücretli xAI'nin de anahtarı var, Z.ai'ninki yok."""
+    entry = {"model": "m", "api_key": "k"}
+    return {"provider": "openai", "service": "groq", "openai": {**entry, "base_url": "https://groq", "extra": {}},
+            "services": {"openrouter": {**entry, "base_url": "https://openrouter"},
+                         "cloudflare": {**entry, "base_url": "https://cloudflare"},
+                         "xai": {**entry, "base_url": "https://xai"},
+                         "zai": {**entry, "base_url": "https://zai", "api_key": ""}}, **extra}
+
+
+class _FakeServices:
+    """Saat ve servisler sahte: answers servis adına göre metin, hata ya da işlev; asked sorulma sırası."""
+
+    def __init__(self, translator, **answers):
+        self.translator, self.answers, self.asked, self.now = translator, answers, [], 1000.0
+        self.saved = translator.openai_compatible, translator.google, translator.time
+
+    def __enter__(self):
+        self.translator.openai_compatible = self.ask
+        self.translator.google = lambda text, target, timeout=0: "google"
+        self.translator.time = type("Clock", (), {"monotonic": staticmethod(lambda: self.now)})
+        return self
+
+    def __exit__(self, *_):
+        self.translator.openai_compatible, self.translator.google, self.translator.time = self.saved
+
+    def ask(self, text, target, settings, style="", prompt="", timeout=0):
+        name = settings["base_url"].split("//")[1]
+        self.asked.append((name, timeout))
+        answer = self.answers[name]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer() if callable(answer) else answer
+
+    def names(self):
+        names, self.asked = [name for name, _timeout in self.asked], []
+        return names
+
+
+def test_backup_services_are_free_ones_with_a_key_in_order():
+    translator = _bridge_main().translator
+    order = lambda config: [service for service, _settings in translator.Translator(config).services()]  # noqa: E731
+    assert order(_backup_config()) == ["groq", "cloudflare", "openrouter"], "ücretli ve anahtarsız servis yedek olmaz"
+    assert order(_backup_config(backup_services=False)) == ["groq"]
+    assert order(_backup_config(provider="google")) == [], "Google seçiliyse yapay zekâ kullanılmaz"
+    backups = dict(translator.Translator(_backup_config()).services())
+    assert backups["cloudflare"]["extra"] == translator.SERVICE_BY_ID["cloudflare"]["extra"]
+
+
+def test_backup_translates_and_the_full_service_rests():
+    translator = _bridge_main().translator
+    full = translator.TranslationError("HTTP Error 429", 429)
+    with _FakeServices(translator, groq=full, cloudflare="yedek", openrouter="son") as fake:
+        tool = translator.Translator(_backup_config())
+        assert tool.translate("bir", "en") == "yedek" and fake.names() == ["groq", "cloudflare"]
+        assert tool.last_fallback == "Cloudflare Workers AI. Groq: HTTP Error 429"
+        tool.last_fallback = ""
+        assert tool.translate_quest("iki", "en") == tool.translate_either("üç", "tr", "en") == "yedek"
+        assert fake.names() == ["cloudflare"] * 2 and tool.last_fallback == "", "dinlenen servis denenmez, not düşülmez"
+        for pause in (60, 120, 240, 480, 900, 900):          # süre katlanır, 15 dakikada durur
+            fake.now += pause - 1
+            tool.translate("önce %s %s" % (pause, fake.now), "en")
+            assert fake.names() == ["cloudflare"], pause
+            fake.now += 2
+            tool.translate("sonra %s %s" % (pause, fake.now), "en")
+            assert fake.names() == ["groq", "cloudflare"], pause
+        tool.clear_cache()                                   # ayarlar kaydedildi: hemen yeniden denenir
+        fake.answers["groq"] = "seçili"
+        assert tool.translate("bir", "en") == "seçili" and fake.names() == ["groq"]
+        fake.answers["groq"] = translator.TranslationError("HTTP Error 429", 429, 5)     # servis 5 saniye istedi
+        tool.translate("dört", "en")
+        fake.now += 6
+        fake.names()
+        tool.translate("beş", "en")
+        assert fake.names()[0] == "groq"
+
+
+def test_backups_never_make_the_game_wait_longer():
+    translator = _bridge_main().translator
+    slow = translator.TranslationError("timed out")
+
+    def late(seconds):
+        def answer():
+            fake.now += seconds
+            raise slow
+        return answer
+
+    with _FakeServices(translator, groq=late(translator.TIMEOUT), cloudflare="yedek", openrouter="son") as fake:
+        tool = translator.Translator(_backup_config())
+        assert tool.translate("bir", "en") == "google" and fake.names() == ["groq"], "süre bitti: yedeğe geçilmez"
+        assert tool.last_fallback.startswith("Google Translate. Groq: ")
+        fake.answers["groq"] = late(3)
+        assert tool.translate("iki", "en") == "yedek", "zaman aşımı servisi dinlendirmez"
+        assert fake.asked == [("groq", translator.TIMEOUT), ("cloudflare", translator.TIMEOUT - 3)]
+        fake.names()
+        fake.answers["groq"] = ""                            # boş yanıt: öteki servislerin hakkı harcanmaz
+        assert tool.translate("üç", "en") == "google" and fake.names() == ["groq"]
+        for name in ("groq", "cloudflare", "openrouter"):
+            fake.answers[name] = translator.TranslationError("HTTP Error 401", 401)
+        assert tool.translate("dört", "en") == "google" and fake.names() == ["groq", "cloudflare", "openrouter"]
+
+
+def test_wait_time_asked_by_the_service_is_read():
+    translator = _bridge_main().translator
+    for value, seconds in (("7", 7), ("2.5", 2.5), ("Wed, 21 Oct 2026 07:28:00 GMT", 0), ("", 0)):
+        server, _ = _ai_server(429, headers=[("Retry-After", value)])
+        try:
+            translator.openai_compatible("a", "en", {"base_url": "http://127.0.0.1:%d" % server.server_port, "model": "m"})
+            raise AssertionError("429 hata olmalı")
+        except translator.TranslationError as exc:
+            assert (exc.status, exc.retry_after) == (429, seconds), value
+        finally:
+            server.shutdown()
+
+
+def test_each_service_keeps_its_own_key():
+    settings = _bridge_main().settings
+    groq = {"base_url": "https://api.groq.com/openai/v1", "model": "g", "api_key": "groq-key", "extra": {"x": 1}}
+    # tek servis tutan eski ayar: anahtar, adresinden anlaşılan servisin altına geçer
+    for config in ({"provider": "openai", "service": "groq", "openai": groq}, {"provider": "google", "openai": groq}):
+        services = settings.saved_services(config)
+        assert list(services) == ["groq"] and services["groq"]["api_key"] == "groq-key"
+    services["openrouter"] = {"base_url": "https://openrouter.ai/api/v1", "model": "o", "api_key": "or-key"}
+    services["zai"] = {"base_url": "https://api.z.ai/api/paas/v4", "model": "z", "api_key": ""}
+    services["local"] = {"base_url": "http://localhost:11434/v1", "model": "gemma", "api_key": ""}
+    stored = settings.services_to_save(services)
+    assert sorted(stored) == ["groq", "local", "openrouter"], "anahtarı olmayan servis yazılmaz"
+    assert "extra" not in stored["groq"]
+    # dosyadan okununca seçili servis en güncel hâliyle, ötekiler kendi anahtarlarıyla gelir
+    again = settings.saved_services({"provider": "openai", "service": "groq", "services": stored,
+                                     "openai": {**groq, "api_key": "new-key"}})
+    assert again["groq"]["api_key"] == "new-key" and again["openrouter"]["api_key"] == "or-key"
+    assert settings.saved_services({"provider": "google", "openai": {"base_url": "", "api_key": ""}}) == {}
+
+
+def test_desktop_program_texts_have_an_english_version():
+    import ast
+    main = _bridge_main()
+    texts = {service[name] for service in main.translator.SERVICES for name in ("label", "free", "paid")
+             if service.get(name)}
+    texts |= set(main.translator.HTTP_HINTS.values()) | {hint for *_, hint in main.translator.BAD_REQUEST_REASONS}
+    for name in ("settings.py", "translator.py", "main.pyw"):
+        with open(os.path.join(ROOT, "app", name), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        texts |= {node.args[0].value for node in ast.walk(tree) if isinstance(node, ast.Call)
+                  and getattr(node.func, "id", "") == "tr" and isinstance(node.args[0], ast.Constant)}
+    turkish = re.compile("[çğıöşüÇĞİÖŞÜ]")
+    missing = sorted(text for text in texts if text not in main.i18n.EN and turkish.search(text))
+    assert not missing, missing
+
+
 def test_memory_can_be_added_to_the_dictionary():
     _, g = boot()
     tf = g.TranslateForever
@@ -3551,6 +3862,120 @@ TranslateForeverDB = {
             assert tool.main([path, "--out", out]) == 0
         with open(out, encoding="utf-8") as f:
             assert json.load(f)["95776"]["progress"] == {"text": "Edited by hand."}
+
+
+def _api_quest(g, quest_id=176, **texts):
+    """Kendi görev sayfasını çizen eklentinin gördüğü: (çeviriler ya da None, durum)."""
+    result = g.TranslateForeverAPI.Quest(quest_id, g.PAGE if not texts else texts["page"])
+    translated, state = result if isinstance(result, tuple) else (result, None)
+    return (dict(translated.items()) if translated else None), state
+
+
+def test_other_addons_show_quest_translations_on_their_own_page():
+    """Navigator Forever'ın görev sayfası: çeviriyi TranslateForeverAPI'den alır, yazıları kendisi çizer."""
+    lua, g = _quest_boot()
+    api = g.TranslateForeverAPI
+    lua.execute("""
+        CHANGES = 0
+        TranslateForeverAPI.OnQuestChange(function() CHANGES = CHANGES + 1 end)
+        OWN = CreateFrame("Frame")
+        PAGE = { title = "Wanted: Hogger", objective = "Kill Hogger.",
+                 description = "Hogger is raiding.\\n\\nBring me his claw, Sabri." }
+        TranslateForeverQuestPacks = { tr = { Get = function(id)
+            if id == 94427 then
+                return { title = "Işık Dersi", objective = "Tanis ile konuş.", description = "Ey {name}, ğüç." }
+            elseif id == 500 then
+                return { title = "Yarım Görev" }
+            end
+        end } }
+    """)
+    assert api.version == 1 and api.QuestTag() == "TR" and api.QuestFont() is None
+    assert api.QuestTip(176, g.PAGE)[1] == "Görevi çevir"
+
+    # pakette olan görev: masaüstü programı olmadan, tıklamadan
+    translated, state = _api_quest(g, 94427)
+    assert state == "translated" and translated == {
+        "title": "Isik Dersi", "objective": "Tanis ile konus.", "description": "Ey Sabri, güç."}, translated
+    assert api.QuestTip(94427, g.PAGE)[1] == "Özgün metin"
+    api.ClickQuest(94427, g.PAGE, g.OWN)                 # özgün metne dön: ayar bütün görev pencereleriyle ortak
+    assert _api_quest(g, 94427) == (None, "off") and g.TranslateForeverDB.questAuto is False and g.CHANGES > 0
+    api.ClickQuest(94427, g.PAGE, g.OWN)
+    assert _api_quest(g, 94427)[1] == "translated" and not g.TranslateForeverBridge.shown
+
+    # pakette olmayan görev: tıklayınca köprüden istenir, gelince sayfa yeniden çizilir ve kütüphaneye girer
+    assert _api_quest(g) == (None, "none") and not g.TranslateForeverBridge.shown
+    before = g.CHANGES
+    api.ClickQuest(176, g.PAGE, g.OWN)
+    assert _api_quest(g) == (None, "waiting") and g.CHANGES > before
+    frames = _collect_frames(g)
+    text = "".join(f.text.split("\n", 3)[3] for f in frames)
+    assert text.endswith("Wanted: Hogger\n\nKill Hogger.\n\nHogger is raiding.\n\nBring me his claw, Sabri."), text
+    before = g.CHANGES
+    g.ReceiverPaste("[[TF:1:tr]]Aranıyor<br><br>Öldür.<br><br>Saldırıyor.<br><br>Getir, Sabri.")
+    assert g.CHANGES > before and g.TranslateForever.QuestPanel() is None
+    translated, state = _api_quest(g)
+    assert state == "translated" and translated["description"] == "Saldiriyor.\n\nGetir, Sabri.", translated
+    assert g.TranslateForeverDB.quests.tr[176].title == "Aranıyor", "oyunun kendi görev penceresiyle ortak kütüphane"
+
+    # bir bölümü eksik: eldeki gösterilir, tıklama yalnızca eksiği ister
+    lua.execute('HALF = { title = "Half a quest", objective = "Find the other half." }')
+    assert _api_quest(g, 500, page=g.HALF) == ({"title": "Yarim Görev"}, "partial")
+    assert api.QuestTip(500, g.HALF)[1] == "Eksik bölümü çevir"
+    api.ClickQuest(500, g.HALF, g.OWN)
+    assert _api_quest(g, 500, page=g.HALF) == ({"title": "Yarim Görev"}, "waiting")
+    frames = _collect_frames(g)
+    assert "Half a quest" not in frames[0].text and "Find the other half." in frames[0].text
+    g.ReceiverPaste("[[TF:2:tr]](çeviri yapılamadı: zaman aşımı)")
+    assert _api_quest(g, 500, page=g.HALF)[1] == "partial" and "zaman aşımı" in g.TranslateForever.QuestPanel().text.text
+    g.OWN.hooks.OnHide(g.OWN)
+    assert not g.TranslateForever.QuestPanel().shown, "sayfa kapanınca not da kapanır"
+
+
+def test_other_addons_pass_odd_values_without_errors():
+    lua, g = _quest_boot()
+    lua.execute("""
+        PAGE = { title = "Wanted: Hogger" }
+        SECRET = "gizli"
+        function issecretvalue(v) return v == SECRET end
+        HIDDEN = { title = SECRET, description = 5 }
+        TranslateForeverAPI.OnQuestChange(nil)
+    """)
+    api = g.TranslateForeverAPI
+    for quest_id, page in ((None, g.PAGE), ("x", g.PAGE), ("gizli", g.PAGE), (176, None), (176, g.HIDDEN)):
+        assert _api_quest(g, quest_id, page=page) == (None, "none"), (quest_id, page)
+        api.ClickQuest(quest_id, page, None)
+        assert api.QuestTip(quest_id, page)[1] == "Görevi çevir"
+    assert not g.TranslateForeverBridge.shown
+    api.ClickQuest(176, g.PAGE, None)                    # çerçeve verilmese de çalışır
+    _collect_frames(g)
+    g.RunTimers()                                        # köprü yok: neden bir notla söylenir, sayfa özgün kalır
+    assert _api_quest(g, page=g.PAGE) == (None, "none") and g.TranslateForever.QuestPanel().shown
+
+
+def test_no_note_opens_when_the_other_addons_page_was_closed_meanwhile():
+    """Sayfa haritanın içinde: harita kapanınca kendisi "gösteriliyor" kalır (IsShown), ama görünmez (IsVisible)."""
+    for visible in (True, False):
+        lua, g = _quest_boot()
+        lua.execute("""
+            PAGE = { title = "Wanted: Hogger" }
+            OWN = CreateFrame("Frame")
+            VISIBLE = true
+            function OWN:IsVisible() return VISIBLE end
+        """)
+        g.TranslateForeverAPI.ClickQuest(176, g.PAGE, g.OWN)
+        _collect_frames(g)
+        g.VISIBLE = visible
+        g.RunTimers()                                    # köprü yanıt vermedi
+        panel = g.TranslateForever.QuestPanel()
+        assert g.OWN.shown and bool(panel and panel.shown) == visible, visible
+
+
+def test_other_addons_get_the_open_font_for_languages_the_game_font_lacks():
+    lua, g = _quest_boot()
+    lua.execute('TranslateForeverDB.bridgeMy = "pl"')
+    font = g.TranslateForeverAPI.QuestFont()
+    assert g.TranslateForeverAPI.QuestTag() == "PL"
+    assert (font is None) or font[0] == BODY_FONT, font
 
 
 def test_quest_command_without_open_quest():

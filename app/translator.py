@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -10,6 +13,10 @@ from i18n import tr
 
 TIMEOUT = 8
 QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
+MIN_ATTEMPT_SECONDS = 1.0                            # bundan az süre kaldıysa sıradaki servis denenmez, Google çevirir
+# Bu kodları döndüren servis bir süre denenmez; her yinelemede süre ikiye katlanır.
+REST_CODES = (401, 402, 403, 404, 429)
+REST_SECONDS, REST_MAX_SECONDS = 60, 900
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
     ("tr", "Türkçe", "Turkish"), ("en", "İngilizce", "English"), ("de", "Almanca", "German"),
@@ -27,21 +34,102 @@ LANGUAGES = [
 ]
 LANGUAGE_NAMES = {code: english for code, _name, english in LANGUAGES}
 
-# Hazır servis seçenekleri. Google dışındakiler OpenAI uyumlu sohbet API'si kullanır ve kişinin
-# kendi anahtarını ister. extra: servise özel ek istek parametreleri.
+# Hazır servis seçenekleri. Google ve Claude dışındakiler OpenAI uyumlu sohbet API'si kullanır; Google
+# dışındakiler kişinin kendi anahtarını ister. extra: servise özel ek istek parametreleri. free: ücretsiz
+# kullanımın, paid: ücretli servisin ayar penceresinde görünen özeti; sayılar servislerin kendi
+# sayfalarından ve sık değişir, o yüzden tarihi yazar. Yalnızca free olanlar yedek olur (backup_services).
+# base_url içindeki {account}, kişinin hesap kimliğiyle doldurulur (full_address).
 SERVICES = [
     {"id": "google", "label": "Google Translate (anahtarsız)", "base_url": "", "model": "", "key_url": "", "extra": {}},
+    {"id": "cloudflare", "label": "Cloudflare Workers AI",
+     "base_url": "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1",
+     "model": "@cf/google/gemma-4-26b-a4b-it", "key_url": "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+     "extra": {"chat_template_kwargs": {"enable_thinking": False}},
+     "free": "Ücretsiz: günde 10.000 nöron, yaklaşık 2.500 kısa mesaj (Aralık 2026)."},
     {"id": "groq", "label": "Groq", "base_url": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b",
-     "key_url": "https://console.groq.com/keys", "extra": {"reasoning_effort": "low", "include_reasoning": False}},
+     "key_url": "https://console.groq.com/keys", "extra": {"reasoning_effort": "low", "include_reasoning": False},
+     "free": "Ücretsiz: günde 100 istek (Aralık 2026)."},
     {"id": "gemini", "label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-     "model": "gemini-3.5-flash-lite", "key_url": "https://aistudio.google.com/apikey", "extra": {}},
+     "model": "gemini-3.5-flash-lite", "key_url": "https://aistudio.google.com/apikey", "extra": {},
+     "free": "Ücretsiz kullanımı vardır; günlük sınırınız AI Studio'da yazar."},
+    # Ücretsiz modeller yoğun saatlerde dolabilir: models, OpenRouter'ın sırayla deneyeceği yedeklerdir.
+    {"id": "openrouter", "label": "OpenRouter", "base_url": "https://openrouter.ai/api/v1",
+     "model": "google/gemma-4-31b-it:free", "key_url": "https://openrouter.ai/settings/keys",
+     "extra": {"models": ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free"],
+               "reasoning": {"enabled": False}},
+     "free": "Ücretsiz modeller: günde 50 istek (Aralık 2026)."},
+    {"id": "zai", "label": "Z.ai (GLM)", "base_url": "https://api.z.ai/api/paas/v4", "model": "glm-4.7-flash",
+     "key_url": "https://z.ai/manage-apikey/apikey-list", "extra": {"thinking": {"type": "disabled"}},
+     "free": "glm-4.7-flash modeli ücretsizdir (Aralık 2026); aynı anda az sayıda istek kabul eder."},
+    {"id": "claude", "label": "Claude (Anthropic)", "base_url": "https://api.anthropic.com/v1", "model": "claude-haiku-5-5",
+     "key_url": "https://platform.claude.com/keys/api-keys", "extra": {"output_config": {"effort": "low"}},
+     "paid": "Ücretli: Claude Console hesabınızdaki krediden düşer (Aralık 2026: 1.000 kısa mesaj yaklaşık "
+             "0,05-0,20 dolar). claude.ai üyeliğiyle giriş yapılamaz; anahtarı tek bir çalışma alanı "
+             "(workspace) için oluşturun."},
     {"id": "xai", "label": "xAI Grok", "base_url": "https://api.x.ai/v1", "model": "grok-4.20-0309-non-reasoning",
-     "key_url": "https://console.x.ai", "extra": {}},
+     "key_url": "https://console.x.ai", "extra": {}, "paid": "Ücretli: xAI hesabınızdaki krediden düşer."},
     {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
      "key_url": "", "extra": {}},
     {"id": "custom", "label": "Başka bir servis (OpenAI uyumlu)", "base_url": "", "model": "", "key_url": "", "extra": {}},
 ]
 SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
+
+
+def needs_account(service: dict) -> bool:
+    """Servisin adresi kişinin hesap kimliğini içeriyor mu (Cloudflare)."""
+    return "{account}" in service["base_url"]
+
+
+def account_id(text: str) -> str:
+    """Yazılan ya da yapıştırılan metindeki (panel adresi de olabilir) 32 karakterlik hesap kimliği."""
+    match = re.search(r"(?<![0-9a-z])[0-9a-f]{32}(?![0-9a-z])", (text or "").lower())
+    return match.group(0) if match else ""
+
+
+def full_address(service: dict, typed: str) -> str:
+    """Ayar penceresindeki kutudan servisin adresi; hesap kimliği gerekip de yoksa boş."""
+    if not needs_account(service):
+        return (typed or "").strip()
+    account = account_id(typed)
+    return service["base_url"].format(account=account) if account else ""
+
+
+def shown_address(service: dict, base_url: str) -> str:
+    """full_address'in tersi: kutuda adres, hesap kimliği isteyen serviste yalnızca kimlik görünür."""
+    return account_id(base_url) if needs_account(service) else base_url or ""
+
+
+def service_by_address(base_url: str) -> str:
+    """Kayıtlı bir adresin hangi hazır servise ait olduğu; hiçbiri değilse "custom"."""
+    base_url = (base_url or "").strip().rstrip("/")
+    for service in SERVICES:
+        expected = full_address(service, base_url if needs_account(service) else service["base_url"])
+        if expected and expected == base_url:
+            return service["id"]
+    return "custom"
+
+
+def current_service(config: dict) -> str:
+    """Kayıtlı ayarların hangi servis seçimine denk geldiği."""
+    if config.get("provider") != "openai":
+        return "google"
+    if config.get("service") in SERVICE_BY_ID and config.get("service") != "google":
+        return config["service"]
+    return service_by_address((config.get("openai") or {}).get("base_url"))
+
+
+def backup_services(active: str, services: dict) -> list[tuple[str, dict]]:
+    """Seçili servis (active) yanıt vermezse sırayla denenecekler: anahtarı girilmiş öteki ücretsiz
+    servisler, SERVICES sırasıyla. Ücretli servis yedek olmaz: kişinin haberi olmadan para harcanırdı."""
+    found = []
+    for preset in SERVICES:
+        entry = services.get(preset["id"])
+        if preset.get("free") and preset["id"] != active and isinstance(entry, dict) and entry.get("api_key"):
+            settings = {**entry, "extra": preset["extra"]}
+            if llm_ready(settings):
+                found.append((preset["id"], settings))
+    return found
+
 
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
@@ -116,7 +204,52 @@ def same_language(a: str, b: str) -> bool:
 
 
 class TranslationError(Exception):
-    pass
+    """status: servisin HTTP kodu (yoksa 0); retry_after: servisin istediği bekleme, saniye (yoksa 0)."""
+
+    def __init__(self, message: str, status: int = 0, retry_after: float = 0):
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> float:
+    try:
+        return max(0.0, float(exc.headers.get("Retry-After") or 0))
+    except (TypeError, ValueError, AttributeError):          # tarih biçimi kullanılmaz
+        return 0.0
+
+
+# Servisin döndürdüğü HTTP kodunun anlamı. Yanıtın gövdesi gösterilmez: içinde sohbet metni olabilir ve
+# hata günlüğe de yazılır.
+HTTP_HINTS = {
+    401: "anahtar kabul edilmedi",
+    402: "servis ödeme istiyor",
+    403: "anahtarın bu servis ya da model için izni yok",
+    404: "adres ya da model bulunamadı",
+    429: "kullanım sınırı doldu ya da istekler çok sık",
+}
+# Bazı servisler bu durumlarda da 400 döndürür, nedeni yalnızca yanıtın gövdesinde yazar:
+# (gövdede aranan söz, asıl kod, açıklama)
+BAD_REQUEST_REASONS = [
+    ("credit balance is too low", 402, "hesapta kredi kalmadı"),                                    # Claude
+    ("not scoped to a workspace", 403, "anahtarı tek bir çalışma alanı (workspace) için oluşturun"),   # Claude
+    ("Incorrect API key", 401, HTTP_HINTS[401]),                                                    # xAI
+    ("valid API key", 401, HTTP_HINTS[401]),                                                        # Gemini
+]
+
+
+def _http_error(exc: urllib.error.HTTPError) -> TranslationError:
+    status, hint = exc.code, HTTP_HINTS.get(exc.code)
+    if status == 400:
+        try:
+            answer = exc.read(4000).decode("utf-8", "replace")
+        except Exception:                                # gövde okunamadı: neden bilinmiyor
+            answer = ""
+        for sign, meaning, reason in BAD_REQUEST_REASONS:
+            if sign in answer:
+                status, hint = meaning, reason
+                break
+    return TranslationError(f"{exc} ({tr(hint)})" if hint else str(exc), status, _retry_after(exc))
 
 
 def _post(url: str, data: bytes, headers: dict[str, str], timeout: float = TIMEOUT):
@@ -124,6 +257,8 @@ def _post(url: str, data: bytes, headers: dict[str, str], timeout: float = TIMEO
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise _http_error(exc) from exc
     except Exception as exc:  # ağ, HTTP ve JSON hataları kullanıcıya tek tip gösterilir
         raise TranslationError(str(exc)) from exc
 
@@ -159,25 +294,52 @@ def llm_ready(settings: dict) -> bool:
     return local or bool((settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY"))
 
 
+CLAUDE_HOST = "api.anthropic.com"
+CLAUDE_VERSION = "2026-10-21"
+CLAUDE_MAX_TOKENS = 8000                             # üst sınır, harcama değil; modelin düşünmesi de buna sayılır
+
+
+def _claude(base_url: str, model: str, prompt: str, text: str, extra: dict, headers: dict, timeout: float) -> str:
+    """Claude'un kendi API'si (Messages). OpenAI uyumlu adresi "az düşün" ayarını yok sayar ve Anthropic
+    onu deneme amaçlı sunar."""
+    body = {"model": model, "max_tokens": CLAUDE_MAX_TOKENS, "system": prompt,
+            "messages": [{"role": "user", "content": text}], **extra}
+    result = _post(base_url + "/messages", json.dumps(body).encode("utf-8"),
+                   {**headers, "anthropic-version": CLAUDE_VERSION}, timeout)
+    try:
+        answer = "".join(block["text"] for block in result["content"] if block["type"] == "text").strip()
+        finished = result["stop_reason"] == "end_turn"
+    except (KeyError, TypeError) as exc:
+        raise TranslationError(tr("API beklenmeyen bir yanıt döndürdü")) from exc
+    if not finished:                                 # yanıt yarım kaldı ya da model çevirmeyi reddetti
+        raise TranslationError(tr("servis çeviriyi tamamlamadı"))
+    return answer
+
+
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
                       prompt: str = "", timeout: float = TIMEOUT) -> str:
-    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
+    """Yapay zekâ servisine çevirtir; Claude'un adresi kendi API'siyle çağrılır. prompt verilirse oyun
+    sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
     if not base_url or not model:
         raise TranslationError(tr("Ayarlar'da adres ve model doldurulmalı"))
-    body = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": prompt or system_prompt(target, style)},
-            {"role": "user", "content": text},
-        ],
-        **(settings.get("extra") or {}),                 # servise özel ek parametreler
-    }
+    prompt = prompt or system_prompt(target, style)
+    extra = settings.get("extra") or {}                  # servise özel ek parametreler
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
+    if urllib.parse.urlparse(base_url).hostname == CLAUDE_HOST:
+        return _claude(base_url, model, prompt, text, extra, headers, timeout)
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": text},
+        ],
+        **extra,
+    }
     result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
     try:
         return result["choices"][0]["message"]["content"].strip()
@@ -202,30 +364,67 @@ def game_text(text: str) -> str:
 class Translator:
     def __init__(self, config: dict):
         self.config = config
-        self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
+        self.last_fallback = ""                          # yedek kullanıldıysa: çeviren servis ve nedeni
         self._cache: dict[tuple[str, str], str] = {}
+        self._resting: dict[str, tuple[float, float]] = {}   # servis -> (ne zamana dek denenmez, kaç saniyeydi)
 
     def uses_llm(self) -> bool:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
 
     def clear_cache(self) -> None:
+        """Ayarlar değişti: eski çeviriler ve dinlendirilen servisler unutulur."""
         self._cache.clear()
+        self._resting.clear()
+
+    def services(self) -> list[tuple[str, dict]]:
+        """Denenecek yapay zekâ servisleri: seçili olan, sonra yedekleri. Boşsa Google çevirir."""
+        if not self.uses_llm():
+            return []
+        active = current_service(self.config)
+        backups = (backup_services(active, self.config.get("services") or {})
+                   if self.config.get("backup_services", True) else [])
+        return [(active, self.config["openai"]), *backups]
+
+    def _ask(self, text: str, target: str, style: str = DEFAULT_STYLE, prompt: str = "",
+             timeout: float = TIMEOUT) -> str:
+        """Servisleri sırayla dener; hiçbiri çevirmezse boş döner ve çeviriyi Google yapar. Süre bütün
+        sıra içindir: oyun yanıtı bekler, yedekler beklemeyi uzatmamalı."""
+        deadline = time.monotonic() + timeout
+        answer, used, failures = "", "Google Translate", []
+        for service, settings in self.services():
+            now = time.monotonic()
+            if self._resting.get(service, (0, 0))[0] > now:
+                continue
+            if deadline - now < MIN_ATTEMPT_SECONDS:
+                break
+            label = tr(SERVICE_BY_ID[service]["label"])
+            try:
+                answer = openai_compatible(text, target, settings, style, prompt, deadline - now)
+            except TranslationError as exc:
+                self._rest(service, exc)
+                failures.append(f"{label}: {exc}")
+                continue
+            self._resting.pop(service, None)
+            if answer:
+                used = label
+            else:                                        # anlamsız sözcüğe boş yanıt verilebilir: başkası denenmez
+                failures.append(f"{label}: " + tr("Boş çeviri döndü"))
+            break
+        if failures:
+            self.last_fallback = used + ". " + "; ".join(failures)
+        return answer
+
+    def _rest(self, service: str, error: TranslationError) -> None:
+        """Sınırı dolan ya da anahtarı geçersiz servis her mesajda yeniden denenmesin."""
+        if error.status in REST_CODES:
+            pause = error.retry_after or max(REST_SECONDS, 2 * self._resting.get(service, (0, 0))[1])
+            pause = min(pause, REST_MAX_SECONDS)
+            self._resting[service] = (time.monotonic() + pause, pause)
 
     def translate(self, text: str, target: str) -> str:
         key = (text, target)
         if key not in self._cache:
-            if self.uses_llm():
-                try:
-                    result = openai_compatible(text, target, self.config.get("openai") or {},
-                                               self.config.get("style") or DEFAULT_STYLE)
-                except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
-                    self.last_fallback = str(exc)
-                    result = google(text, target)
-                if not result:                           # yapay zekâ anlamsız sözcüğe boş yanıt verebilir
-                    self.last_fallback = tr("Boş çeviri döndü")
-                    result = google(text, target)
-            else:
-                result = google(text, target)
+            result = self._ask(text, target, self.config.get("style") or DEFAULT_STYLE) or google(text, target)
             result = game_text(result) or text           # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
             if len(self._cache) > 500:
                 self._cache.clear()
@@ -236,17 +435,8 @@ class Translator:
         """Görev metni: paragraflar korunur. Yapay zekâ servisi görev yönergesiyle, olmazsa Google çevirir."""
         key = ("quest:" + target, text)
         if key not in self._cache:
-            result = ""
-            if self.uses_llm():
-                try:
-                    result = openai_compatible(text, target, self.config.get("openai") or {},
-                                               prompt=quest_prompt(target), timeout=QUEST_TIMEOUT)
-                except TranslationError as exc:
-                    self.last_fallback = str(exc)
-                if not result and not self.last_fallback:
-                    self.last_fallback = tr("Boş çeviri döndü")
-            if not result:
-                result = google(text, target, QUEST_TIMEOUT)
+            result = (self._ask(text, target, prompt=quest_prompt(target), timeout=QUEST_TIMEOUT)
+                      or google(text, target, QUEST_TIMEOUT))
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = game_text(result) or text
@@ -257,15 +447,7 @@ class Translator:
         Yapay zekâ servisi yönü kendisi seçer (tek istek); Google'da algılanan dile bakılır."""
         key = ("either:" + mine + ">" + other, text)
         if key not in self._cache:
-            result = ""
-            if self.uses_llm():
-                try:
-                    result = openai_compatible(text, mine, self.config.get("openai") or {},
-                                               prompt=everyday_prompt(mine, other))
-                except TranslationError as exc:
-                    self.last_fallback = str(exc)
-                if not result and not self.last_fallback:
-                    self.last_fallback = tr("Boş çeviri döndü")
+            result = self._ask(text, mine, prompt=everyday_prompt(mine, other))
             if not result:
                 result, source = google_detect(text, mine)
                 if same_language(source, mine) or result.strip().lower() == text.strip().lower():

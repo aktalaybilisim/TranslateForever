@@ -2,6 +2,24 @@
 
 Notes for versions up to 1.7.2 are on the [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) page.
 
+## 1.9.0 (2026-12-25)
+
+- **Three more AI services with free usage** in the desktop program: Cloudflare Workers AI, OpenRouter and Z.ai, next to
+  Groq and Google Gemini. Each needs your own key; Cloudflare also asks for your account ID, and a pasted dashboard link
+  works too. The settings window shows what each service gives for free.
+- **Claude (Anthropic) is a ready choice too**, with your own API key from the Claude Console. It is paid, and the
+  settings window says so. It is asked through Claude's own API. A step-by-step guide to every service is in the README.
+- **Backup services.** If the chosen service reaches its limit or does not answer, the other free services you entered a
+  key for are tried, and Google Translate last. The wait does not get longer, a service that reached its limit is left
+  alone for a while, and paid services are never used as a backup. The settings window shows the order and has a box to
+  turn this off.
+- **Every service keeps its own key.** Changing the service used to leave the old key in the box, where it could be sent
+  to the new service. Coming back to a service no longer asks for its key again.
+- Error messages say what happened: key not accepted, no credit left, usage limit reached, address or model not found.
+- **Quest translations for other addons' quest pages.** An addon that draws its own quest page can now show the
+  translation and a language button there (`TranslateForeverAPI`, described at the end of `Quest.lua`). Navigator
+  Forever's quest page is the first to use it; it needs a version of Navigator Forever newer than 0.6.4.
+
 ## 1.8.2 (2026-12-24)
 
 - **Whispers no longer stay on the clipboard.** Where the addon cannot write a `/w Name` command (whispers to Battle.net

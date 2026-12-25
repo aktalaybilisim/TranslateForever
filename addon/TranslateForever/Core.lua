@@ -366,6 +366,7 @@ TF.Safe = Safe
 local function IsSecret(v)
     return type(issecretvalue) == "function" and issecretvalue(v)
 end
+TF.IsSecret = IsSecret
 
 local function CharCount(s)
     return strlenutf8 and strlenutf8(s) or #s

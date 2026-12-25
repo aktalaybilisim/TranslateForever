@@ -62,7 +62,9 @@ DEFAULT_CONFIG = {
     "ui_language": "",                               # "tr" / "en"; boşsa Windows'un diline göre
     "provider": "google",
     "service": "google",
-    "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
+    "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},   # seçili yapay zekâ servisi
+    "services": {},                                  # her servisin kendi anahtarı, modeli ve adresi (ayar penceresi)
+    "backup_services": True,                         # seçili servis yanıt vermezse anahtarı girilmiş ötekiler denenir
     "sound": True,
     "opacity": 0.94,
     "font_size": 11,
@@ -77,8 +79,8 @@ DEFAULT_CONFIG = {
     "window": {"x": 40, "y": 420, "w": 480, "h": 260},
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
-SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey", "update_check")
+SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "services",
+                 "backup_services", "sound", "window_auto_send", "style", "hotkey", "update_check")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -274,7 +276,9 @@ def _old_config_rank(path: str) -> tuple[bool, bool, float]:
         with open(path, encoding="utf-8") as f:
             saved = json.load(f)
         openai = saved.get("openai") if isinstance(saved, dict) else None
-        has_key = isinstance(openai, dict) and bool(openai.get("api_key"))
+        services = saved.get("services") if isinstance(saved, dict) else None
+        entries = [openai, *(services.values() if isinstance(services, dict) else ())]
+        has_key = any(isinstance(entry, dict) and entry.get("api_key") for entry in entries)
         custom = isinstance(saved, dict) and saved.get("service", "google") != "google"
         return has_key, custom, os.path.getmtime(path)
     except (OSError, ValueError):
@@ -858,7 +862,9 @@ class App:
         pair = f"{self.config['my_language']} ↔ {self.config['game_language']}"
         if self.translator.uses_llm():
             model = self.config["openai"].get("model")
-            return tr("Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.").format(pair, model), "note"
+            backups = [tr(translator.SERVICE_BY_ID[service]["label"]) for service, _ in self.translator.services()[1:]]
+            return tr("Çeviri ({}): yapay zekâ ({}); yanıt vermezse {}.").format(
+                pair, model, " → ".join([*backups, "Google"])), "note"
         if self.config.get("provider") == "openai":
             return tr("Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.").format(pair), "note"
         return tr("Çeviri ({}): Google Translate.").format(pair), "note"
@@ -963,7 +969,7 @@ class App:
             except TranslationError as exc:
                 error = str(exc)
             if self.translator.last_fallback:
-                trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", self.translator.last_fallback[:150])
+                trace.info("yapay zekâ servisi hatası, yedeği çevirdi: %s", self.translator.last_fallback[:250])
                 self.translator.last_fallback = ""
             trace.info("günlük çeviri: %s", "tamam" if result else "hata")
             self.events.put(("done", lambda: self._show_popup(text, result or "", error or "", window)))
@@ -1172,12 +1178,12 @@ class App:
                 error = repr(exc)
             trace.info("çeviri (%s, %s): %s, %.2f sn", mode, target,
                        "tamam" if result else "hata: " + str(error)[:150], time.monotonic() - started)
-            if self.translator.last_fallback:             # yapay zekâ servisi çalışmadı, Google kullanıldı
-                reason = self.translator.last_fallback[:150]
+            if self.translator.last_fallback:             # servis çalışmadı, yedeği ya da Google çevirdi
+                reason = self.translator.last_fallback[:250]
                 self.translator.last_fallback = ""
-                trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", reason)
+                trace.info("yapay zekâ servisi hatası, yedeği çevirdi: %s", reason)
                 self.events.put(("done", lambda: self._write(
-                    [(tr("Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ") + reason, "error")])))
+                    [(tr("Servis yanıt vermedi, yedeği çevirdi: ") + reason, "error")])))
             if mode == "return":
                 answer = result if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started)

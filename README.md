@@ -9,7 +9,7 @@ Masaüstü programı oyun dışında da işe yarar: tarayıcıda, Discord'da, e-
 
 *In-game chat translation for World of Warcraft Forever, Classic Era and Retail. Type in your own language and send it
 translated; click any incoming message to read it in your language. 35 languages, Google Translate
-out of the box, optional AI services (Groq, Gemini, Grok, local models) with your own API key.
+out of the box, optional AI services (Cloudflare, Groq, Gemini, OpenRouter, Z.ai, Claude, Grok, local models) with your own API key.
 The interface is available in English and Turkish. The desktop program also works outside
 the game: select text in any Windows program and press Ctrl+Shift+Space to translate it.*
 
@@ -79,8 +79,9 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
 - **Çevrimdışı çeviri.** Masaüstü programı çalışmıyorsa eklenti, içindeki oyun sözlüğüyle 8 dilde
   (Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Portekizce, Rusça) çeviri yapar.
 - **Çeviri servisi seçimi.** Anahtar gerektirmeyen Google Translate ile hemen çalışır. Günlük oyun
-  konuşması gibi çeviri için kendi anahtarınızla Groq, Google Gemini, xAI Grok, bilgisayarınızdaki
-  bir model (Ollama) ya da OpenAI uyumlu başka bir servis kullanılabilir.
+  konuşması gibi çeviri için kendi anahtarınızla Cloudflare Workers AI, Groq, Google Gemini,
+  OpenRouter, Z.ai, Claude, xAI Grok, bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka bir
+  servis kullanılabilir; ilk beşinin ücretsiz kullanımı vardır.
 - **Oyunla uyumlu arayüz.** Oyunun kendi pencere, düğme, sohbet sekmesi ve çark çizimlerini kullanır;
   Options > AddOns listesinde üç sekmeli bir ayar sayfası vardır: Sohbet, Görevler (görev paketinin
   durumu, kendiliğinden çeviri, görev kütüphanesi) ve Hazır mesajlar.
@@ -276,7 +277,8 @@ Görev metinlerini anlamayan oyuncular için: görevi kendi dilinizde okuyun.
   `/reload` ile diske yazar.
 - **Çeviri servisi:** köprünün **Ayarlar**'da seçtiğiniz servis kullanılır. Yapay zekâ servisleri
   (Groq, Gemini...) görev metnine özel bir yönergeyle çevirir: anlatının tonu korunur, karakter, yer ve
-  eşya adları değiştirilmez. Yapay zekâ yanıt vermezse Google Translate devreye girer.
+  eşya adları değiştirilmez. Yapay zekâ yanıt vermezse [yedekleri](#yedek-servisler), en son Google
+  Translate devreye girer.
 
 ### Kaç görev, hangi dillerde
 
@@ -427,9 +429,11 @@ masaüstü programı (Google ya da yapay zekâ) çok daha iyi çevirir.
   dil kutularını kilitler. Program dilleri bir an kaçırırsa eklenti yanıttaki dilden bunu anlar ve
   yeniden gönderir. Önceki sürümden geçerken diller bir kez programdan alınır.
 - Servis ve anahtar için köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
-- **Çeviri servisi:** Google Translate (anahtarsız, varsayılan), Groq, Google Gemini, xAI Grok,
-  bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka bir servis. Servis seçilince adres
-  ve model hazır gelir.
+- **Çeviri servisi:** Google Translate (anahtarsız, varsayılan), Cloudflare Workers AI, Groq, Google
+  Gemini, OpenRouter, Z.ai, Claude, xAI Grok, bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka
+  bir servis. Servis seçilince adres ve model hazır gelir. Her servisin anahtarı ayrı saklanır:
+  servis değiştirip geri dönünce yeniden girmeniz gerekmez. Adım adım anlatım:
+  [Servis rehberi](#servis-rehberi).
 - **Konuşma tarzı** (yalnızca yapay zekâ servislerinde): **Günlük** oyuncu diliyle rahat ve kısa
   çevirir; **Sade** kısa ve basit cümleler kurar, anadili o dil olmayanlar için en anlaşılırıdır;
   **Kibar** nazik ve özenli yazar. Hiçbiri anlamı değiştirmez.
@@ -439,12 +443,70 @@ masaüstü programı (Google ya da yapay zekâ) çok daha iyi çevirir.
   gösterir.
 - **Dene:** kaydetmeden önce bir cümleyi seçili servisle çevirip sonucu gösterir.
 
-Anahtar girilmezse ya da servis yanıt vermezse çeviriyi Google Translate yapar. Google kelime kelime
+Anahtar girilmezse çeviriyi Google Translate yapar; servis yanıt vermezse
+[yedekleri](#yedek-servisler) ve en son yine Google denenir. Google kelime kelime
 çevirir; yapay zekâ servisleri günlük oyun konuşması gibi çevirir.
+
+### Ücretsiz yapay zekâ servisleri
+
+Sınırlar servislerin kendi sayfalarından, Aralık 2026'da alındı ve sık değişir.
+
+| Servis | Ücretsiz kullanım | Hazır gelen model |
+|---|---|---|
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | günde 10.000 nöron (yaklaşık 2.500 kısa sohbet mesajı) | Gemma 4 26B |
+| [Groq](https://console.groq.com/docs/rate-limits) | günde 100, dakikada 10 istek | GPT-OSS 120B |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) | hesaba göre değişir, AI Studio'da yazar | Gemini 3.5 Flash-Lite |
+| [OpenRouter](https://openrouter.ai/pricing) | günde 50, dakikada 20 istek | Gemma 4 31B (ücretsiz) |
+| [Z.ai](https://docs.z.ai/guides/overview/pricing) | model ücretsiz; aynı anda az sayıda istek | GLM-4.7-Flash |
+
+Çevrilen metin seçtiğiniz servise gönderilir; ücretsiz kullanımda bazı servisler (örneğin Gemini) bu
+metni kendi ürünlerini geliştirmek için kullanabilir.
+
+### Yedek servisler
+
+Birden çok ücretsiz servisin anahtarını girerseniz (her birini seçip anahtarını yazın, en son asıl
+kullanacağınızı seçip **Kaydet**'e basın) günlük sınırlar birbirini tamamlar:
+
+- Seçili servis yanıt vermezse anahtarı girilmiş öteki ücretsiz servisler yukarıdaki tablonun
+  sırasıyla, en son Google Translate denenir. Ayarlar penceresi sırayı gösterir.
+- Yedekler beklemeyi uzatmaz: bütün sıra, tek bir servise tanınan süreyi paylaşır.
+- Sınırı dolan ya da anahtarı kabul edilmeyen servis bir süre (1 ile 15 dakika arası, ya da servisin
+  istediği kadar) denenmez.
+- Claude ve xAI gibi ücretli servisler yedek olarak kullanılmaz; yalnızca siz seçerseniz çalışırlar.
+- **Yanıt vermezse anahtarını girdiğim öteki ücretsiz servisleri dene** kutusuyla kapatılabilir.
+
+### Servis rehberi
+
+| İstediğiniz | Servis |
+|---|---|
+| Hiç uğraşmamak | Google Translate: hazır gelir, anahtar istemez |
+| Ücretsiz ve bol kullanım | [Cloudflare](#ücretsiz-cloudflare-anahtarı-alma) |
+| Ücretsiz birkaç yedek | [Groq](#ücretsiz-groq-anahtarı-alma), [Gemini](#ücretsiz-gemini-anahtarı-alma), [OpenRouter](#ücretsiz-openrouter-anahtarı-alma), [Z.ai](#ücretsiz-zai-anahtarı-alma) |
+| Claude ile çeviri (ücretli) | [Claude](#claude-anahtarı-alma-ücretli) |
+| Grok ile çeviri (ücretli) | [xAI](#xai-grok-anahtarı-alma-ücretli) |
+| Metnin bilgisayarınızdan çıkmaması | [Ollama](#bilgisayarınızdaki-model-ollama) |
+
+Hepsinde sıra aynıdır: servisin sitesinden anahtarı alın, köprünün penceresinde **Ayarlar**'a
+tıklayın (oyunda `/tf servis`), servisi seçip anahtarı yapıştırın, **Dene** ile bir cümle çevirtin.
+Sonuç servisin adıyla başlıyorsa **Kaydet**'e basın. Olmazsa: [Hata çıkarsa](#hata-çıkarsa).
+
+### Ücretsiz Cloudflare anahtarı alma
+
+Oyun sohbeti için en geniş ücretsiz kullanım budur. Cloudflare anahtarın yanında bir de hesap
+kimliği ister; ikisi aynı sayfadadır.
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com/sign-up/workers-and-pages) adresinde ücretsiz
+   hesap açın.
+2. Panelde **Workers AI** sayfasına girip **Use REST API**'ye tıklayın. **Create a Workers AI API
+   Token** ile anahtarı oluşturup kopyalayın; aynı sayfadaki **Account ID**'yi de kopyalayın.
+3. Köprünün penceresinde **Ayarlar**'a tıklayın (oyunda `/tf servis`). **Servis** olarak
+   **Cloudflare Workers AI**'yi seçin, iki değeri kutularına yapıştırın.
+4. **Dene** ile bir cümleyi çevirtin; sonuç "Cloudflare Workers AI: ..." diye başlıyorsa çalışıyor.
+   **Kaydet**'e basın.
 
 ### Ücretsiz Groq anahtarı alma
 
-Groq'un ücretsiz kullanımı oyundaki sohbet için genelde yeter ve günlük konuşma gibi çevirir.
+Groq çok hızlıdır ve günlük konuşma gibi çevirir; ücretsiz kullanımı günde 100 istekle sınırlıdır.
 
 1. [console.groq.com](https://console.groq.com) adresinde Google, GitHub ya da e-postayla hesap açın.
 2. Soldaki menüden **API Keys** sayfasına girin, **Create API Key** ile bir anahtar oluşturun
@@ -459,15 +521,100 @@ Bilmeniz gerekenler:
 
 - Ücretsiz kullanımın dakika ve gün başına sınırları vardır; güncel sınırlar Groq hesabınızda
   **Limits** sayfasında yazar. Sınır aşılırsa ücret alınmaz, istek reddedilir; köprü o zaman
-  çeviriyi Google Translate ile yapar.
+  çeviriyi yedek servislerle ya da Google Translate ile yapar.
 - Anahtarınızı kimseyle paylaşmayın. TranslateForever onu yalnızca bilgisayarınızdaki `config.json`
   dosyasına yazar (kurulumla: `%APPDATA%\TranslateForever`; zip kopyasında exe'nin yanı).
 - Groq kullanınca çevrilen sohbet metni Groq'a gönderilir.
 
+### Ücretsiz Gemini anahtarı alma
+
+1. [aistudio.google.com/apikey](https://aistudio.google.com/apikey) sayfasına Google hesabınızla girin
+   ve koşulları kabul edin. Yeni kullanıcıya bir anahtar kendiliğinden açılır; yoksa **Create API
+   key** ile oluşturun.
+2. Ayarlar'da **Servis** olarak **Google Gemini**'yi seçin, anahtarı yapıştırın.
+3. **Dene**'ye, sonra **Kaydet**'e basın. Yeni anahtarın çalışması bir dakikayı bulabilir.
+
+### Ücretsiz OpenRouter anahtarı alma
+
+1. [openrouter.ai](https://openrouter.ai) adresinde hesap açın,
+   [anahtar sayfasında](https://openrouter.ai/settings/keys) yeni bir anahtar oluşturup kopyalayın.
+2. Ayarlar'da **OpenRouter**'ı seçin, anahtarı yapıştırın, **Dene**'ye, sonra **Kaydet**'e basın.
+
+Hazır gelen model ücretsizdir (adı `:free` ile biter). Modeli değiştirirseniz adında `:free`
+olmayanlar kredinizden düşer. Ücretsiz modeller yanıt vermiyorsa OpenRouter'daki gizlilik
+ayarlarınıza bakın: model eğitimi izni kapalıyken metni saklayan sağlayıcılar kullanılmaz.
+
+### Ücretsiz Z.ai anahtarı alma
+
+1. [z.ai](https://z.ai/model-api) adresinde hesap açın,
+   [API Keys](https://z.ai/manage-apikey/apikey-list) sayfasında bir **Standard API Key** oluşturun.
+2. Ayarlar'da **Z.ai (GLM)**'yi seçin, anahtarı yapıştırın, **Dene**'ye, sonra **Kaydet**'e basın.
+
+Hazır gelen `glm-4.7-flash` ücretsizdir; başka modellerin çoğu ücretlidir.
+
+### Claude anahtarı alma (ücretli)
+
+Claude API'si kredi ile çalışır. claude.ai hesabınızla (Pro, Max ve ötekiler) programa giriş yapamazsınız:
+Anthropic bunu başka programlara kapatmıştır, kendi API anahtarınız gerekir. Hazır gelen model en ucuzu
+olan Claude Haiku 5.5'tir: bir milyon token girişte 0,10, çıkışta 0,50 dolar (Aralık 2026).
+1.000 kısa sohbet mesajı kabaca 0,05 ile 0,20 dolar arasında tutar; bu bir tahmindir, gerçek
+harcama Console'da yazar.
+
+1. [platform.claude.com](https://platform.claude.com/) adresinde (Claude Console) hesap açın.
+2. [Billing](https://platform.claude.com/spending/billing) sayfasından kredi alın. Claude Max, Ultra
+   ya da Team aboneliğiniz varsa aylık API kredisi üyeliğe dahildir: claude.ai'de **Settings >
+   Billing** altındaki **API credits** bölümünden Console hesabınıza bağlayın.
+3. [API keys](https://platform.claude.com/keys/api-keys) sayfasında **Create key**'e basın (önce başka
+   bağlantı yolları önerilirse **Somewhere else**). **Linked account** olarak kendinizi, **Scope**
+   olarak tek bir çalışma alanını (workspace) seçin; **Organization** seçilen anahtar burada çalışmaz.
+   Anahtar yalnızca bir kez gösterilir, kopyalayın.
+4. Ayarlar'da **Servis** olarak **Claude (Anthropic)**'i seçin, anahtarı yapıştırın, **Dene**'ye, sonra
+   **Kaydet**'e basın.
+
+Claude başka bir servisin yedeği olarak kullanılmaz, yani siz seçmeden para harcanmaz. Claude seçiliyken
+yanıt gelmezse anahtarını girdiğiniz ücretsiz servisler, en son Google Translate denenir.
+
+### xAI Grok anahtarı alma (ücretli)
+
+1. [console.x.ai](https://console.x.ai) adresinde hesap açıp kredi yükleyin ve **API Keys** sayfasında
+   bir anahtar oluşturun.
+2. Ayarlar'da **xAI Grok**'u seçin, anahtarı yapıştırın, **Dene**'ye, sonra **Kaydet**'e basın.
+
+Hazır gelen model bir milyon token girişte 1,25, çıkışta 2,50 dolardır (Aralık 2026).
+
+### Bilgisayarınızdaki model (Ollama)
+
+Ücretsizdir, anahtar istemez ve metin bilgisayarınızdan çıkmaz. Buna karşılık güçlü bir ekran kartı
+ister ve oyunla aynı kartı paylaşır.
+
+1. [Ollama](https://ollama.com/download)'yı kurun (Windows 10 22H2 ya da yenisi).
+2. PowerShell'de `ollama pull gemma4:e2b` yazın. Bu küçük model yaklaşık 7,2 GB iner ve 8 GB kadar
+   ekran kartı belleği ister.
+3. Ayarlar'da **Bilgisayarımdaki model (Ollama)**'yı seçin, **Model** kutusuna `gemma4:e2b` yazın,
+   **Dene**'ye, sonra **Kaydet**'e basın. Model ilk mesajda belleğe yüklenir; bu uzun sürerse o mesajı
+   yedekler ya da Google çevirir.
+
+Yedekleriniz varsa Ollama yanıt vermediğinde metin onlara gider. Bunu istemiyorsanız yedek kutusunu
+kapatın; Google Translate yine de son çare olarak kalır.
+
+### Hata çıkarsa
+
+| **Dene** ne yazıyor | Ne yapmalı |
+|---|---|
+| Google Translate (anahtar girilmedi) | Anahtar, model ya da adres kutusu boş |
+| anahtar kabul edilmedi | Anahtar yanlış, silinmiş ya da süresi dolmuş: yeniden kopyalayın |
+| anahtarı tek bir çalışma alanı için oluşturun | Claude: anahtarın kapsamı **Organization**; yenisini tek bir çalışma alanı için oluşturun |
+| hesapta kredi kalmadı, 402 | Kredi yükleyin ya da ücretsiz bir servis seçin |
+| 403 | Anahtarın bu model için izni yok |
+| 404 | Model adı ya da adres yanlış: hazır gelen değerlere dönün |
+| 429 | Sınır doldu ya da istekler çok sık: bekleyin ya da bir yedek servis ekleyin |
+
 ## Gizlilik
 
 - Çevrilen sohbet metni ve görev çevirisinde görevin metni seçtiğiniz çeviri servisine gönderilir
-  (varsayılan: Google Translate). Başka hiçbir yere veri gönderilmez.
+  (varsayılan: Google Translate). O servis yanıt vermezse metin, anahtarını girdiğiniz öteki ücretsiz
+  servislere (Ayarlar'dan kapatılabilir) ve Google Translate'e gönderilebilir. Başka hiçbir yere veri
+  gönderilmez.
 - Köprü günde bir kez GitHub'a son sürümün numarasını sorar; bu istekte ayar, dil ya da metin
   yoktur. Sağ tık menüsündeki **Yeni sürüm çıkınca haber ver** ile kapatılabilir.
 - API anahtarınız yalnızca bilgisayarınızdaki `config.json` dosyasında durur.
@@ -487,12 +634,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.8.2.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.8.2.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.9.0.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.9.0.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.8.2.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.9.0.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.

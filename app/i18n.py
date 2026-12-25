@@ -63,7 +63,7 @@ EN = {
     "Ekran görüntüsü alınamadı.": "Could not capture the screen.",
     "Kaydedildi: {}": "Saved: {}",
     "Eski kopyanın ayarları alındı: {}": "Settings taken over from the old copy: {}",
-    "Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.": "Translation ({}): AI ({}); Google if it does not answer.",
+    "Çeviri ({}): yapay zekâ ({}); yanıt vermezse {}.": "Translation ({}): AI ({}); if it does not answer: {}.",
     "Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.":
         "Translation ({}): Google Translate. Enter a key in Settings to use an AI service.",
     "Çeviri ({}): Google Translate.": "Translation ({}): Google Translate.",
@@ -73,7 +73,7 @@ EN = {
         "Could not read config.json (it may contain a typo); keeping the previous settings.",
     "Ayarlar yeniden yüklendi.": "Settings reloaded.",
     "✔ Oyun bağlantısı çalışıyor.": "✔ Game connection works.",
-    "Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ": "The AI service did not answer, Google was used: ",
+    "Servis yanıt vermedi, yedeği çevirdi: ": "The service did not answer, its backup translated: ",
     "(çeviri yapılamadı: {})": "(translation failed: {})",
     "Köprü hatası: ": "Bridge error: ",
     "✔ gönderildi": "✔ sent",
@@ -107,6 +107,7 @@ EN = {
     "Model": "Model",
     "Adres": "Address",
     "göster": "show",
+    "Hesap kimliği (Account ID)": "Account ID",
     "API anahtarı (kendi anahtarınız)": "API key (your own key)",
     "Anahtar al: ": "Get a key: ",
     "Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
@@ -114,10 +115,33 @@ EN = {
         "Google Translate needs no key. It translates word for word; pick an AI service for casual chat language.",
     "Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın.":
         "A model running on your computer (such as Ollama). No key needed; type the model name yourself.",
-    "Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır. Anahtar boşsa ya da "
-    "servis yanıt vermezse çeviriyi Google Translate yapar.":
-        "The key is stored only in config.json on this computer. If the key is empty or the service does not "
-        "answer, Google Translate does the translation.",
+    "Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır; boşsa çeviriyi Google Translate yapar.":
+        "The key is stored only in config.json on this computer; if it is empty, Google Translate does the translation.",
+    "Yanıt vermezse anahtarını girdiğim öteki ücretsiz servisleri dene":
+        "If it does not answer, try the other free services I entered a key for",
+    "Yanıt vermezse Google Translate çevirir. Başka bir ücretsiz servisin de anahtarını girerseniz önce o denenir.":
+        "If it does not answer, Google Translate translates. Enter a key for another free service and it is tried first.",
+    "Sıra: ": "Order: ",
+    "Bağlantıdaki sayfada \"Use REST API\"ye tıklayın: anahtar ve hesap kimliği orada.":
+        "On the linked page click \"Use REST API\": the key and the account ID are there.",
+    "Hesap kimliği eksik ya da yanlış: 32 karakterdir, rakamlardan ve a-f harflerinden oluşur.":
+        "The account ID is missing or wrong: it has 32 characters, digits and the letters a-f.",
+    # ücretsiz kullanım özetleri (translator.SERVICES)
+    "Ücretsiz: günde 10.000 nöron, yaklaşık 2.500 kısa mesaj (Aralık 2026).":
+        "Free: 10,000 neurons a day, about 2,500 short messages (December 2026).",
+    "Ücretsiz: günde 100 istek (Aralık 2026).": "Free: 100 requests a day (December 2026).",
+    "Ücretsiz kullanımı vardır; günlük sınırınız AI Studio'da yazar.":
+        "Has a free tier; your daily limit is shown in AI Studio.",
+    "Ücretsiz modeller: günde 50 istek (Aralık 2026).": "Free models: 50 requests a day (December 2026).",
+    "glm-4.7-flash modeli ücretsizdir (Aralık 2026); aynı anda az sayıda istek kabul eder.":
+        "The glm-4.7-flash model is free (December 2026); it accepts few requests at the same time.",
+    # ücretli servis notları (translator.SERVICES)
+    "Ücretli: Claude Console hesabınızdaki krediden düşer (Aralık 2026: 1.000 kısa mesaj yaklaşık "
+    "0,05-0,20 dolar). claude.ai üyeliğiyle giriş yapılamaz; anahtarı tek bir çalışma alanı "
+    "(workspace) için oluşturun.":
+        "Paid: uses the credit in your Claude Console account (December 2026: about $0.05-0.20 for 1,000 short "
+        "messages). You cannot sign in with a claude.ai plan; create the key for a single workspace.",
+    "Ücretli: xAI hesabınızdaki krediden düşer.": "Paid: uses the credit in your xAI account.",
     "Deneme cümlesi": "Test sentence",
     "Dene": "Test",
     "deneniyor...": "testing...",
@@ -134,6 +158,14 @@ EN = {
     "Ayarlar'da adres ve model doldurulmalı": "The address and the model must be filled in under Settings",
     "API beklenmeyen bir yanıt döndürdü": "The API returned an unexpected response",
     "Boş çeviri döndü": "The translation came back empty",
+    "anahtar kabul edilmedi": "the key was not accepted",
+    "servis ödeme istiyor": "the service asks for payment",
+    "anahtarın bu servis ya da model için izni yok": "the key has no permission for this service or model",
+    "adres ya da model bulunamadı": "the address or the model was not found",
+    "kullanım sınırı doldu ya da istekler çok sık": "the usage limit is reached or requests are too frequent",
+    "hesapta kredi kalmadı": "the account has no credit left",
+    "anahtarı tek bir çalışma alanı (workspace) için oluşturun": "create the key for a single workspace",
+    "servis çeviriyi tamamlamadı": "the service did not finish the translation",
     # oyun dışı çeviri
     "Her yerde çeviri kısayolu": "Translate-anywhere hotkey",
     "Kapalı": "Off",

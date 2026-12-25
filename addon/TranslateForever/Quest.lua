@@ -12,6 +12,7 @@
 --     ödül), QuestProgress* (ilerleme) ve GreetingText (karşılama).
 --   Görev günlüğü: Classic Era'da QuestLogFrame (QuestLogQuest* yazıları); WoW Forever ve Retail'de
 --     dünya haritasındaki QuestMapFrame.DetailsFrame (QuestInfo* yazıları).
+--   Başka eklentilerin kendi görev sayfaları (Navigator Forever): dosyanın sonundaki TranslateForeverAPI.
 
 local TF = _G.TranslateForever
 local T = TF.T
@@ -91,6 +92,12 @@ local active = {}                -- çevirisi gösterilen kaynak ("dialog", "map
 local partial = {}               -- kaynak -> true: sayfanın yalnızca bir bölümü çevrili (ötekinin çevirisi yok)
 local asked = {}                 -- anahtar -> "auto" / "click": eksik bölüm köprüden istendi (bir kez)
 local waiting                    -- köprüden beklenen isteğin anahtarı
+local watchers = {}              -- kendi görev sayfasını çizen eklentilerin işlevleri (TranslateForeverAPI.OnQuestChange)
+
+-- Kendi sayfasını çizen eklentilere haber: çeviri geldi, istek başladı ya da bitti, ayar değişti.
+local function Changed()
+    for _, fn in ipairs(watchers) do fn() end
+end
 
 local function Plain(s)
     if type(s) ~= "string" then return "" end
@@ -372,6 +379,7 @@ local function Store(source, items, text, translated)
         library[source.id] = entry
     end
     Remember(QuestLang() .. "|" .. text, translated)
+    Changed()
 end
 
 -- Çevrimdışı görev paketleri (isteğe bağlı LoadOnDemand alt eklentileri: TranslateForever_Quests_<dil>).
@@ -898,6 +906,8 @@ end
 
 -- have: çevirisi zaten bulunan parçalar (rol -> çeviri); verilirse yalnızca öteki parçalar gönderilir.
 -- quiet: kullanıcı tıklamadı (kendiliğinden istek): yanıt gelmezse not paneli açılmaz.
+-- source.showing: sayfayı başka bir eklenti çiziyor (TranslateForeverAPI); çeviriyi o yazar, buradan yalnızca
+-- haber verilir. İşlev, sayfanın hâlâ açık olup olmadığını söyler.
 Request = function(source, items, text, key, inPlace, have, quiet)
     local need, sendText = items, text
     if have then
@@ -918,6 +928,7 @@ Request = function(source, items, text, key, inPlace, have, quiet)
         Note(source, T("Çevriliyor..."), GREY, T("Masaüstü programı çeviriyor; birkaç saniye sürebilir."))
     end
     UpdateButtons()
+    if source.showing then Changed() end
     local ok, reason, code = TF.Request("quest", T("[görev]"), sendText, function(result, why)
         local mine = waiting and waiting.key == key
         if mine then waiting = nil end
@@ -934,8 +945,14 @@ Request = function(source, items, text, key, inPlace, have, quiet)
                 Store(source, need, text, translated)     -- gelen çeviri, başka sayfa açılmış olsa da saklanır
             end
         end
+        if source.showing then
+            Changed()
+            if translated or not source.showing() then return end
+        end
         if not mine then return end                      -- bu arada başka bir görev açıldı
-        if result and result ~= "" then
+        if source.showing and result and result ~= "" then
+            Note(source, result)                         -- köprünün hatası ya da bölümlere ayrılamayan çeviri
+        elseif result and result ~= "" then
             local now = SOURCES[source.name]()
             local nowItems, _, nowKey, nowInPlace = Collect(now)
             if translated and nowInPlace and nowKey == key and Shown(now.anchor) then
@@ -963,6 +980,7 @@ Request = function(source, items, text, key, inPlace, have, quiet)
             Note(source, T("Şu an çevrilemiyor: ") .. tostring(reason) .. ".", GREY)
         end
         UpdateButtons()
+        if source.showing then Changed() end
     end
 end
 
@@ -1017,6 +1035,24 @@ function TF.TranslateQuest()
     end
 end
 
+-- Düğmenin ipucu. shown: çeviri gösteriliyor; rest: eksik bölümü tıklamayla istenecek.
+local function TipLines(shown, rest)
+    if shown and rest then
+        return { T("Eksik bölümü çevir"),
+                 T("Bu sayfanın bir bölümünün hazır çevirisi yok. Tıklayınca o bölüm masaüstü programıyla çevrilir ve saklanır.") }
+    end
+    if shown then
+        return { T("Özgün metin"), T("Görevin özgün metnine döner.") }
+    end
+    local tip = { T("Görevi çevir"), T("Görevin metnini kendi dilinize çevirip penceredeki yazının yerine koyar."),
+                  T("Çevrilen görevler saklanır: başka karakterle aynı görev çevrimdışı çevrilir.") }
+    local missing = MissingPack()
+    if missing then
+        tip[#tip + 1] = "|cff5fb4d6" .. T("Masaüstü programı olmadan çeviri için CurseForge'dan \"%s\" eklentisini kurun."):format(missing) .. "|r"
+    end
+    return tip
+end
+
 local function TagButton(parent, name)
     local button = CreateFrame("Button", nil, parent)
     button.source = name
@@ -1028,22 +1064,7 @@ local function TagButton(parent, name)
     button:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
     button:SetScript("OnLeave", function() UpdateButtons() end)
     button:SetScript("OnClick", TF.Safe(function() Toggle(name) end))
-    ui.AddTip(button, function()
-        if active[name] and RestWanted(name) then
-            return { T("Eksik bölümü çevir"),
-                     T("Bu sayfanın bir bölümünün hazır çevirisi yok. Tıklayınca o bölüm masaüstü programıyla çevrilir ve saklanır.") }
-        end
-        if active[name] then
-            return { T("Özgün metin"), T("Görevin özgün metnine döner.") }
-        end
-        local tip = { T("Görevi çevir"), T("Görevin metnini kendi dilinize çevirip penceredeki yazının yerine koyar."),
-                      T("Çevrilen görevler saklanır: başka karakterle aynı görev çevrimdışı çevrilir.") }
-        local missing = MissingPack()
-        if missing then
-            tip[#tip + 1] = "|cff5fb4d6" .. T("Masaüstü programı olmadan çeviri için CurseForge'dan \"%s\" eklentisini kurun."):format(missing) .. "|r"
-        end
-        return tip
-    end)
+    ui.AddTip(button, function() return TipLines(active[name], RestWanted(name)) end)
     buttons[#buttons + 1] = button
     return button
 end
@@ -1161,6 +1182,7 @@ TF.On("settings", function()
         lastOn = now
         RefreshSoon()
     end
+    Changed()                                            -- dil de değişmiş olabilir
 end)
 
 -- Ayarlar sayfasının "Görevler" bölümü için durum. load: kurulu paket henüz yüklenmediyse yüklenir
@@ -1215,7 +1237,113 @@ function TF.ClearQuestLibrary()
     for k in pairs(cache) do cache[k] = nil end
     for i = #cacheOrder, 1, -1 do cacheOrder[i] = nil end
     Refresh()
+    Changed()
     return removed
+end
+
+--------------------------------------------------------------------------------------------
+-- Başka eklentiler için: _G.TranslateForeverAPI
+--------------------------------------------------------------------------------------------
+-- Kendi görev sayfasını çizen eklenti (Navigator Forever) sayfanın özgün metinlerini verir, çevirilerini alır;
+-- yazıları ve dil düğmesini kendisi çizer. Kütüphane, paket, köprü ve açık/kapalı ayarı oyunun kendi görev
+-- pencereleriyle ortaktır. İşlev adları ve dönen değerler yayınlandıktan sonra değiştirilmez, yalnızca eklenir.
+--   questID: görev numarası. texts: { title = , objective = , description = } özgün metinler (olmayan verilmez).
+--   Quest(questID, texts) -> çeviriler (rol -> metin; oyunun yazı tipine uygun harflerle) ya da nil, ve durum:
+--     "translated" tamamı çevrili, "partial" bir bölümünün çevirisi yok, "waiting" köprüden bekleniyor
+--     (eldeki çeviriler yine döner), "none" çevirisi yok, "off" oyuncu özgün metni seçti.
+--   ClickQuest(questID, texts, frame): dil düğmesine tıklandı; çevirir ya da özgün metne döner. frame: sayfanın
+--     çerçevesi, bir sorun olursa not paneli onun yanında açılır.
+--   QuestTag() -> "TR". QuestTip(questID, texts) -> düğmenin ipucu (satırlar; ilki başlık).
+--   QuestFont() -> dilin harfleri oyunun yazı tipinde yoksa kullanılacak dosya ve büyütme, varsa nil.
+--   OnQuestChange(fn): çeviri gelince ya da ayar değişince fn() çağrılır; açık sayfa yeniden çizilmelidir.
+local API = { version = 1 }
+_G.TranslateForeverAPI = API
+
+local API_ROLES = { "title", "objective", "description" }
+local apiKey                     -- en son çizilen sayfanın anahtarı
+local apiFrames = {}
+
+local function ApiPage(questID, texts)
+    if TF.IsSecret(questID) or not tonumber(questID) or type(texts) ~= "table" then return nil end
+    local own, parts = {}, {}
+    for _, role in ipairs(API_ROLES) do
+        local text = texts[role]
+        if not TF.IsSecret(text) and type(text) == "string" then own[role] = text end
+        parts[#parts + 1] = { role }
+    end
+    local source = { name = "api", id = tonumber(questID), parts = parts, side = "map",
+                     api = function(role) return own[role] end }
+    local items, text, key = Collect(source)
+    if text == "" then return nil end
+    return source, items, text, key
+end
+
+-- Sayfanın çevirisi, eksik bölüm sayısı ve eksik bölümün tıklamayla istenip istenmeyeceği (bkz. RestWanted).
+local function ApiLookup(source, items, text, key)
+    local translated, missing = Lookup(source, items, text)
+    local rest = translated and missing > 0 and asked[key] ~= "click" and TF.BridgeAlive()
+    return translated, missing, rest and true or false
+end
+
+function API.Quest(questID, texts)
+    local source, items, text, key = ApiPage(questID, texts)
+    apiKey = key
+    if not source then return nil, "none" end
+    if not On() then return nil, "off" end
+    local translated, missing = ApiLookup(source, items, text, key)
+    local busy = waiting and waiting.key == key and "waiting"
+    if not translated then return nil, busy or "none" end
+    local _, _, letters = FontFor("description")
+    local out = {}
+    for role, value in pairs(translated) do
+        for from, to in pairs(letters or {}) do value = value:gsub(from, to) end
+        out[role] = value
+    end
+    return out, busy or (missing > 0 and "partial" or "translated")
+end
+
+function API.ClickQuest(questID, texts, frame)
+    local source, items, text, key = ApiPage(questID, texts)
+    if not source then return end
+    apiKey = key
+    local translated, missing, rest = ApiLookup(source, items, text, key)
+    if On() and translated and not rest then
+        HideNote()
+        SetOn(false)
+        return
+    end
+    SetOn(true)
+    if (translated and missing == 0) or (waiting and waiting.key == key) then return end
+    source.anchor = type(frame) == "table" and frame or UIParent
+    -- IsVisible: sayfa haritanın içindedir, harita kapanınca kendisi "gösteriliyor" kalır.
+    source.showing = function() return apiKey == key and Call(source.anchor.IsVisible, source.anchor) and true or false end
+    if not apiFrames[source.anchor] and source.anchor ~= UIParent and source.anchor.HookScript then
+        apiFrames[source.anchor] = true
+        source.anchor:HookScript("OnHide", function(self)
+            if panel and panel.source == self then panel:Hide() end
+        end)
+    end
+    PackHint()
+    asked[key] = "click"
+    Request(source, items, text, key, true, translated)
+end
+
+function API.QuestTag() return QuestLang():upper() end
+
+function API.QuestTip(questID, texts)
+    local source, items, text, key = ApiPage(questID, texts)
+    if not source or not On() then return TipLines(false) end
+    local translated, _, rest = ApiLookup(source, items, text, key)
+    return TipLines(translated, rest)
+end
+
+function API.QuestFont()
+    local font, grow = FontFor("description")
+    if font then return font, grow end
+end
+
+function API.OnQuestChange(fn)
+    if type(fn) == "function" then watchers[#watchers + 1] = TF.Safe(fn) end
 end
 
 TF.QuestPanel = function() return panel end              -- testler için
