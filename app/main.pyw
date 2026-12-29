@@ -96,6 +96,8 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
+LINES_TARGET = "lines"                               # toplu çeviri isteği: her satır ayrı bir sohbet mesajı
+LINES_RETURN_MAX_SECONDS = 6.0                       # eklenti toplu çeviriyi, kareler okunduktan sonra 6,5 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
 CANCEL_KEEP_SECONDS = 30                             # iptal bu kadar hatırlanır (en geç yanıt 14 sn'de yazılır)
 RETRY_MARK = "↻ "                                # eklenti giden mesajın ya da isteğin karesini yinelerken etiketin başına koyar
@@ -192,6 +194,12 @@ def quest_line(text: str) -> str:
     while lines and not lines[-1]:
         lines.pop()
     return LINE_BREAK.join(lines).strip()
+
+
+def batch_line(results: list[str]) -> str:
+    """Toplu çevirinin yanıtı tek satırdır: çeviriler sırayla, aralarında LINE_BREAK. Sayıları mesajların
+    sayısıdır; çevrilemeyenin yeri boş kalır."""
+    return LINE_BREAK.join(" ".join(result.replace(LINE_BREAK, " ").split()) for result in results)
 
 
 def split_command(text: str) -> tuple[str, str]:
@@ -1088,8 +1096,8 @@ class App:
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
             if can_cancel:
                 request_id += ":c"
-            if target == QUEST_TARGET:
-                self._translate(text, my, meta, "quest", request_id)
+            if target in (QUEST_TARGET, LINES_TARGET):
+                self._translate(text, my, meta, target, request_id)
                 return
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 started = time.monotonic()
@@ -1157,7 +1165,8 @@ class App:
     def _translate(self, text: str, target: str, meta: str, mode: str, request_id: str = "", prefix: str = ""):
         """mode: incoming (yalnızca burada göster) · clipboard (panoya koy) · auto (sohbet kutusuna
         yapıştırıp gönder) · manual (bu pencereden yazıldı) · return (çeviriyi eklentiye geri yaz) ·
-        quest (görev metni: paragraflar korunur, eklentiye geri yazılır)."""
+        quest (görev metni: paragraflar korunur, eklentiye geri yazılır) · lines (toplu çeviri: her satır
+        ayrı bir mesaj, eklentiye geri yazılır)."""
         text = text.strip()
         if not text:
             return
@@ -1165,10 +1174,13 @@ class App:
         outgoing = target == self.config["game_language"]
 
         def work():
-            result = error = delivery = None
+            result = error = delivery = answer = None
             try:
                 if mode == "quest":
                     result = self.translator.translate_quest(text, target)
+                elif mode == LINES_TARGET:
+                    results = self.translator.translate_lines(text.split("\n"), target, started)
+                    result, answer = "\n".join(line or "…" for line in results), batch_line(results)
                 else:
                     result = self.translator.translate(text, target)
             except TranslationError as exc:
@@ -1190,6 +1202,9 @@ class App:
             elif mode == "quest":
                 answer = quest_line(result) if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started, QUEST_RETURN_MAX_SECONDS)
+            elif mode == LINES_TARGET:
+                answer = answer or tr("(çeviri yapılamadı: {})").format(error[:120])
+                delivery = self._return_to_game(request_id, answer, started, LINES_RETURN_MAX_SECONDS)
             elif result and mode != "incoming":
                 delivery = self._deliver(result, mode, started, prefix)
             self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery)))

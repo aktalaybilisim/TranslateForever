@@ -26,7 +26,7 @@ The CurseForge app installs the addon. On its own it translates quests with a fr
 
 ## In short
 
-- **Two-way chat in 35 languages.** Click a line's language tag to read it; press **Shift+Enter** to translate and reply in the same channel.
+- **Two-way chat in 35 languages.** Click a line's language tag to read it, or translate the last ten messages with one key; press **Shift+Enter** to translate and reply in the same channel.
 - **Quests right on the parchment.** Six free offline quest packs cover over 99% of WoW Forever quests with no desktop program needed, and all 29 other languages translate live.
 - **Ready messages in one flick.** Hold a key, flick toward a phrase on the wheel and let go — sent in your group's language.
 - **Works offline too.** A built-in eight-language game dictionary handles common MMO chat and remembers phrases you already translated.
@@ -45,7 +45,15 @@ The CurseForge app installs the addon. On its own it translates quests with a fr
 
 ![Three small icons](https://raw.githubusercontent.com/aktalaybilisim/TranslateForever/main/media/gallery/12_buttons.jpg)
 
-- **Three small icons beside your chat tabs:** toggle **Translate every message** (so plain **Enter** translates), open the **Desktop window**, or open **Ready messages**. Unlock and move them, or snap them back to your chat tabs.
+- **Three small icons beside your chat tabs:** toggle **Translate every message** (so plain **Enter** translates), open the **Desktop window**, or open **Ready messages**. Move and resize them in the game's **Edit Mode** (Esc > Edit Mode) and choose when they show: always, out of combat, in a group or raid, or in dungeons and raids. Dropped next to your chat tabs, they stick to them.
+
+## Catch up on the chat with one key
+
+- **The last ten untranslated messages at once:** press **Translate recent messages** in the `/tf` window, type `/tf batch`, or give it a key of its own. The translations take the place of the messages, right where they stand. Press again for older ones; messages already in your language are skipped.
+- **The original is one click away:** a line translated this way ends with a green tag such as `[>EN]`. Click it to see the original in the same line, click again to go back.
+- **Known messages arrive already translated, if you like:** tick **Show known messages translated** on the **Settings** tab (off at first) or type `/tf instant`. Short messages you translated before and short phrases the dictionary fully knows then show up in your language right away.
+- **What it needs:** what the dictionary or your saved translations know needs no desktop program; the rest is translated by the desktop program, version 1.10.0 or newer.
+- **With Chattynator:** translations and originals are written as new lines instead of changing the line itself.
 
 ## Read every quest right on the parchment
 
@@ -136,6 +144,8 @@ One addon and one desktop program work on **WoW Forever (1.60.1)**, **WoW Classi
 | `/tf quest` | Translate the open quest or switch back to English |
 | `/tf dict` | Open the offline dictionary (`/tf dict <word>` to search) |
 | `/tf auto` | Toggle translating every message on plain Enter |
+| `/tf batch` | Translate the last ten untranslated messages (again for older ones) |
+| `/tf instant` | Turn showing known messages already translated on or off |
 | `/tf offline` | Toggle always-offline mode (or `/tf offline tr en` to set languages) |
 | `/tf service` | Open the desktop program's translation service settings |
 | `/tf add <message>` | Translate a message and add it to ready messages |
@@ -149,13 +159,16 @@ One addon and one desktop program work on **WoW Forever (1.60.1)**, **WoW Classi
 ## Questions
 
 **Does the desktop program read game memory or break rules?**
-No. It never reads game memory, never touches game files and never plays the game. It only reads the tiny corner signal when you click a translation and pastes the result you asked for into chat while the game window is in front.
+No. It never reads game memory, never touches game files and never plays the game. It only reads the tiny corner signal when you ask for a translation and pastes the result you asked for into chat while the game window is in front.
 
 **What works if I do not run the desktop program?**
-All six offline quest packs work completely on their own, your saved quest library works offline, and the built-in eight-language game dictionary translates common MMO chat phrases offline.
+All six offline quest packs work completely on their own, your saved quest library works offline, and the built-in eight-language game dictionary translates common MMO chat phrases offline. With `/tf instant`, phrases it knows show up already translated.
 
 **Why do the language links disappear during a battleground or boss fight?**
 During battleground matches and boss fights on WoW Forever (and in dungeons, raids and PvP on Retail), the game hides chat text from addons completely. TranslateForever tells you once when this happens, and the links return automatically as soon as the fight or match ends.
+
+**Can I send translated messages in battlegrounds, boss fights and combat?**
+Yes, with the desktop program running. WoW Forever and Retail refuse a message that an addon has changed at those times, so the program types the translation itself; item links in it arrive as plain names. Without the program your message goes out as you typed it. If the game still blocks a message, type `/reload` and send it again.
 
 **How do I read quests in English again?**
 Click the blue language button at the top of any quest window to toggle back to the original text and pause automatic quest translation, or untick **Translate quests automatically** on the **Quests** tab.
@@ -164,13 +177,13 @@ Click the blue language button at the top of any quest window to toggle back to 
 Only the text you ask to translate is sent to the service you picked (Google Translate by default), or to its backups if it does not answer. Offline quests and dictionary lookups never leave your computer, and any API key you enter stays only on your own PC.
 
 **Does it work with our other Forever addons?**
-Yes. It runs cleanly alongside **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** and **Spell Forever**.
+Yes. It runs cleanly alongside **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** and **Spell Forever**. With **PWui Forever** (WoW Forever), TranslateForever's windows take the theme you chose there.
 
 ## Feedback
 
 Report issues or grab the companion Windows program on **[GitHub](https://github.com/aktalaybilisim/TranslateForever)**, or leave a comment here on CurseForge.
 
-Offline quest pack translations combine MIT-licensed texts from **Forever Rosetta Stone** (Raphaël / rphlmr), **Världen av Krigskraft** (Swedish, MIT), and **PlusWorks Studio** (1,122 Turkish quests, MIT). Open-licensed **Alegreya** and **Metamorphous** fonts are bundled under the SIL Open Font License (OFL).
+Offline quest pack translations combine MIT-licensed texts from **Forever Rosetta Stone** (Raphaël / rphlmr), **Världen av Krigskraft** (Swedish, MIT), and **PlusWorks Studio** (1,122 Turkish quests, MIT). Open-licensed **Alegreya** and **Metamorphous** fonts are bundled under the SIL Open Font License (OFL). The box in Edit Mode comes from p3lim's **LibEditMode**, included unchanged under its own license.
 
 Pictures marked "Drawn illustration" are drawn with the game's own art; the names in their chat lines are invented.
 
@@ -196,7 +209,7 @@ CurseForge uygulaması eklentiyi kurar. Eklenti tek başına görevleri ücretsi
 
 ### Kısaca
 
-- **35 dilde iki yönlü sohbet.** Gelen satırdaki dil etiketine tıklayıp okuyun; **Shift+Enter** ile aynı kanala çevirip yanıt verin.
+- **35 dilde iki yönlü sohbet.** Gelen satırdaki dil etiketine tıklayıp okuyun ya da son on mesajı tek tuşla çevirin; **Shift+Enter** ile aynı kanala çevirip yanıt verin.
 - **Doğrudan parşömende görev çevirisi.** Altı ücretsiz çevrimdışı görev paketi masaüstü programı olmadan WoW Forever görevlerinin %99'undan fazlasını çevirir; diğer 29 dil masaüstü programıyla canlı çevrilir.
 - **Tek hareketle hazır mesaj çarkı.** Bir tuşa basılı tutup fareyi hazır mesaja çekin ve bırakın — grubunuzun dilinde gönderilsin.
 - **Çevrimdışı da çalışır.** Dahili sekiz dilli oyun sözlüğü yaygın MMO sohbetlerini çevirir ve daha önce çevirdiğiniz kısa mesajları hatırlar.
@@ -207,7 +220,15 @@ CurseForge uygulaması eklentiyi kurar. Eklenti tek başına görevleri ücretsi
 
 - **Gelen mesajlar:** her sohbet satırının sonunda kendi dilinizin tıklanabilir kodu görünür (`[TR]`, `[EN]`, `[DE]`, `[RU]` ve 31 dil daha). Tıkladığınızda çevirisi doğrudan sohbet pencerenize yazılır.
 - **Giden mesajlar:** **Enter** yazdığınızı olduğu gibi gönderir; **Shift+Enter** çevirip aynı kanala gönderir. Parti, lonca, ticaret, genel ve fısıltı kanalları bozulmadan korunur.
-- **Sohbet sekmelerinin yanında üç küçük simge:** **Her mesajı çevir** (düz **Enter** ile çeviri), **Masaüstü penceresi** ve **Hazır mesajlar**. Kilidini açıp taşıyabilir ya da tekrar sohbet sekmelerine yaslayabilirsiniz.
+- **Sohbet sekmelerinin yanında üç küçük simge:** **Her mesajı çevir** (düz **Enter** ile çeviri), **Masaüstü penceresi** ve **Hazır mesajlar**. Oyunun **Düzenleme Modu**'nda (Esc > Edit Mode) taşıyıp boyutlandırabilir, ne zaman görüneceklerini seçebilirsiniz: her zaman, savaş dışında, grupta ya da baskında, zindan ve baskınlarda. Sohbet sekmelerinin yanına bırakırsanız oraya yapışırlar.
+
+### Sohbeti tek tuşla yakalayın
+
+- **Çevrilmemiş son on mesaj bir kerede:** `/tf` penceresindeki **Son mesajları çevir** düğmesine basın, `/tf toplu` yazın ya da bir tuş atayın. Çeviriler, mesajların durduğu yerde onların yerine yazılır. Yeniden basınca daha eski mesajlara geçilir; kendi dilinizdeki mesajlar atlanır.
+- **Özgünü bir tık uzakta:** böyle çevrilen satırın sonunda `[>TR]` gibi yeşil bir etiket durur. Tıklayınca aynı satırda özgün mesaj, yeniden tıklayınca çevirisi görünür.
+- **İsterseniz bilinen mesajlar çevrilmiş gelir:** **Ayarlar** sekmesindeki **Bilinen mesajları anında çevir** kutusunu işaretleyin (başta kapalıdır) ya da `/tf anında` yazın. Daha önce çevirdiğiniz kısa mesajlar ve sözlüğün baştan sona tanıdığı kısa cümleler sohbete doğrudan kendi dilinizde düşer.
+- **Ne gerekir:** sözlüğün ya da kayıtlı çevirilerinizin bildiği mesajlar için masaüstü programı gerekmez; ötekileri masaüstü programının 1.10.0 veya daha yeni sürümü çevirir.
+- **Chattynator ile:** satırın kendisi değişmez; çeviri ve özgün metin yeni satır olarak yazılır.
 
 ### Görevleri doğrudan parşömende okuyun
 
@@ -276,6 +297,8 @@ WoW eklentileri tek başına internete erişemediği için tam çevirileri küç
 | `/tf quest` | Açık görevi çevir veya özgün İngilizce metne dön |
 | `/tf dict` | Çevrimdışı sözlüğü aç (arama için `/tf dict <kelime>`) |
 | `/tf auto` | Düz Enter ile her mesajı çevirmeyi aç / kapat |
+| `/tf toplu` | Çevrilmemiş son on mesajı çevir (yeniden yazınca daha eskileri) |
+| `/tf anında` | Bilinen mesajların çevrilmiş gelmesini aç / kapat |
 | `/tf offline` | Her zaman çevrimdışı kipini aç / kapat (dil için `/tf offline tr en`) |
 | `/tf service` | Masaüstü programının çeviri servisi ayarlarını aç |
 | `/tf add <mesaj>` | Bir mesajı çevirip hazır mesajlara ekle |
@@ -292,10 +315,13 @@ WoW eklentileri tek başına internete erişemediği için tam çevirileri küç
 Hayır. Oyun belleğini okumaz, oyun dosyalarını değiştirmez ve sizin yerinize oyun oynamaz. Yalnızca çeviri istediğinizde sol üst köşedeki sinyali okur ve sonucu oyun penceresi öndeyken sohbete yazar.
 
 **Masaüstü programını çalıştırmazsam neler çalışır?**
-Altı çevrimdışı görev paketi tek başına eksiksiz çalışır, kayıtlı görev kütüphaneniz çevrimdışı açılır ve sekiz dilli dahili oyun sözlüğü yaygın MMO sohbet ifadelerini çevrimdışı çevirir.
+Altı çevrimdışı görev paketi tek başına eksiksiz çalışır, kayıtlı görev kütüphaneniz çevrimdışı açılır ve sekiz dilli dahili oyun sözlüğü yaygın MMO sohbet ifadelerini çevrimdışı çevirir. `/tf anında` açıksa bildiği cümleler sohbete çevrilmiş olarak düşer.
 
 **Savaş alanında veya boss savaşında dil bağlantıları neden kayboluyor?**
 WoW Forever'da savaş alanı ve boss savaşlarında (Retail'de zindan, raid ve PvP içinde) oyun sohbet metinlerini eklentilerden tamamen gizler. TranslateForever bu durumu size bir kez bildirir; savaş veya maç biter bitmez bağlantılar otomatik olarak geri gelir.
+
+**Savaş alanında, boss savaşında ve savaşta çevrilmiş mesaj gönderebilir miyim?**
+Evet, masaüstü programı açıksa. WoW Forever ve Retail o sırada bir eklentinin değiştirdiği mesajı göndermez, bu yüzden çeviriyi program yazar; mesajdaki eşya bağlantıları düz ad olarak gider. Program kapalıysa mesajınız yazdığınız gibi gönderilir. Oyun yine de bir mesajı engellerse `/reload` yazıp yeniden gönderin.
 
 **Görevleri tekrar İngilizce nasıl okurum?**
 Görev penceresinin üstündeki mavi dil düğmesine tıklayarak özgün metne dönebilir ve otomatik görev çevirisini duraklatabilirsiniz; ya da **Görevler** sekmesinde **Görevleri kendiliğinden çevir** kutusunun işaretini kaldırabilirsiniz.
@@ -304,12 +330,12 @@ Görev penceresinin üstündeki mavi dil düğmesine tıklayarak özgün metne d
 Yalnızca çevrilmesini istediğiniz metin seçtiğiniz servise (varsayılan Google Translate), o yanıt vermezse yedeklerine gönderilir. Çevrimdışı görevler ve sözlük aramaları bilgisayarınızdan hiç çıkmaz; girdiğiniz API anahtarı yalnızca kendi bilgisayarınızda saklanır.
 
 **Diğer Forever eklentilerimizle birlikte çalışır mı?**
-Evet. **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** ve **Spell Forever** ile sorunsuz çalışır.
+Evet. **Portal Forever**, **Docks Forever**, **Navigator Forever**, **Bag Forever**, **Buff Up Forever** ve **Spell Forever** ile sorunsuz çalışır. **PWui Forever** (WoW Forever) kuruluysa TranslateForever'ın pencereleri orada seçtiğiniz temaya uyar.
 
 ### Geri bildirim
 
 Sorun bildirmek veya yardımcı Windows programını indirmek için **[GitHub](https://github.com/aktalaybilisim/TranslateForever)** sayfasını kullanabilir ya da buradan yorum bırakabilirsiniz.
 
-Çevrimdışı görev paketleri **Forever Rosetta Stone** (Raphaël / rphlmr, MIT), **Världen av Krigskraft** (İsveççe, MIT) ve **PlusWorks Studio** (1.122 Türkçe görev, MIT) çevirilerini bir araya getirir. Açık lisanslı **Alegreya** ve **Metamorphous** yazı tipleri SIL Open Font License (OFL) kapsamında sunulur.
+Çevrimdışı görev paketleri **Forever Rosetta Stone** (Raphaël / rphlmr, MIT), **Världen av Krigskraft** (İsveççe, MIT) ve **PlusWorks Studio** (1.122 Türkçe görev, MIT) çevirilerini bir araya getirir. Açık lisanslı **Alegreya** ve **Metamorphous** yazı tipleri SIL Open Font License (OFL) kapsamında sunulur. Düzenleme Modu'ndaki kutu p3lim'in **LibEditMode** kütüphanesiyle yapılmıştır; kütüphane değiştirilmeden, kendi lisansıyla gelir.
 
 TranslateForever ücretsiz ve açık kaynaklıdır (MIT). İşinize yarıyorsa geliştirmeyi **[Buy Me a Coffee](https://buymeacoffee.com/plusworks)** üzerinden destekleyebilirsiniz.

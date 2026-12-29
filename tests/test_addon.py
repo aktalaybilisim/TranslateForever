@@ -52,6 +52,9 @@ function CreateFrame(_, name)
     function f:Show() self.shown = true end
     function f:Hide() self.shown = false end
     function f:IsShown() return self.shown end
+    function f:SetShown(v) self.shown = v and true or false end
+    function f:GetScript(n) return self.scripts[n] end
+    function f:GetScale() return self.scale end
     function f:SetScript(n, fn) self.scripts[n] = fn end
     function f:HookScript(n, fn) self.hooks[n] = fn end
     f.events = {}
@@ -75,6 +78,7 @@ function CreateFrame(_, name)
     function f:SetChecked(v) self.checked = v end
     function f:GetChecked() return self.checked end
     function f:IsMouseOver() return self.mouseOver == true end
+    function f:SetBackdropBorderColor(r, g, b, a) self.border = { r, g, b, a } end
     function f:CreateFontString()
         local fs = Mock({ text = "" })
         function fs:SetText(t) self.text = t end
@@ -229,8 +233,131 @@ function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
 """
 
 
-def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False, saved=""):
-    """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
+# Oyunun Düzenleme Modu: LibEditMode (libs/LibEditMode, gerçeği yüklenir) bunları okur. EditModeManagerFrame
+# gösterilince mod açılır. LAYOUTS: etkin düzenin sırası (1 = hazır "Modern") ve oyuncunun düzenleri.
+EDIT_MODE_STUBS = r"""
+Enum = { EditModeSettingDisplayType = { Dropdown = 0, Checkbox = 1, Slider = 2 } }
+EDIT_MODE_MODERN_SYSTEM_MAP = {}
+HEADER_COLON, RESET_TO_DEFAULT, HUD_EDIT_MODE_RESET_POSITION = ":", "Reset To Default", "Reset Position"
+function Mixin(t, ...)
+    for _, m in ipairs({ ... }) do for k, v in pairs(m) do t[k] = v end end
+    return t
+end
+function CopyTable(t)
+    local c = {}
+    for k, v in pairs(t) do c[k] = type(v) == "table" and CopyTable(v) or v end
+    return c
+end
+function securecallfunction(fn, ...) return fn(...) end
+function table.wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function GenerateClosure(fn, a) return function(...) return fn(a, ...) end end
+function CreateUnsecuredObjectPool(create)
+    local pool = { free = {}, active = {}, create = create }
+    function pool:Acquire()                 -- kütüphane bu yöntemi başka havuzlarda da kullanır
+        local o = table.remove(self.free)
+        local new = o == nil
+        if new then o = self.create(self) end
+        self.active[#self.active + 1] = o
+        return o, new
+    end
+    function pool:ReleaseAll()
+        for _, o in ipairs(self.active) do self.free[#self.free + 1] = o end
+        self.active = {}
+    end
+    return pool
+end
+LAYOUTS = { active = 1, names = {} }
+C_EditMode = { GetLayouts = function()
+    local list = {}
+    for i, n in ipairs(LAYOUTS.names) do list[i] = { layoutName = n } end
+    return { activeLayout = LAYOUTS.active, layouts = list }
+end }
+-- Bir olayı birden çok dinleyen (kütüphane ve eklenti) sırayla alır.
+local lists = {}
+function EventRegistry:RegisterCallback(event, fn, owner)
+    lists[event] = lists[event] or {}
+    table.insert(lists[event], function(...) return fn(owner, ...) end)
+    self.callbacks[event] = function(...) for _, f in ipairs(lists[event]) do f(...) end end
+end
+EventRegistry.RegisterFrameEventAndCallback = EventRegistry.RegisterCallback
+function EventRegistry:TriggerEvent(event, ...) if self.callbacks[event] then self.callbacks[event](...) end end
+
+function UIParent:GetSize() return 1920, 1080 end
+local create = CreateFrame
+function CreateFrame(kind, name, parent, template)
+    local f = create(kind, name, parent, template)
+    -- Oyunda olmayan alan nil'dir; kütüphane bunlara bakar (dialog.selection). Büyük harfliler yöntem sayılır.
+    local methods = getmetatable(f).__index
+    setmetatable(f, { __index = function(t, k)
+        if type(k) == "string" and k:match("^%l") then return nil end
+        return methods(t, k)
+    end })
+    f.parentFrame = parent
+    function f:GetParent() return self.parentFrame or UIParent end
+    function f:GetTop() return (self.cy or 0) + self.h end
+    -- cx, cy: sol alt köşe (çerçevenin ölçüsünde). UIParent'a bir noktasından asılınca hesaplanır; sürüklenen
+    -- (StartMoving) çerçevenin köşesini test kendisi yazar.
+    function f:SetPoint(point, a, b, c, d)
+        local to, x, y = UIParent, a, b
+        if type(a) ~= "number" then to, x, y = a, c, d end
+        if type(x) ~= "number" or type(y) ~= "number" then return end
+        if to ~= UIParent then self.point, self.cx, self.cy = nil, x, y return end    -- sohbet sekmesine asılı
+        local fx = point:find("LEFT") and 0 or point:find("RIGHT") and 1 or 0.5
+        local fy = point:find("BOTTOM") and 0 or point:find("TOP") and 1 or 0.5
+        self.point, self.ox, self.oy = point, x, y
+        self.cx = (1920 / self.scale - self.w) * fx + x
+        self.cy = (1080 / self.scale - self.h) * fy + y
+    end
+    function f:GetPoint()
+        if self.point then return self.point, nil, self.point, self.ox, self.oy end
+        return "BOTTOMLEFT", nil, "BOTTOMLEFT", self.cx or 0, self.cy or 0
+    end
+    function f:StartMoving() self.point = nil end
+    if template == "EditModeSystemSelectionTemplate" then     -- çerçevenin üstündeki Düzenleme Modu kutusu
+        f.parent = parent
+        function f:HookScript(n, fn)
+            local first = self.scripts[n]
+            self.scripts[n] = first and function(...) first(...) fn(...) end or fn
+        end
+        function f:ShowHighlighted() self.isSelected = false; self:Show() end
+        function f:ShowSelected() self.isSelected = true; self:Show() end
+    end
+    return f
+end
+
+local shownHooks = { OnShow = {}, OnHide = {} }
+EditModeManagerFrame = CreateFrame("Frame")
+EditModeManagerFrame.shown = false
+function EditModeManagerFrame:HookScript(n, fn) table.insert(shownHooks[n], fn) end
+function EditModeManagerFrame:Show() self.shown = true; for _, fn in ipairs(shownHooks.OnShow) do fn(self) end end
+function EditModeManagerFrame:Hide() self.shown = false; for _, fn in ipairs(shownHooks.OnHide) do fn(self) end end
+function EditModeManagerFrame:IsSnapEnabled() return false end
+EditModeSystemSettingsDialog = CreateFrame("Frame")
+
+function UseLayout(active, names)
+    LAYOUTS.active, LAYOUTS.names = active, names or LAYOUTS.names
+    EventRegistry:TriggerEvent("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts())
+    RunTimers()
+end
+function SaveLayouts(names)                       -- düzen eklendi, silindi ya da adı değişti
+    LAYOUTS.names = names
+    EventRegistry:TriggerEvent("EditMode.SavedLayouts")
+    RunTimers()
+end
+"""
+
+
+def _library_scripts():
+    folder = os.path.join(ROOT, "addon", "TranslateForever", "libs", "LibEditMode")
+    with open(os.path.join(folder, "embed.xml"), encoding="utf-8") as f:
+        return [os.path.join(folder, *name.split("\\")) for name in re.findall(r"<Script file='([^']+)'", f.read())]
+
+
+def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False, saved="", before="",
+         edit_mode=False):
+    """edit_mode: oyunun Düzenleme Modu ve kütüphanesi de yüklenir (testlerin çoğu onsuz, bugünkü davranışla).
+    before: eklentiden önce yüklenen başka bir eklentinin Lua'sı (PWui gibi).
+    language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
     strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte.
     secrets: gizli değerleri olan istemci (Forever, Retail); SECRET gizli bir değerdir.
     saved: önceki oturumdan kalan kayıt alanları (Lua), örneğin 'bridgeMy = "tr"'."""
@@ -242,10 +369,21 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
         lua.execute("function GetPhysicalScreenSize() return 1000, 1440 end")
     if language:
         lua.execute('TranslateForeverDB = { uiLanguage = "%s", %s }' % (language, saved))
+    if edit_mode:
+        lua.execute(EDIT_MODE_STUBS)
+    if before:
+        lua.execute(before)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
+    lua.execute("ADDON_NS = {}")
+    ns = lua.globals().ADDON_NS                      # oyundaki gibi bütün dosyalar aynı tabloyu alır
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
-            load(f.read(), "@" + name)("TranslateForever", lua.table())
+        path = os.path.join(ROOT, "addon", "TranslateForever", *name.split("\\"))
+        with open(path, encoding="utf-8") as f:
+            load(f.read(), "@" + name)("TranslateForever", ns)
+        if edit_mode and name.endswith("namespaced.lua"):
+            for script in _library_scripts():
+                with open(script, encoding="utf-8") as f:
+                    load(f.read(), "@" + os.path.basename(script))("TranslateForever", ns)
     g = lua.globals()
     lua.execute("NOTES = {}; TranslateForever.rethrow = true")     # eklenti hataları testte gizlenmesin
     if not toast:
@@ -401,6 +539,548 @@ def test_incoming_click_round_trip():
     g.Filter("CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] x5", "Seller", 77, "Player-1-OTHER")
     g.Click(77)
     assert bridge.decode(screen(g)).text == "2CL\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
+
+
+def test_translation_is_written_where_chattynator_shows_it():
+    # Chattynator bağlantı tıklamalarını görünmeyen (saydam) kendi penceresinden geçirir; oraya yazılan
+    # görünmez. Ana sohbet penceresine yazılanı ise kendi pencerelerinde gösterir.
+    lua, g = boot()
+    lua.execute("""
+        HIDDEN = {}
+        ChattynatorHyperlinkHandler = { AddMessage = function(_, msg) HIDDEN[#HIDDEN + 1] = msg end }
+        CHAT_FRAME = ChattynatorHyperlinkHandler
+    """)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1]]bugün hava tuhaf")
+    assert lines(g.HIDDEN) == [], "görünmeyen pencereye yazılmamalı"
+    assert lines(g.PRINTS)[-1] == "|cff5fb4d6[TR]|r |cffffd100Bob:|r bugün hava tuhaf", lines(g.PRINTS)
+
+    slash(g, "offline")                              # çevrimdışı çeviri de aynı yere yazılır
+    g.Filter("CHAT_MSG_SAY", "hola, necesitamos tanque", "Pepe", 9, "Player-1-OTHER")
+    g.Click(9)
+    assert lines(g.HIDDEN) == []
+    assert lines(g.PRINTS)[-1] == "|cff5fb4d6[TR]|r |cffffd100Pepe:|r selam, tank lazım |cff999999(çevrimdışı ES>TR)|r"
+
+
+# ---- bilinen mesajları anında çevirme ve toplu çeviri --------------------------------------
+# Oyunun iki sohbet penceresi: mesaj her pencerede filtreden ayrı geçer, satır oyunun yazdığı gibi kurulur.
+# TransformMessages oyundakiyle aynı işi yapar (ScrollingMessageFrame.lua).
+CHAT_WINDOWS = r"""
+    local function Window()
+        local f = { history = {} }
+        function f:AddMessage(msg, ...) self.history[#self.history + 1] = { msg, ... } end
+        function f:GetNumMessages() return #self.history end
+        function f:GetMessageInfo(i) return unpack(self.history[i]) end
+        function f:TransformMessages(predicate, transform)
+            for i, entry in ipairs(self.history) do
+                if predicate(unpack(entry)) then self.history[i] = { transform(unpack(entry)) } end
+            end
+        end
+        return f
+    end
+    ChatFrame1, ChatFrame2 = Window(), Window()
+    function C_ChatInfo.ReplaceIconAndGroupExpressions(text, noIcons, noGroups)
+        if not noIcons then text = text:gsub("{star}", "|TInterface\\Icon_1:0|t"):gsub("{skull}", "|TInterface\\Icon_8:0|t") end
+        if not noGroups then text = text:gsub("{g1}", "[Bob Ann]") end
+        return text
+    end
+    DEFAULT_CHAT_FRAME = ChatFrame1
+    function Say(lineID, author, msg)
+        for _, f in ipairs({ ChatFrame1, ChatFrame2 }) do
+            local hide, text = Filter("CHAT_MSG_SAY", msg, author, lineID, "Player-1-OTHER")
+            text = C_ChatInfo.ReplaceIconAndGroupExpressions(text or msg, NO_ICONS, not GROUPS):gsub("     +", "    ")
+            f:AddMessage(("|Hplayer:%s:%d:SAY|h[%s]|h says: "):format(author, lineID, author) .. text, 1, 0.5, 0.25, "extra")
+        end
+    end
+    function Press(f, i)
+        local link = f.history[i][1]:match("|H(tforever:[%d:]+)|h")
+        LinkUtil.handlers.tforever(link, "[TR]", nil, { frame = f })
+    end
+"""
+
+
+def _chat_boot(saved="instant = true, ", memory=None, before="", **options):
+    """memory: önceden çevrilmiş mesajlar (küçük harfle) -> çevirisi."""
+    entries = "".join('["in:tr:%s"] = "%s", ' % item for item in (memory or {}).items())
+    order = "".join('"in:tr:%s", ' % key for key in (memory or {}))
+    saved += 'languagesSet = true, bridgeFollows = true, bridgeMy = "tr", offlineMy = "tr", offlineGame = "en", memory = { entries = { %s }, order = { %s } }, ' % (entries, order)
+    lua, g = boot(saved=saved, before=CHAT_WINDOWS + before, **options)
+    return lua, g
+
+
+def _shown(window):
+    """Penceredeki satırların metni ve etiketi: oyuncu bağlantısı, renkler ve bağlantı adresi atılır."""
+    text = [entry[1] for entry in window.history.values()]
+    return [re.sub(r"\|c[0-9a-f]{8}|\|r|\|H.*?\|h|\|h", "", line).split(" says: ")[-1] for line in text]
+
+
+def test_known_messages_show_up_translated():
+    lua, g = _chat_boot(memory={"anyone up for a dungeon later": "sonra zindana gelen var mı"})
+    g.Say(1, "Bob", "need tank")                                 # sözlük cümlesi
+    g.Say(2, "Ann", "Anyone up for a  dungeon later")            # bellekte
+    g.Say(3, "Cem", "tank var mı")                               # zaten Türkçe
+    g.Say(4, "Dan", "kill the healer first")                     # sözcük sözcük çevrilirdi: kullanılmaz
+    g.Say(5, "Eda", "on")                                        # kısa tek sözcük: Fransızca "biz" değil
+    g.Say(6, "Fay", "the")                                       # sözlükteki karşılığı boş
+    want = ["tank lazım [>TR]", "sonra zindana gelen var mı [>TR]", "tank var mı [TR]", "kill the healer first [TR]",
+            "on [TR]", "the [TR]"]
+    assert _shown(g.ChatFrame1) == want, _shown(g.ChatFrame1)
+    assert _shown(g.ChatFrame2) == want, "her pencerede aynı"
+    assert not _collect_frames(g), "masaüstü programına bir şey sorulmaz"
+
+    # Yeşil etiket: özgün metin aynı satırda görünür, yeniden tıklayınca çevirisi. Renk ve ek bilgiler kalır.
+    g.Press(g.ChatFrame2, 1)
+    for window in (g.ChatFrame1, g.ChatFrame2):
+        assert _shown(window) == ["need tank [TR]"] + want[1:], _shown(window)
+        assert list(window.history[1].values())[1:] == [1, 0.5, 0.25, "extra"]
+    g.Press(g.ChatFrame1, 1)
+    assert _shown(g.ChatFrame1) == want and _shown(g.ChatFrame2) == want
+    assert not _collect_frames(g) and not g.TranslateForeverReceiver.shown, "tuşlara dokunulmaz"
+
+
+def test_known_message_toggles_the_message_and_not_the_name():
+    lua, g = _chat_boot(memory={"bob": "saç kesimi"})
+    g.Say(1, "bob", "bob")
+    assert g.ChatFrame1.history[1][1].startswith("|Hplayer:bob:1:SAY|h[bob]|h says: saç kesimi "), g.ChatFrame1.history[1][1]
+    g.Press(g.ChatFrame1, 1)
+    assert g.ChatFrame1.history[1][1].startswith("|Hplayer:bob:1:SAY|h[bob]|h says: bob "), g.ChatFrame1.history[1][1]
+    g.Press(g.ChatFrame1, 1)
+    assert g.ChatFrame1.history[1][1].startswith("|Hplayer:bob:1:SAY|h[bob]|h says: saç kesimi ")
+
+
+def test_instant_translation_is_off_until_turned_on_and_needs_the_tag():
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "need tank")
+    assert g.TranslateForeverDB.instant is False and _shown(g.ChatFrame1) == ["need tank [TR]"]
+    slash(g, "etiket")
+    assert g.TranslateForeverDB.marker is False
+    slash(g, "anında")                                           # özgününe etiketle dönülür: etiket de açılır
+    assert g.TranslateForeverDB.instant is True and g.TranslateForeverDB.marker is True
+    g.Say(2, "Bob", "need tank")
+    assert _shown(g.ChatFrame1)[-1] == "tank lazım [>TR]"
+    slash(g, "etiket")
+    assert g.TranslateForeverDB.instant is False and g.TranslateForeverDB.marker is False
+    g.Say(3, "Bob", "need tank")
+    assert _shown(g.ChatFrame1)[-1] == "need tank"
+
+
+def test_instant_translation_keeps_links_and_skips_bad_entries():
+    item = "|cff0070dd|Hitem:12360::::::::60|h[Arcanite Bar]|h|r"
+    memory = {"wts [arcanite bar] 5g": "satılık [Arcanite Bar] 5g", "wtb [arcanite bar] now": "alınır Arkanit Külçe hemen",
+              "the weather is odd": "(çeviri yapılamadı: zaman aşımı)", "100% sure": "%100 | eminim"}
+    lua, g = _chat_boot(memory=memory)
+    g.Say(1, "Bob", "wts %s 5g" % item)
+    g.Say(2, "Bob", "wtb %s now" % item)                         # çeviride bağlantının yeri belli değil
+    g.Say(3, "Bob", "the weather is odd")                        # önceki sürümün sakladığı hata yazısı
+    g.Say(4, "Bob", "100% sure")
+    raw = [entry[1] for entry in g.ChatFrame1.history.values()]
+    assert "says: satılık %s 5g " % item in raw[0], raw[0]
+    assert "says: wtb %s now " % item in raw[1], "bağlantı kaybolacaksa mesaj özgün kalır: " + raw[1]
+    assert "says: the weather is odd " in raw[2], raw[2]
+    assert "says: %100 || eminim " in raw[3], "| işareti kaçışlı yazılır: " + raw[3]
+    g.Press(g.ChatFrame1, 1)
+    assert "says: wts %s 5g " % item in g.ChatFrame1.history[1][1]
+    g.Press(g.ChatFrame1, 3)                                     # hata yazısı çeviri sayılmaz: yeniden sorulur
+    assert _collect_frames(g)[-1].text.endswith("the weather is odd")
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]](çeviri yapılamadı: zaman aşımı)")
+    g.Say(6, "Bob", "gemma riba kolt")
+    g.Press(g.ChatFrame1, 6)                                     # beşinci satır yukarıdaki hata yazısı
+    assert _collect_frames(g)[-1].text.endswith("gemma riba kolt")
+    g.ReceiverPaste("[[TF:2CL:tr>en:c]](translation failed: timed out)")
+    assert g.TranslateForeverDB.memory.entries["in:tr:gemma riba kolt"] is None, "hata yazısı saklanmaz"
+    g.Say(5, "Bob", "the weather is odd")
+    assert _shown(g.ChatFrame1)[-1] == "the weather is odd [TR]"
+
+
+def test_translated_item_name_becomes_the_link_again():
+    # Google "[Archmage's Belt]" adını da çevirir: tek ad çevrildiyse yeri ayraçtan bellidir.
+    belt = "|cffa335ee|Hitem:16802::::::::60|h[Archmage's Belt]|h|r"
+    bar = "|cff0070dd|Hitem:12360::::::::60|h[Arcanite Bar]|h|r"
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "gemma or riba %s - /w me" % belt)
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]gemma veya riba [Başbüyücünün Kemeri] - /w me")
+    assert g.ChatFrame1.GetNumMessages(g.ChatFrame1) == 1, "yeni satır yazılmaz"
+    assert "says: gemma veya riba %s - /w me " % belt in g.ChatFrame1.history[1][1], g.ChatFrame1.history[1][1]
+    restore = g.TranslateForever.RestoreLinks
+    assert restore("[Arcanite Bar] ile [Kemer]", "%s for %s" % (belt, bar)) == bar + " ile " + belt
+    for result, source in (("[Külçe] ile [Kemer]", "%s for %s" % (belt, bar)),          # sıra değişmiş olabilir
+                           ("[LFM] tank Kemer", "[LFM] tank " + belt),                   # kalan ayraç bağlantı değil
+                           ("[Kemer] [yeni]", "new " + belt), ("Kemer", belt)):
+        assert restore(result, source) == result, result
+
+
+def test_english_trade_message_is_not_taken_for_turkish():
+    # "wts" Türkçede de geçer; başka sözcüğü tanınmayan mesaj Türkçe sayılıp atlanmaz.
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "WTS Portal from UC -> ORG/TB, 50s")
+    g.Say(2, "Cem", "wts portal")                                # her sözcüğü Türkçede de var: sorulmaz
+    g.Say(3, "Cem", "zindana gelen var mı")
+    g.TranslateForever.TranslateRecent()
+    assert _batch_request(g)[1] == ["WTS Portal from UC -> ORG/TB, 50s"]
+
+
+def test_instant_translation_with_always_offline():
+    lua, g = _chat_boot(saved="instant = true, offlineAlways = true, ")
+    g.Say(1, "Bob", "need tank")
+    assert _shown(g.ChatFrame1) == ["tank lazım [>TR]"]
+    g.Press(g.ChatFrame1, 1)
+    assert _shown(g.ChatFrame1) == ["need tank [TR]"]
+
+
+def test_translated_line_of_an_older_session_has_no_original():
+    lua, g = _chat_boot()
+    lua.execute(r"""ChatFrame1:AddMessage("|Hplayer:Bob:3:SAY|h[Bob]|h says: tank lazım |cff66dd66|Htforever:999:3|h[>TR]|h|r")""")
+    g.Press(g.ChatFrame1, 1)
+    assert lines(g.NOTES)[-1] == "Bu mesaj artık bellekte değil." and not _collect_frames(g)
+
+
+def _batch_request(g):
+    """Toplu çeviri isteği: köprünün birleştirdiği metin -> (başlık satırları, mesajlar)."""
+    frames = _collect_frames(g)
+    text = _assemble(frames)[2]
+    head, body = text.split("\n")[:3], text.split("\n")[3:]
+    return head, body
+
+
+def test_recent_messages_are_translated_in_one_request():
+    lua, g = _chat_boot(saved="", memory={"see you soon friend": "yakında görüşürüz dostum"})
+    item = "|cff0070dd|Hitem:12360::::::::60|h[Arcanite Bar]|h|r"
+    g.Say(1, "Bob", "kill the healer first")
+    g.Say(2, "Cem", "bu akşam zindana kim gelir arkadaşlar çok sıkıldım burada valla ya")   # Türkçe: sorulmaz
+    g.Say(3, "Ann", "see you soon friend")                       # bellekte: sorulmaz
+    g.Say(4, "Dan", "selling %s cheap today" % item)
+    g.Say(5, "Eve", "gemma riba kolt")                           # program olduğu gibi döndürür: çevrilecek yanı yok
+    g.TranslateForever.TranslateRecent()
+    assert _shown(g.ChatFrame1)[2] == "yakında görüşürüz dostum [>TR]", "bilinen hemen çevrilir"
+    head, body = _batch_request(g)
+    assert head == ["1CL", "lines", "[3 mesaj]"], head
+    assert body == ["kill the healer first", "selling [Arcanite Bar] cheap today", "gemma riba kolt"], body
+    g.TranslateForever.TranslateRecent()                         # yanıt beklenirken yeniden basıldı
+    assert not _collect_frames(g)
+
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]önce şifacıyı öldürün<br>bugün ucuza [Arcanite Bar] satıyorum<br>Gemma riba kolt")
+    for window in (g.ChatFrame1, g.ChatFrame2):
+        assert _shown(window) == [
+            "önce şifacıyı öldürün [>TR]", "bu akşam zindana kim gelir arkadaşlar çok sıkıldım burada valla ya [TR]",
+            "yakında görüşürüz dostum [>TR]", "bugün ucuza [Arcanite Bar] satıyorum [>TR]", "gemma riba kolt [TR]",
+        ], _shown(window)
+    assert "bugün ucuza %s satıyorum" % item in g.ChatFrame1.history[4][1], "bağlantı yerinde"
+    assert not g.TranslateForeverReceiver.shown and lines(g.NOTES) == [], lines(g.NOTES)
+    assert g.TranslateForeverDB.memory.entries["in:tr:kill the healer first"] == "önce şifacıyı öldürün"
+    g.Press(g.ChatFrame2, 1)
+    assert _shown(g.ChatFrame1)[0] == "kill the healer first [TR]"
+
+    g.TranslateForever.TranslateRecent()                         # hepsi çevrildi ya da Türkçe
+    assert not _collect_frames(g) and lines(g.NOTES)[-1] == "Çevrilecek yeni mesaj yok."
+
+
+def test_recent_messages_come_ten_at_a_time_and_fit_the_request():
+    lua, g = _chat_boot(saved="")
+    for i in range(1, 15):
+        g.Say(i, "Bob", "gemma riba kolt number%d" % i)
+    g.TranslateForever.TranslateRecent()
+    head, body = _batch_request(g)
+    assert body == ["gemma riba kolt number%d" % i for i in range(5, 15)], body
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]" + "<br>".join("çeviri %d" % i if i != 7 else "" for i in range(5, 15)))
+    assert lines(g.NOTES)[-1] == "Çevrilemeyen mesaj: 1. Yeniden deneyebilirsiniz."
+    slash(g, "toplu")                                            # sıradaki eskiler ve çevrilemeyen
+    g.RunTimers()
+    assert _batch_request(g)[1] == ["gemma riba kolt number%d" % i for i in (1, 2, 3, 4, 7)]
+
+    lua, g = _chat_boot(saved="")
+    for i in range(1, 11):
+        g.Say(i, "Bob", ("%d " % i) + "qwz " * 60)               # uzun mesajlar: istek 1500 baytı aşmaz
+    g.TranslateForever.TranslateRecent()
+    body = _batch_request(g)[1]
+    assert len(body) == 6 and body[-1].startswith("10 "), [len(b) for b in body]
+    assert len("\n".join(body).encode("utf-8")) < 1510
+
+
+def test_recent_messages_search_does_not_stall_the_game():
+    lua, g = _chat_boot(saved="", before="CLOCK = 0; function debugprofilestop() CLOCK = CLOCK + 3; return CLOCK end\n")
+    for i in range(1, 9):
+        g.Say(i, "Bob", "gemma riba kolt number%d" % i)
+    g.TranslateForever.TranslateRecent()                         # süre dolunca iş sonraki kareye kalır
+    assert not g.TranslateForeverReceiver.shown
+    g.TranslateForever.TranslateRecent()                         # bu arada yeniden basmak ikinci bir iş başlatmaz
+    for _ in range(10):
+        g.RunTimers()
+    assert len(_batch_request(g)[1]) == 8
+
+
+def test_recent_messages_say_why_nothing_was_translated():
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "gemma riba kolt")
+    g.Say(2, "Bob", "gemma riba zult")
+    original = _shown(g.ChatFrame1)
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]eski program iki satırı tek çeviri yapar")
+    assert lines(g.NOTES)[-1] == ("Masaüstü programı eski sürüm: toplu çeviriyi bilmiyor. Güncelleyin: "
+                                  "github.com/aktalaybilisim/TranslateForever"), lines(g.NOTES)
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.ReceiverPaste("[[TF:2CL:tr>en:c]](çeviri yapılamadı: zaman aşımı)")
+    assert lines(g.NOTES)[-1] == "(çeviri yapılamadı: zaman aşımı)"
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.TranslateForeverReceiver.scripts.OnEscapePressed(g.TranslateForeverReceiver)
+    assert lines(g.NOTES)[-1] == "Çeviriden vazgeçildi."
+    lua.execute("function InCombatLockdown() return true end")
+    g.TranslateForever.TranslateRecent()
+    assert lines(g.NOTES)[-1] == "Toplu çeviri şu an yapılamıyor: savaştasınız."
+    lua.execute("function InCombatLockdown() return false end")
+    lua.execute('TranslateForever.SetSetting("offlineAlways", true)')
+    g.TranslateForever.TranslateRecent()
+    assert lines(g.NOTES)[-1].startswith("Son mesajlar sözlükte yok."), lines(g.NOTES)
+    lua.execute('TranslateForever.SetSetting("marker", false)')
+    g.TranslateForever.TranslateRecent()
+    assert lines(g.NOTES)[-1] == "Toplu çeviri için gelen mesajlardaki dil bağlantısı açık olmalı: /tf etiket"
+    assert _shown(g.ChatFrame1) == original, "hiçbirinde satırlar değişmez"
+
+
+def test_translations_are_new_lines_with_chattynator():
+    # Chattynator satırları kendi listesinde tutar; oyunun pencerelerindeki satırlar görünmez.
+    lua, g = _chat_boot(saved="", before="ChattynatorHyperlinkHandler = { AddMessage = function() error('görünmez') end }\n")
+    g.Say(1, "Bob", "kill the healer first")
+    g.Say(2, "Ann", "gemma riba kolt")
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]önce şifacıyı öldürün<br>uydurma söz")
+    assert _shown(g.ChatFrame1) == ["kill the healer first [TR]", "gemma riba kolt [TR]",
+                                    "[TR] Bob: önce şifacıyı öldürün", "[TR] Ann: uydurma söz"], _shown(g.ChatFrame1)
+    link = "tforever:" + g.TranslateForever.LinkSession + ":"
+    handler = lua.eval("function(link) LinkUtil.handlers.tforever(link, '', nil, { frame = ChattynatorHyperlinkHandler }) end")
+    handler(link + "1")                                          # özgün satırın etiketi: çevirisi yeniden yazılır
+    assert _shown(g.ChatFrame1)[-1] == "[TR] Bob: önce şifacıyı öldürün"
+    slash(g, "anında")
+    g.Say(3, "Bob", "kill the healer first")                     # artık bellekte: çevrilmiş gelir
+    assert _shown(g.ChatFrame1)[-1] == "önce şifacıyı öldürün [>TR]"
+    handler(link + "3")
+    assert _shown(g.ChatFrame1)[-1] == "[TR] Bob: kill the healer first (özgün)"
+
+
+def test_lines_with_raid_icons_change_in_place():
+    # Oyun {star} gibi yazıları filtreden sonra simgeye çevirir, çok boşluğu kısaltır: satırdaki yazı farklıdır.
+    star, skull = "|TInterface\\Icon_1:0|t", "|TInterface\\Icon_8:0|t"
+    for setup, icon in (("", True), ("NO_ICONS = true", False), ("GROUPS = true", True)):
+        lua, g = _chat_boot(memory={"{star} raid tonight {g1}": "{star} bu gece raid {g1}"})
+        lua.execute(setup)
+        group = "[Bob Ann]" if "GROUPS" in setup else "{g1}"
+        g.Say(1, "Bob", "{star} raid       tonight {g1}")
+        assert "says: %s bu gece raid %s " % (star if icon else "{star}", group) in g.ChatFrame1.history[1][1]
+        g.Press(g.ChatFrame1, 1)
+        g.Press(g.ChatFrame1, 1)
+        g.Press(g.ChatFrame1, 1)
+        assert g.ChatFrame1.GetNumMessages(g.ChatFrame1) == 1, "yeni satır yazılmaz: %s" % lines(g.ChatFrame1.history[2])
+        assert "says: %s raid    tonight {g1} |cff5fb4d6" % star in g.ChatFrame1.history[1][1], g.ChatFrame1.history[1][1]
+        g.Say(2, "Ann", "{skull} gemma riba kolt")
+        g.TranslateForever.TranslateRecent()
+        drain(g)
+        g.ReceiverPaste("[[TF:1CL:tr>en:c]]{skull} uydurma söz")
+        assert "says: %s uydurma söz |cff66dd66" % skull in g.ChatFrame1.history[2][1], g.ChatFrame1.history[2][1]
+        assert g.ChatFrame1.GetNumMessages(g.ChatFrame1) == 2
+
+
+def test_recent_messages_leave_out_what_no_window_shows():
+    # Filtre, pencerede kapalı olan kanalların mesajları için de çağrılır; onlar hiç satır olmaz.
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "gemma riba kolt")
+    for i in range(2, 14):
+        g.Filter("CHAT_MSG_CHANNEL", "gemma riba hidden%d" % i, "Bot", i, "Player-1-OTHER")
+    g.TranslateForever.TranslateRecent()
+    assert _batch_request(g)[1] == ["gemma riba kolt"]
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]uydurma söz")
+    assert _shown(g.ChatFrame1) == ["uydurma söz [>TR]"], _shown(g.ChatFrame1)
+
+
+def test_reused_line_number_does_not_show_another_message():
+    lua, g = _chat_boot()
+    g.Say(1, "Bob", "need tank")
+    g.Say(1, "Ann", "gemma riba kolt")                           # geçmişi gösteren eklenti numarayı önce kullanmış
+    assert _shown(g.ChatFrame1) == ["tank lazım [>TR]", "gemma riba kolt [TR]"], _shown(g.ChatFrame1)
+
+
+def test_instant_translation_does_not_search_for_typos():
+    # Yazım yanlışı aramak bütün isimlere bakar, sohbete düşen her mesajda yapılırsa oyun takılır. Tıklayınca aranır.
+    lua, g = _chat_boot()
+    g.Say(1, "Bob", "where is ogrinmar")
+    assert _shown(g.ChatFrame1) == ["where is ogrinmar [TR]"], _shown(g.ChatFrame1)
+    g.Press(g.ChatFrame1, 1)
+    assert not _collect_frames(g) and "orgrimmar nerede" in _shown(g.ChatFrame1)[-1], _shown(g.ChatFrame1)
+
+
+def test_window_button_translates_recent_messages_while_its_box_is_open():
+    lua, g = _chat_boot(saved="")
+    g.Say(1, "Bob", "gemma riba kolt")
+    g.TranslateForever.ToggleWindow()
+    cleared = []
+    window = g.TranslateForeverFrame
+    lua.globals().CLEARED = lambda *_: cleared.append(g.TranslateForeverReceiver.shown)
+    lua.execute("TranslateForeverFrame.input.ClearFocus = function() CLEARED() end")
+    window.recent.scripts.OnClick(window.recent, "LeftButton")
+    assert len(cleared) == 1 and not cleared[0], "kutu istekten önce bırakılır"
+    assert _batch_request(g)[1] == ["gemma riba kolt"]
+
+
+def test_secret_chat_lines_are_left_alone():
+    lua, g = _chat_boot(saved="", secrets=True)
+    lua.execute("ChatFrame1:AddMessage(SECRET, 1, 1, 1)")
+    g.Say(1, "Bob", "gemma riba kolt")
+    g.TranslateForever.TranslateRecent()
+    drain(g)
+    g.ReceiverPaste("[[TF:1CL:tr>en:c]]uydurma söz")
+    assert lua.eval("ChatFrame1.history[1][1] == SECRET")
+    assert g.ChatFrame1.history[2][1].count("uydurma söz") == 1, "gizli satırdan sonraki satırlar da değişir"
+
+
+def test_program_translates_separate_messages_in_one_go():
+    import translator
+    calls, google_calls = [], []
+    replies = {"text": "1. bir\n2) iki\n4. dört"}
+
+    def fake_llm(text, target, settings, style, prompt, timeout):
+        calls.append((text, prompt, timeout))
+        return replies["text"]
+
+    def fake_google(text, target, timeout=0):
+        google_calls.append(text)
+        if text == "bad":
+            raise translator.TranslationError("yok")
+        return "G:" + text
+
+    saved = translator.openai_compatible, translator.google
+    translator.openai_compatible, translator.google = fake_llm, fake_google
+    try:
+        config = {"provider": "openai", "openai": {"base_url": "https://x.test/v1", "model": "m", "api_key": "k"}}
+        app = translator.Translator(config)
+        # Servis üçüncü satırı atladı: yalnızca onu Google çevirir, sıra bozulmaz
+        assert app.translate_lines(["one", "two", "three", "4. four"], "tr") == ["bir", "iki", "G:three", "dört"]
+        assert calls[0][0] == "1. one\n2. two\n3. three\n4. 4. four" and "4 separate chat messages" in calls[0][1]
+        assert calls[0][2] <= translator.LINES_LLM_TIMEOUT and google_calls == ["three"]
+        assert app.translate_lines(["two", "one"], "tr") == ["iki", "bir"] and len(calls) == 1, "çevrilmiş olan yeniden sorulmaz"
+        assert app.translate("one", "tr") == "bir", "tek mesajla aynı bellek"
+
+        plain = translator.Translator({"provider": "google"})
+        google_calls.clear()
+        assert plain.translate_lines(["a", "bad", "c"], "tr") == ["G:a", "", "G:c"], "çevrilemeyen boş kalır"
+        assert sorted(google_calls) == ["a", "bad", "c"], "karışık dilde her satır ayrı sorulur"
+        try:
+            plain.translate_lines(["bad"], "tr")
+            raise AssertionError("hiçbiri çevrilemezse hata verilir")
+        except translator.TranslationError:
+            pass
+    finally:
+        translator.openai_compatible, translator.google = saved
+    assert translator.numbered_lines("Here you go:\n1. a\n1. b\n7. x\n2.\n3: c", 3) == {0: "a", 2: "c"}
+
+
+def test_google_does_not_translate_item_names():
+    import translator
+    asked, answers = [], []
+
+    def fake_post(url, data, headers, timeout):
+        asked.append(translator.urllib.parse.parse_qs(data.decode())["q"][0])
+        return [[[answers.pop(0), "", None]], None, "en"]
+
+    saved = translator._post
+    translator._post = fake_post
+    try:
+        answers[:] = ["[2] için [ 1 ] satıyorum"]                # sıra değişse de her ad yerini bulur
+        assert translator.google("WTS [Archmage's Belt] for [Arcanite Bar]", "tr") == \
+            "[Arcanite Bar] için [Archmage's Belt] satıyorum"
+        assert asked == ["WTS [1] for [2]"]
+        asked.clear()
+        answers[:] = ["satıyorum", "[Kemer] satıyorum"]          # yer tutucu kayboldu: olduğu gibi sorulur
+        assert translator.google("WTS [Archmage's Belt]", "tr") == "[Kemer] satıyorum"
+        assert asked == ["WTS [1]", "WTS [Archmage's Belt]"]
+        asked.clear()
+        answers[:] = ["[merhaba]", "selam"]                      # yalnızca ayraçlı yazı ya da ayraç yok
+        assert translator.google("[hello]", "tr") == "[merhaba]" and translator.google("hi", "tr") == "selam"
+        assert asked == ["[hello]", "hi"]
+    finally:
+        translator._post = saved
+
+
+def test_program_does_not_wait_for_a_stuck_line():
+    import threading
+    import time
+    import translator
+    release = threading.Event()
+
+    def fake_google(text, target, timeout=0):
+        if text.startswith("stuck"):
+            release.wait(10)
+        return "G:" + text
+
+    saved = translator.google, translator.LINES_TIMEOUT
+    translator.google, translator.LINES_TIMEOUT = fake_google, 0.6
+    try:
+        app = translator.Translator({"provider": "google"})
+        started = time.monotonic()
+        assert app.translate_lines(["a", "stuck", "c"], "tr") == ["G:a", "", "G:c"]
+        assert time.monotonic() - started < 2, "takılan satır beklenmez"
+        try:
+            app.translate_lines(["stuck2"], "tr")
+            raise AssertionError("süre doldu")
+        except translator.TranslationError as exc:
+            assert str(exc) in ("zaman aşımı", "timed out")
+        started = time.monotonic()                               # istek kuyrukta beklemişse süresi çoktan işliyor
+        try:
+            app.translate_lines(["late"], "tr", started - 5)
+            raise AssertionError("süre doldu")
+        except translator.TranslationError:
+            assert time.monotonic() - started < 0.4
+        release.set()
+        for _ in range(100):
+            if ("stuck", "tr") in app._cache:
+                break
+            time.sleep(0.02)
+        assert app.translate_lines(["stuck"], "tr") == ["G:stuck"], "geç gelen çeviri boşa gitmez"
+    finally:
+        release.set()
+        translator.google, translator.LINES_TIMEOUT = saved
+
+
+def test_program_returns_the_batch_in_order_on_one_line():
+    main, keys = _bridge_main(), []
+    paste = main.bridge.paste_and_enter
+    try:
+        app = _returning_app(main, keys)
+        app._on_frame(bridge.Frame(bridge.KIND_PART, 1, "12\n1\n2\n12CL\nlines\n[3 mesaj]\nhello th"))
+        app._on_frame(bridge.Frame(bridge.KIND_PART, 2, "12\n2\n2\nere\nsecond\nthird"))
+        assert app.calls == [("hello there\nsecond\nthird", "tr", "[3 mesaj]", "lines", "12CL:tr>en:c")], app.calls
+
+        shown = []
+        app.translator = __import__("types").SimpleNamespace(last_fallback="")
+        app.translator.translate_lines = lambda texts, target, started: ["mer<br>haba", "", "üç\nüncü"]
+        app.events = __import__("queue").Queue()
+        app._submit = lambda work: work()
+        app._show = lambda *args: shown.append(args)
+        main.App._translate(app, *app.calls[0])
+        assert keys[0] == ("pano", "[[TF:12CL:tr>en:c]]mer haba<br><br>üç üncü"), keys
+        app.events.get()[1]()
+        assert shown[0][1] == "mer<br>haba\n…\nüç\nüncü" and shown[0][-1] == "returned", shown
+
+        def fail(texts, target, started):
+            raise main.TranslationError("ağ yok")
+        keys.clear()
+        app.translator.translate_lines = fail
+        main.App._translate(app, *app.calls[0])
+        assert keys[0][1].startswith("[[TF:12CL:tr>en:c]](çeviri yapılamadı: ağ yok)"), keys
+    finally:
+        main.bridge.paste_and_enter = paste
+
+
+def test_keyboard_waits_longer_than_the_program_works_on_a_batch():
+    import translator
+    main = _bridge_main()
+    with open(os.path.join(ROOT, "addon", "TranslateForever", "Core.lua"), encoding="utf-8") as f:
+        wait = float(re.search(r"^local RETURN_WAIT = ([\d.]+)", f.read(), re.M).group(1))
+    assert translator.LINES_LLM_TIMEOUT < translator.LINES_TIMEOUT < main.LINES_RETURN_MAX_SECONDS < wait
 
 
 def test_old_chat_history_line_is_translated_from_the_line_itself():
@@ -1573,6 +2253,195 @@ def test_whisper_without_a_command_is_typed_to_the_same_person():
     assert box.text == "let's meet at the gate" and lines(g.NOTES) == []
 
 
+# ---- savaşta ve maçta sohbet kilidi --------------------------------------------------------
+# Oyunun kuralı (Forever 1.60.1, Warsong): kilitliyken bir eklentinin kutuya koyduğu metin gitmez. Enter(kutu, satır):
+# satır klavyeden yazılıp Enter'a basılır; döner: giden metin, "HELD" (eklenti tuttu) ya da "BLOCKED" (oyun engelledi).
+CHAT_LOCK = r"""
+LOCKED = false
+Enum = Enum or {}
+Enum.AddOnRestrictionType = { Combat = 0, PvPMatch = 3, Chat = 5 }
+C_RestrictedActions = { IsAddOnRestrictionActive = function(kind) return LOCKED and kind == 5 end }
+function Enter(box, line)
+    local touched = false
+    box.SetText = function(self, text) self.text = text; touched = true end
+    box.text = line
+    PreSend(box)
+    if box.text == "" then return "HELD" end
+    if touched and (LOCKED or COMBAT) then return "BLOCKED" end
+    return box.text
+end
+"""
+GATE = "kale kapısında buluşalım"
+
+
+def locked_boot(locked=True, **kwargs):
+    lua, g = boot(**kwargs)
+    lua.execute(CHAT_LOCK)
+    g.LOCKED = locked
+    return lua, g
+
+
+def test_messages_are_translated_in_a_match_without_touching_the_text():
+    for start in ("LOCKED = true", "COMBAT = true"):         # maç ve boss; savaş
+        lua, g = locked_boot(False)
+        lua.execute(start + "; IN_GROUP = true")
+        box = g.NewEditBox("INSTANCE_CHAT")
+        for source, line in ((GATE, "let's meet at the gate"), ("bayrak bende", "I have the flag … “go”")):
+            assert g.Enter(box, source) == "HELD"
+            frame = _collect_frames(g)[-1]
+            assert frame.kind == bridge.KIND_OUTGOING_AUTO
+            assert frame.text == "Instance\n/i\n" + source, "işaret konmaz: silmek metne dokunmaktır"
+            assert g.Enter(box, typed(frame, line)) == line, "köprünün yazdığı satıra dokunulmadan gider"
+        item = "|cff1eff00|Hitem:123::|h[Arcanite Bar]|h|r"
+        assert g.Enter(box, "kimde var " + item + " lazım") == "HELD"
+        line = typed(_collect_frames(g)[-1], "who has [Arcanite Bar]")
+        assert g.Enter(box, line) == line, "bağlantı geri konamaz: o da metne dokunmaktır"
+        assert lines(g.NOTES) == [] and g.OPENED is None
+
+    lua, g = locked_boot(False)                              # kilit yokken eskisi gibi: numaralı işaret
+    assert g.Enter(g.NewEditBox("SAY"), GATE) == "HELD"
+    assert _collect_frames(g)[-1].text == "Say\n/s [[TF>1]]\n" + GATE
+    lua, g = boot()                                          # Classic Era: savaşta da kısıtlama yok
+    lua.execute("COMBAT = true")
+    assert sent_for_translation(g, g.NewEditBox("SAY"), GATE).text == "Say\n/s [[TF>1]]\n" + GATE
+    lua, g = locked_boot(False)                              # işlev orada da var; savaş tek başına kilit sayılmaz
+    lua.execute("COMBAT = true; WOW_PROJECT_ID = 2; WOW_PROJECT_CLASSIC = 2")
+    assert sent_for_translation(g, g.NewEditBox("SAY"), GATE).text == "Say\n/s [[TF>1]]\n" + GATE
+    assert g.TranslateForever.PutInChat("Ready!") is True
+    g.LOCKED = True                                          # oyun kısıtlamayı kendisi bildirirse yine uyulur
+    assert g.TranslateForever.PutInChat("Ready!") is False
+
+
+def test_known_messages_go_through_the_program_in_a_match():
+    lua, g = locked_boot(False, saved='languagesSet = true, bridgeFollows = true, offlineMy = "tr", offlineGame = "en"')
+    box = g.NewEditBox("PARTY")
+    assert g.Enter(box, "selam, tank lazım") == "hello, need tank", "kilit yokken hemen gider"
+    g.LOCKED = True
+    assert g.Enter(box, "selam, tank lazım") == "HELD"
+    frame = _collect_frames(g)[-1]
+    assert frame.kind == bridge.KIND_OUTGOING_AUTO and frame.text.endswith("selam, tank lazım")
+
+
+def test_line_that_needs_a_change_in_a_match_is_typed_again_by_the_program():
+    def again(g, box, line, expected):
+        assert g.Enter(box, line) == "HELD"
+        frame = _collect_frames(g)[-1]
+        assert frame == bridge.Frame(bridge.KIND_TYPE, frame.seq, expected), frame
+        plain = expected.split(" ", 1)[1]
+        assert g.Enter(box, plain) == plain, "ikinci yazılışında dokunulmaz"
+
+    _, g = locked_boot(False)
+    box = g.NewEditBox("INSTANCE_CHAT")
+    assert g.Enter(box, GATE) == "HELD"
+    frame = _collect_frames(g)[-1]
+    g.LOCKED = True                                          # çeviri beklenirken maç başladı
+    again(g, box, typed(frame, "let's meet at the gate"), "/i let's meet at the gate")
+    again(g, box, "[[TF>]]from the window", "/i from the window")
+    again(g, box, "!selam millet", "/i selam millet")
+    slash(g, "gonder")                                       # tuş gönderimi kapalı: yazacak kimse yok
+    assert g.Enter(box, "!selam millet") == "!selam millet", "engellenmektense işaretiyle gider"
+
+
+def test_whisper_to_a_hidden_name_in_a_match_reaches_only_that_person():
+    for same in (True, False):
+        lua, g = locked_boot(secrets=True)
+        box = g.NewEditBox("WHISPER", g.SECRET)
+        assert g.Enter(box, GATE) == "HELD"
+        frame = _collect_frames(g)[-1]
+        assert frame.text.split("\n")[1:] == ["", GATE], frame
+        lua.execute("NOW = NOW + 1")
+        if not same:
+            box.SetTellTarget(box, "Jaina")
+        sent = g.Enter(box, "let's meet at the gate")
+        assert sent == ("let's meet at the gate" if same else "HELD")
+        assert len(g.NOTES) == (0 if same else 1)
+
+    whisper = g.NewEditBox("WHISPER", g.SECRET)              # çevirisi hiç gelmeyen fısıltı sonraki mesajı tutmamalı
+    assert g.Enter(whisper, GATE) == "HELD"
+    lua.execute("NOW = NOW + 8")
+    slash(g, "gonder")
+    assert g.Enter(g.NewEditBox("SAY"), GATE) == "HELD"
+    assert g.Enter(g.NewEditBox("SAY"), "let's meet at the gate") == "let's meet at the gate"
+
+
+def test_hidden_whisper_that_cannot_be_typed_again_in_a_match_is_shown():
+    """Çeviri beklenirken savaş başladı ve satır yeniden yazdırılamıyor: engellenip kaybolmaz."""
+    _, g = locked_boot(False, secrets=True)
+    box = g.NewEditBox("WHISPER", g.SECRET)
+    assert g.Enter(box, GATE) == "HELD"
+    frame = _collect_frames(g)[-1]
+    g.LOCKED = True
+    assert g.Enter(box, typed(frame, "let's meet at the gate")) == "HELD"
+    assert lines(g.NOTES)[-1].endswith("let's meet at the gate") and g.OPENED is None
+
+
+def test_open_chat_box_is_not_closed_by_the_addon_in_a_match():
+    for locked in (True, False):
+        lua, g = locked_boot(locked)
+        box = g.NewEditBox("PARTY")
+        assert g.Enter(box, GATE) == "HELD"
+        frame = _collect_frames(g)[-1]
+        assert g.Enter(box, typed(frame, "let's meet at the gate")) == "let's meet at the gate"    # program çalışıyor
+        lua.execute("NOW = NOW + 1")
+        assert g.Enter(box, "ikinci mesajım burada") == "HELD"
+        lua.execute("ACTIVE = NewEditBox('PARTY'); ACTIVE.text = ''; DEACTIVATED = nil; OPENED = nil")
+        g.RunTimers()                                        # satırı yazamadı; oyuncunun boş kutusu açık
+        assert (g.DEACTIVATED is None) is locked and (g.OPENED is None) is locked
+        assert any("ikinci mesajım burada" in note for note in lines(g.NOTES)) is locked, lines(g.NOTES)
+
+
+def test_without_the_program_a_message_goes_as_typed_in_a_match():
+    _, g = locked_boot(saved="offlineAlways = true")
+    box = g.NewEditBox("PARTY")
+    assert g.Enter(box, "tekrar merhaba") == "tekrar merhaba", "çevrilmiş metni oyun engellerdi"
+    assert "yazıldığı gibi gönderildi" in lines(g.NOTES)[-1]
+    assert g.Enter(box, "ok") == "ok" and len(g.NOTES) == 1, "çevirisi aynı olan mesajda bildirim yok"
+    g.LOCKED = False
+    assert g.Enter(box, "tekrar merhaba") == "again hello"
+
+
+def test_chat_box_is_not_opened_by_the_addon_in_a_match():
+    lua, g = locked_boot()
+    tf = g.TranslateForever
+    assert tf.PutInChat("Ready!") is False and g.OPENED is None
+    assert lines(g.NOTES)[-1].endswith("Ready!")
+
+    box = g.NewEditBox("PARTY")                              # köprü yazmadı: mesaj kaybolmaz, bildirilir
+    assert g.Enter(box, "qwzx") == "HELD"
+    g.RunTimers()
+    assert g.OPENED is None
+    notes = lines(g.NOTES)
+    assert any(note.endswith("qwzx") for note in notes)
+    assert not any("kutusuna kondu" in note or "geri kondu" in note for note in notes), notes
+
+    lua.execute("NOW = NOW + 40")                            # program yine yanıt vermedi: kısa bildirim de yanıltmasın
+    for _ in range(2):
+        tf.Test()                                            # "kapalı" bilgisini siler
+        assert g.Enter(box, "qwzx") == "HELD"
+        g.RunTimers()
+    notes = lines(g.NOTES)
+    assert not any("kutusuna kondu" in note or "geri kondu" in note for note in notes), notes
+
+    g.LOCKED = False
+    assert tf.PutInChat("Ready!") is True and g.OPENED.text == "Ready!"
+
+
+def test_message_blocked_by_the_game_is_recorded_and_explained():
+    lua, g = locked_boot()
+    lua.execute('function issecurevariable(name) return false, "OtherAddon" end')
+    g.FireEvent("ADDON_ACTION_BLOCKED", "OtherAddon", "UNKNOWN()")
+    assert g.TranslateForeverDB.errors is None and lines(g.NOTES) == [], "başka eklentinin engeli bizim değil"
+    g.FireEvent("ADDON_ACTION_BLOCKED", "TranslateForever", "UNKNOWN()")
+    assert "/reload" in lines(g.NOTES)[-1]
+    first = g.TranslateForeverDB.errors[1]
+    assert first.endswith("ADDON_ACTION_BLOCKED UNKNOWN(), chat locked, box: OtherAddon"), first
+    g.LOCKED = False
+    g.FireEvent("ADDON_ACTION_FORBIDDEN", "TranslateForever", "UNKNOWN()")
+    assert len(g.NOTES) == 1 and len(g.TranslateForeverDB.errors) == 2, "sohbetle ilgisi belli değil: yalnızca kaydedilir"
+    g.FireEvent("ADDON_ACTION_BLOCKED", "TranslateForever", "SendChatMessage()")
+    assert len(g.NOTES) == 2
+
+
 def test_pass_window_expires():
     lua, g = boot()
     box = g.NewEditBox("SAY")
@@ -1655,6 +2524,56 @@ def test_window_builds_and_toggles():
     assert lines(g.UISpecialFrames) == ["TranslateForeverFrame"]
     g.TranslateForever_OnAddonCompartmentClick()
     assert g.TranslateForeverFrame.shown
+
+
+# PWui Forever'ın sahtesi: tema açıkken verilen rengi PWUI.shade ile koyulaştırır (nil: tema kapalı). Asıl eklentide
+# OnChange yalnızca girişten sonra hemen çağırır; burada dosyalar yüklenirken de çağırması sakıncasız.
+PWUI_STUB = r"""
+PWUI = { shade = 0.5, listeners = {}, windows = {}, areas = {} }
+PWui = {
+    Color = function(area, r, g, b)
+        PWUI.areas[area] = true
+        local k = PWUI.shade or 1
+        return r * k, g * k, b * k
+    end,
+    OnChange = function(fn) PWUI.listeners[#PWUI.listeners + 1] = fn; fn() end,
+    Window = function(frame) PWUI.windows[#PWUI.windows + 1] = frame end,
+}
+function PWuiChange(shade) PWUI.shade = shade; for _, fn in ipairs(PWUI.listeners) do fn() end end
+"""
+
+
+def _open_boxes(lua, g):
+    """İki pencereyi ve bir ipucu kutusunu açar; kenarlık rengi verilmiş her kutunun rengini döndürür."""
+    slash(g, "")
+    slash(g, "sozluk")
+    return lua.eval("""(function()
+        local out = {}
+        for _, f in ipairs(FRAMES) do
+            local c = rawget(f, "border")
+            if c then out[#out + 1] = string.format("%.3f %.3f %.3f %.0f", c[1], c[2], c[3], c[4]) end
+        end
+        return out
+    end)()""")
+
+
+def test_box_borders_keep_their_own_colour_without_pwui():
+    lua, g = boot()
+    colours = lines(_open_boxes(lua, g))
+    assert len(colours) > 3 and set(colours) == {"0.600 0.550 0.420 1"}
+
+
+def test_box_borders_and_windows_follow_the_theme_of_pwui():
+    lua, g = boot(before=PWUI_STUB)
+    colours = lines(_open_boxes(lua, g))
+    assert len(colours) > 3 and set(colours) == {"0.300 0.275 0.210 1"}
+    assert dict(g.PWUI.areas) == {"windows": True}
+    assert lua.eval("#PWUI.windows == 2 and PWUI.windows[1] == TranslateForeverFrame "
+                    "and PWUI.windows[2] == TranslateForeverDictionary")
+
+    for shade, expected in ((0.25, "0.150 0.138 0.105 1"), (None, "0.600 0.550 0.420 1")):   # değişti, kapandı
+        g.PWuiChange(shade)
+        assert set(lines(_open_boxes(lua, g))) == {expected}
 
 
 def _click_minimap(g, mouse="LeftButton", shift=False):
@@ -2811,7 +3730,7 @@ def test_upgrade_turns_translate_all_off_once():
     lua.execute("TranslateForeverDB = { auto = true, marker = true, autosend = true }")   # önceki sürümün kaydı
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "addon", "TranslateForever", *name.split("\\")), encoding="utf-8") as f:
             load(f.read(), "@" + name)("TranslateForever", lua.table())
     g = lua.globals()
     events = [f for f in g.FRAMES.values() if f.scripts.OnEvent]
@@ -2898,7 +3817,7 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     """)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "addon", "TranslateForever", *name.split("\\")), encoding="utf-8") as f:
             load(f.read(), "@" + name)("TranslateForever", lua.table())
     g = lua.globals()
     lua.execute("NOTES = {}; TranslateForever.rethrow = true")
@@ -2915,13 +3834,206 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     tab.scripts.OnDragStart(tab)
     bar.cx, bar.cy = 900, 700                        # sekmelerden uzağa bırakıldı: orada kalır
     tab.scripts.OnDragStop(tab)
-    assert tf.GetSetting("chatBarPos")[3] == 900 and bar.scale == 1
+    # GetPoint düğmelerin kendi ölçüsünde (0.8) sayar; kayıt UIParent ölçüsündedir, düğmeler bırakıldığı yerde kalır
+    assert tf.GetSetting("chatBarPos")[3] == 720 and bar.scale == 1 and bar.cx == 720
 
     tab.scripts.OnDragStart(tab)
     bar.cx, bar.cy = 330, 245                        # sekmenin sağ alt köşesi ekranda (320, 240): yakına bırakıldı, yapışır
     tab.scripts.OnDragStop(tab)
     assert not tf.GetSetting("chatBarPos") and abs(bar.scale - 0.8) < 1e-9
     assert any("yapıştı" in n for n in g.NOTES.values())
+
+
+# Sağ alt köşesi (400, 300) olan, %80 ölçekli bir sohbet sekmesi: düğmeler yanında durur.
+CHAT_TAB = r"""
+ChatFrame1 = { isDocked = true }
+local tab = CreateFrame("Button", "ChatFrame1Tab")
+tab.cx, tab.cy, tab.w, tab.scale = 380, 300, 20, 0.8
+"""
+
+
+def _edit_box(saved="", language="tr"):
+    """Düzenleme Modu'yla açılış: eklenti, kutusu ve ayarları."""
+    lua, g = boot(edit_mode=True, before=CHAT_TAB, saved=saved, language=language)
+    lib = g.ADDON_NS.LibEditMode
+    bar = g.TranslateForeverChatBar
+    return lua, g, lib, bar, lib.frameSelections[bar]
+
+
+def _drag_box(box, bar, x, y):
+    box.scripts.OnDragStart(box)
+    bar.cx, bar.cy = x, y
+    box.scripts.OnDragStop(box)
+
+
+def _middle(bar):
+    """Düğmelerin (100 x 28) ortasının ekrandaki yeri, UIParent ölçüsünde."""
+    return round((bar.cx + 50) * bar.scale, 3), round((bar.cy + 14) * bar.scale, 3)
+
+
+def _place(tf, layout):
+    place = tf.GetSetting("chatBarLayouts")[layout].place
+    return place and (place[1], place[3], place[4])
+
+
+def test_chat_buttons_have_a_box_in_edit_mode_with_a_place_for_each_layout():
+    lua, g, lib, bar, box = _edit_box()
+    tf = g.TranslateForever
+    assert box is not None and box.system.GetSystemName() == "TranslateForever"
+    assert abs(bar.scale - 0.8) < 1e-9, "taşınmadıkça sekmelerin yanında ve onların ölçeğinde"
+    assert tf.GetSetting("chatBarLocked") is True            # kilit Düzenleme Modu'ndaki taşımayı engellemez
+    g.EditModeManagerFrame.Show(g.EditModeManagerFrame)
+    _drag_box(box, bar, 1000, 700)                           # sürüklerken ölçek 0.8, boşta 1
+    kept, there = _place(tf, "Modern"), (840.0, 571.2)
+    assert kept and not tf.GetSetting("chatBarPos") and bar.scale == 1
+    assert _middle(bar) == there, "bırakıldığı yerde"
+    tf.SetSetting("auto", True)                              # herhangi bir yenileme yerinden oynatmaz
+    assert _middle(bar) == there and _place(tf, "Modern") == kept
+
+    g.UseLayout(2, lua.table("Baskın"))                      # bu düzende taşınmadı: sekmelerin yanında
+    assert abs(bar.scale - 0.8) < 1e-9
+    _drag_box(box, bar, 100, 900)
+    other = _place(tf, "Baskın")
+    assert other and other != kept
+    g.UseLayout(1)
+    assert _middle(bar) == there
+
+    _drag_box(box, bar, 322, 242)                            # sekmelerin yanına bırakıldı: yine yapışır
+    assert _place(tf, "Modern") is False and abs(bar.scale - 0.8) < 1e-9
+    assert any("yapıştı" in n for n in g.NOTES.values())
+    lib.internal.MoveParent(lib.internal, box, 1, 0)         # ok tuşuyla itmek yapıştırmaz
+    assert _place(tf, "Modern") is not False
+
+
+def test_chat_buttons_saved_place_is_kept_and_reset_position_docks_them():
+    lua, g, lib, bar, box = _edit_box(saved='chatBarPos = { "BOTTOMLEFT", "BOTTOMLEFT", 300, 400 }')
+    tf = g.TranslateForever
+    assert (bar.cx, bar.cy, bar.scale) == (300, 400, 1), "güncelleme eski yeri oynatmaz"
+    g.EditModeManagerFrame.Show(g.EditModeManagerFrame)
+    dialog = lib.internal.dialog                             # kutu seçiliyken "Reset Position" düğmesi
+    dialog.selection = box
+    dialog.Buttons = lua.eval("{ ResetPositionButton = { SetEnabled = function() end } }")
+    dialog.ResetPosition(dialog)
+    dialog.selection = None                                  # kapatıldı
+    assert _place(tf, "Modern") is False and abs(bar.scale - 0.8) < 1e-9
+    assert tf.GetSetting("chatBarPos")[3] == 300, "eski kayıt durur: başka bir düzende hâlâ o yer"
+    g.UseLayout(2, lua.table("Baskın"))
+    assert (bar.cx, bar.cy) == (300, 400)
+
+    lock = bar.lock                                          # eski yoldan (kilit açıkken) sürüklemek de düzene yazar
+    lock.scripts.OnClick(lock, "LeftButton")
+    lock.scripts.OnDragStart(lock)
+    bar.cx, bar.cy = 700, 800
+    lock.scripts.OnDragStop(lock)
+    assert _place(tf, "Baskın")[1:] == (700, 800)
+    lock.scripts.OnClick(lock, "RightButton")
+    assert _place(tf, "Baskın") is False
+
+
+def test_chat_buttons_size_and_when_to_show_in_edit_mode():
+    lua, g, lib, bar, box = _edit_box()
+    tf = g.TranslateForever
+    when, size = lib.frameSettings[bar][1], lib.frameSettings[bar][2]
+    size.set("Modern", 150)
+    assert size.get("Modern") == 150 and abs(bar.scale - 1.2) < 1e-9, "sekmelerin ölçeğiyle çarpılır"
+    _drag_box(box, bar, 1000, 700)
+    assert bar.scale == 1.5
+    at = bar.GetPoint(bar)
+    offsets = (at[3], at[4])                                 # asıldığı noktadan uzaklık, düğmelerin ölçüsünde
+    size.set("Modern", 100)
+    at = bar.GetPoint(bar)
+    assert bar.scale == 1 and abs(at[3] - offsets[0] * 1.5) < 1e-6 and abs(at[4] - offsets[1] * 1.5) < 1e-6, \
+        "boyut değişince asıldığı yer ekranda aynı kalır"
+
+    when.set("Modern", "peace")
+    assert bar.shown
+    g.FireEvent("PLAYER_REGEN_DISABLED")
+    assert not bar.shown
+    g.EditModeManagerFrame.Show(g.EditModeManagerFrame)
+    assert bar.shown, "Düzenleme Modu'nda her zaman görünür"
+    g.EditModeManagerFrame.Hide(g.EditModeManagerFrame)
+    assert not bar.shown
+    g.FireEvent("PLAYER_REGEN_ENABLED")
+    assert bar.shown
+
+    when.set("Modern", "group")
+    assert not bar.shown
+    g.IN_GROUP = True
+    g.FireEvent("GROUP_ROSTER_UPDATE")
+    assert bar.shown
+    g.IN_GROUP = False
+    when.set("Modern", "instance")
+    assert not bar.shown
+    lua.execute("function IsInInstance() return true, 'party' end")
+    g.FireEvent("ZONE_CHANGED_NEW_AREA")
+    assert bar.shown
+    tf.SetSetting("chatBar", False)                          # kapatılan düğmeler hiçbir koşulda görünmez
+    g.FireEvent("GROUP_ROSTER_UPDATE")
+    assert not bar.shown
+
+
+def test_chat_buttons_follow_edit_mode_layout_changes():
+    lua, g, lib, bar, box = _edit_box()
+    tf = g.TranslateForever
+    g.UseLayout(2, lua.table("Bir"))
+    _drag_box(box, bar, 1000, 700)
+    place = _place(tf, "Bir")
+    g.SaveLayouts(lua.table("Iki"))                          # adı değişti
+    assert tf.GetSetting("chatBarLayouts")["Bir"] is None and _place(tf, "Iki") == place
+    g.SaveLayouts(lua.table("Iki", "Uc"))                    # kopyası yapıldı: aynı yer
+    assert _place(tf, "Uc") == place
+    g.SaveLayouts(lua.table("Uc"))                           # silindi
+    assert tf.GetSetting("chatBarLayouts")["Iki"] is None
+
+
+def test_chat_buttons_settings_button_opens_the_window_and_edit_mode_is_translated():
+    _, g, lib, bar, box = _edit_box(language="en")
+    button = lib.frameButtons[bar][1]
+    assert button.text == "Open TranslateForever settings"
+    button.click()
+    assert g.TranslateForeverFrame.shown
+    button.click()
+    assert g.TranslateForeverFrame.shown, "ikinci tık pencereyi kapatmaz"
+    texts = []
+    for setting in lib.frameSettings[bar].values():
+        texts.append(setting.name)
+        texts.append(setting.desc or "")
+        choices = setting["values"]                          # .values lupa'nın kendi yöntemi
+        texts += [value.text for value in (choices.values() if choices else [])]
+    assert "When to show" in texts and "Size" in texts
+    assert not [t for t in texts if TURKISH_LETTERS & set(t)]
+    assert lib.frameSettings[bar][2].formatter(110) == "110%"
+
+
+def test_edit_mode_box_has_only_letters_of_the_games_font():
+    _, g, lib, bar, _ = _edit_box()
+    texts = []
+
+    def collect(value, depth=0):
+        for item in value.values():
+            if isinstance(item, str):
+                texts.append(item)
+            elif depth < 4 and hasattr(item, "values") and item != bar:
+                collect(item, depth + 1)
+    collect(lib.frameSettings[bar])
+    collect(lib.frameButtons[bar])
+    assert "Savas disinda" in texts and "Zindan ve baskinlarda" in texts and "TranslateForever ayarlarini aç" in texts, texts
+    assert not [text for text in texts if set(text) & set("şŞğĞıİ")], texts
+
+
+def test_chat_buttons_turned_on_later_get_their_box():
+    _, g = boot(edit_mode=True, saved="chatBar = false")
+    assert g.TranslateForeverChatBar is None
+    g.TranslateForever.SetSetting("chatBar", True)
+    assert g.ADDON_NS.LibEditMode.frameSelections[g.TranslateForeverChatBar] is not None
+
+
+def test_chat_buttons_without_edit_mode_behave_as_before():
+    _, g = boot(saved='chatBarWhen = "peace", chatBarLayouts = { Modern = { size = 150 } }')
+    bar = g.TranslateForeverChatBar
+    assert bar.shown and bar.scale == 1
+    g.FireEvent("PLAYER_REGEN_DISABLED")
+    assert bar.shown, "ayarlanacağı kutu yokken saklanmaz"
 
 
 TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")

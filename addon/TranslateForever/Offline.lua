@@ -378,10 +378,15 @@ end
 -- Sözlükte olmayan sözcük, eki atılınca bir isme çıkıyor mu? ("zindana" -> zindan, "gruba" -> grup,
 -- "танков" -> танк, "tanques" -> tanque). Döner: isim kavramı ya da nil.
 local stemCache = {}
+-- Hızlı bakış (Detect, Translate ve Incoming'in quick'i): yazım yanlışı aranmaz (Fuzzy bütün isimlere bakar,
+-- bilinmeyen sözcük başına 10 ms'yi bulur). Sohbete düşen her mesajda kullanılır: buldukları stemCache'i
+-- büyütmesin diye her bakışın kendi önbelleği olur (quickCache; hızlı bakış değilse nil).
+local quickCache
 local function StemOf(lang, token)
     if token.p or token.num then return nil end
     local key = lang .. "\0" .. token.k
-    local cached = stemCache[key]
+    local cache = quickCache or stemCache
+    local cached = cache[key]
     if cached ~= nil then return cached or nil end
     local found = false
     local word = token.k
@@ -399,8 +404,8 @@ local function StemOf(lang, token)
             end
         end
     end
-    if not found then found = Fuzzy(lang, word) or false end
-    stemCache[key] = found
+    if not found and not quickCache then found = Fuzzy(lang, word) or false end
+    cache[key] = found
     return found or nil
 end
 
@@ -626,7 +631,8 @@ end
 -- sözcük), her sözcüğü tanınan ve tek bir ifade ya da kalıpla (ya da noktalamayla ayrılmış birkaç
 -- ifadeyle: "selam, nasılsın") karşılanan mesaj. Böyle mesajın sözlük çevirisi güvenilirdir; köprü
 -- açıkken de servise sorulmaz. Sözcük sözcük dizilen çeviri ("ben çok gel") sözlük cümlesi sayılmaz.
-function Offline.Translate(text, from, to)
+function Offline.Translate(text, from, to, quick)
+    quickCache = quick and {} or nil
     if type(text) ~= "string" or not (IS_LANG[from] and IS_LANG[to]) then return nil, 0, {} end
     if from == to then return text, 1, {} end
     Build()
@@ -659,20 +665,23 @@ local HINTS = {
     tr = { "ğ", "ı", "ş", "İ", "Ğ", "Ş" }, de = { "ß", "ä", "Ä" }, es = { "ñ", "¿", "¡" }, pt = { "ã", "õ" },
 }
 
--- Metnin dilini tahmin eder. prefer (kullanıcının dili) berabere kalınca seçilir. Döner: dil ya da nil.
-function Offline.Detect(text, prefer)
+-- Metnin dilini tahmin eder. prefer (kullanıcının dili) berabere kalınca seçilir. Döner: dil ya da nil ve
+-- (yalnızca beraberlikte) metnin prefer dilinde tanınmayan sözcük sayısı.
+local function Guess(text, prefer, quick)
+    quickCache = quick and {} or nil
     if type(text) ~= "string" then return nil end
     Build()
     local protected = Protect(text)
     local tokens, seps = Tokenize(protected)
     if #tokens == 0 then return nil end
     local cyrillic = protected:find("[\208\209][\128-\191]") ~= nil
-    local best, bestScore, tied = nil, 0, {}
+    local best, bestScore, tied, unknown = nil, 0, {}, 0
     for _, lang in ipairs(Offline.LANGS) do
         if (lang == "ru") == cyrillic then
             local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0 }
             Render(tokens, seps, 1, #tokens, lang, lang, true, stats)
             local score = stats.known
+            if lang == prefer then unknown = stats.unknown end
             for _, letter in ipairs(HINTS[lang] or {}) do
                 if protected:find(letter, 1, true) then score = score + 0.5 break end
             end
@@ -683,18 +692,26 @@ function Offline.Detect(text, prefer)
             end
         end
     end
-    if best and prefer and tied[prefer] then return prefer end
+    if best and prefer and tied[prefer] then
+        tied[prefer] = nil
+        return prefer, next(tied) and unknown or nil
+    end
     return best
+end
+
+function Offline.Detect(text, prefer, quick)
+    return (Guess(text, prefer, quick))
 end
 
 -- Gelen mesajı kullanıcının diline çevirir. Döner: çeviri, kaynak dil, kapsama, neden, anlam listesi,
 -- kalıp dışında kalan bilinmeyen sözcük sayısı ve sözlük cümlesi mi (Offline.Translate).
--- Çeviri yoksa nil ve neden: "same" = zaten sizin dilinizde, "unknown" = sözlükte yok.
-function Offline.Incoming(text, my)
-    local from = Offline.Detect(text, my)
+-- Çeviri yoksa nil ve neden: "same" = zaten sizin dilinizde (başka bir dil de aynı ölçüde uyuyorsa altıncı
+-- değer sizin dilinizde tanınmayan sözcük sayısıdır), "unknown" = sözlükte yok.
+function Offline.Incoming(text, my, quick)
+    local from, doubt = Guess(text, my, quick)
     if not from then return nil, nil, 0, "unknown", {} end
-    if from == my then return nil, from, 0, "same", {} end
-    local result, coverage, glosses, _, loose, phrase = Offline.Translate(text, from, my)
+    if from == my then return nil, from, 0, "same", {}, doubt end
+    local result, coverage, glosses, _, loose, phrase = Offline.Translate(text, from, my, quick)
     if not result then return nil, from, 0, "unknown", {} end
     return result, from, coverage, nil, glosses, loose, phrase
 end

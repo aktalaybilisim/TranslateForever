@@ -328,48 +328,50 @@ local function BuildChat(page)
         { "marker", T("Gelen mesajlara dil bağlantısı ekle"), T("Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır.") },
         { "autosend", T("Tuş gönderimi (köprü oyuna yazar)"), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") },
         { "offlineAlways", T("Her zaman çevrimdışı çevir"), T("Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadeleri). Kapalıyken sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") },
+        { "instant", T("Bilinen mesajları anında çevir"), T("Daha önce çevrilmiş mesajlar ve kısa sözlük cümleleri sohbette çevrilmiş olarak görünür. Masaüstü programı gerekmez.")
+            .. " " .. T("Yeşil [>TR] etiketine tıklayınca mesajın özgünü görünür.") },
     }, -26)
 
-    Section(page, T("Düğmeler ve yazı"), -96)
+    Section(page, T("Düğmeler ve yazı"), -124)
     Checks(page, {
-        { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
+        { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir. Yeri, boyutu ve ne zaman görüneceği Düzenleme Modu'ndan (Esc > Edit Mode) ayarlanır.") },
         { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },
         { "fixFont", T("Türkçe harfleri düzelt (yazma kutusu, balonlar)"), T("Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır.") },
         { "minimap", T("Minimap düğmesini göster"), T("Düğmenin üzerinde Shift+sol tık da gizler. Komut: /tf minimap") },
-    }, -122)
+    }, -150)
 
     -- Çeviri dilleri: düğmeye tıklayınca dil listesi açılır (UI.lua); seçilen dil kaydedilir ve masaüstü
     -- programına gönderilir.
-    Section(page, T("Diller"), -192, T("Masaüstü programı da bunları kullanır"))
+    Section(page, T("Diller"), -220, T("Masaüstü programı da bunları kullanır"))
     local languageTip = { T("Diller"), T("Tıklayınca dil listesi açılır. Masaüstü programı da bu dilleri kullanır; çevrimdışı sözlük bunların sekizini bilir.") }
     myLanguageButton = ui.Button(page, "", 180, function()
         ui.OpenLanguages(myLanguageButton, "offlineMy")
     end)
-    myLanguageButton:SetPoint("TOPLEFT", LEFT, -220)
+    myLanguageButton:SetPoint("TOPLEFT", LEFT, -248)
     ui.AddTip(myLanguageButton, languageTip)
     gameLanguageButton = ui.Button(page, "", 180, function()
         ui.OpenLanguages(gameLanguageButton, "offlineGame")
     end)
-    gameLanguageButton:SetPoint("TOPLEFT", LEFT + 186, -220)
+    gameLanguageButton:SetPoint("TOPLEFT", LEFT + 186, -248)
     ui.AddTip(gameLanguageButton, languageTip)
-    ui.Button(page, T("Sözlük"), 100, function() TF.ShowDictionary() end):SetPoint("TOPLEFT", LEFT + 372, -220)
+    ui.Button(page, T("Sözlük"), 100, function() TF.ShowDictionary() end):SetPoint("TOPLEFT", LEFT + 372, -248)
 
-    local header = Section(page, T("Masaüstü programı"), -266)
+    local header = Section(page, T("Masaüstü programı"), -294)
     bridgeStatus = ui.Label(page, "", 12, GREY)
     bridgeStatus:SetPoint("LEFT", header, "RIGHT", 12, 0)
-    ui.Button(page, T("Pencereyi aç"), 120, TF.ToggleWindow):SetPoint("TOPLEFT", LEFT, -294)
-    ui.Button(page, T("Bağlantıyı dene"), 130, TF.Test):SetPoint("TOPLEFT", LEFT + 126, -294)
+    ui.Button(page, T("Pencereyi aç"), 120, TF.ToggleWindow):SetPoint("TOPLEFT", LEFT, -322)
+    ui.Button(page, T("Bağlantıyı dene"), 130, TF.Test):SetPoint("TOPLEFT", LEFT + 126, -322)
     local service = ui.Button(page, T("Çeviri servisi"), 220, function()
         TF.ToggleApp("settings")
         TF.Print(T("Çeviri servisinin ayarları masaüstünde açıldı (Alt+Tab): servis ve anahtar. Diller oyunda seçilir: /tf ayar."))
     end)
-    service:SetPoint("TOPLEFT", LEFT + 262, -294)
+    service:SetPoint("TOPLEFT", LEFT + 262, -322)
     ui.AddTip(service, {
         T("Çeviri servisi"), T("Masaüstü köprüsünün ayar penceresini açar:"),
         T("çeviri servisi (Google Translate ya da bir yapay zekâ) ve kendi API anahtarınız."),
         T("Diller burada, yukarıda seçilir."),
     })
-    Note(page, T("Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."), -330)
+    Note(page, T("Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."), -358)
 end
 
 local function BuildQuests(page)

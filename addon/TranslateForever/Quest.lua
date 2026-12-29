@@ -898,12 +898,6 @@ local function RefreshSoon()
     end))
 end
 
--- Köprü çeviremeyince yanıt olarak "(çeviri yapılamadı: neden)" yazar (İngilizce arayüzde "(translation
--- failed: ...)"). Bu bir çeviri değildir: görevin yerine yazılmaz, kütüphaneye de girmez.
-local function Failed(result)
-    return result:find("^%s*%(çeviri yapılamadı:") ~= nil or result:find("^%s*%(translation failed:") ~= nil
-end
-
 -- have: çevirisi zaten bulunan parçalar (rol -> çeviri); verilirse yalnızca öteki parçalar gönderilir.
 -- quiet: kullanıcı tıklamadı (kendiliğinden istek): yanıt gelmezse not paneli açılmaz.
 -- source.showing: sayfayı başka bir eklenti çiziyor (TranslateForeverAPI); çeviriyi o yazar, buradan yalnızca
@@ -935,7 +929,7 @@ Request = function(source, items, text, key, inPlace, have, quiet)
         if quiet and (why == "combat" or why == "closed") then asked[key] = nil end   -- sayfa yeniden açılınca yine istenir
         local translated
         if result and result ~= "" then
-            local failed = Failed(result)
+            local failed = TF.Failed(result)            -- hata yazısı görevin yerine yazılmaz, kütüphaneye girmez
             result = TF.Escape(result):gsub("%s*<br>%s*", "\n")
             translated = not failed and Split(need, result) or nil
             if translated then

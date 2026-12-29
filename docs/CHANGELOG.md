@@ -2,6 +2,38 @@
 
 Notes for versions up to 1.7.2 are on the [Releases](https://github.com/aktalaybilisim/TranslateForever/releases) page.
 
+## 1.10.0 (2026-12-30)
+
+- **Move and resize the chat buttons in Edit Mode** (Esc > Edit Mode): the Translate, Desktop and Ready buttons have
+  a box there, with a place and a size (50 to 150%) for each layout, magnets, and a "when to show" choice (always, out
+  of combat, in a group or raid, in dungeons and raids). Reset Position, or dragging the box next to the chat tabs,
+  sticks them to the tabs again. The lock and the old drag still work, and a place you saved before stays.
+- **Follows the theme of PWui Forever** (WoW Forever): where that addon is installed, the borders of TranslateForever's
+  boxes and its two windows take the theme you chose there (dark, bronze, class colour or your own).
+- **Translations show up with Chattynator.** Clicking a language link in Chattynator's chat windows wrote the
+  translation to a chat window that addon keeps invisible. It now appears in the chat like everywhere else.
+- **Translate the recent messages with one key.** "Translate recent messages" in the window, `/tf batch` or a key of
+  your choice translates the last 10 untranslated chat messages at once and puts the translations in place of the
+  messages. Press again for older ones. Messages in your own language are skipped. The desktop program has to be
+  updated too.
+- **Your messages are sent in battlegrounds, boss fights and combat again.** There WoW Forever and Retail refuse a
+  message whose text an addon has changed ("Interface action failed because of an AddOn") and the message was lost. The
+  addon now leaves the text alone at those times: the desktop program types the translation and it goes out as it is.
+  Item links in such a message arrive as plain names, and without the desktop program your message goes out as you
+  typed it.
+- The addon no longer opens the chat box by itself at those times, and if the game still blocks a message, it says so
+  and that `/reload` brings the chat back.
+- **Known messages can show up already translated** (off by default: "Show known messages translated" in the settings,
+  or `/tf instant`). Messages translated before and short phrases the dictionary fully knows appear in your language
+  right away, without the desktop program.
+- A translated line ends with a green tag, `[>EN]`. Click it to see the original in the same line, click again to go
+  back. With Chattynator, translations and originals are written as new lines instead.
+- An error of the translation service ("translation failed: ...") is no longer kept in the translation memory, where it
+  came back each time the same message was clicked.
+- A word the dictionary leaves out in your language ("the", for example) no longer gives an empty translation.
+- Google no longer translates the names of items, quests and spells in [brackets], so they stay clickable links in the
+  translated line.
+
 ## 1.9.0 (2026-12-25)
 
 - **Three more AI services with free usage** in the desktop program: Cloudflare Workers AI, OpenRouter and Z.ai, next to

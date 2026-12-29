@@ -5,4 +5,7 @@
 	<Binding name="TRANSLATEFOREVER_WINDOW" category="BINDING_HEADER_TRANSLATEFOREVER">
 		TranslateForever.ToggleWindow()
 	</Binding>
+	<Binding name="TRANSLATEFOREVER_RECENT" category="BINDING_HEADER_TRANSLATEFOREVER">
+		TranslateForever.TranslateRecent()
+	</Binding>
 </Bindings>

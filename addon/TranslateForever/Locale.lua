@@ -123,6 +123,22 @@ EN["Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.
 EN["|cffdd6666Masaüstü programı yanıt vermiyor.|r Çeviri ve hazır mesajlar için bilgisayarda TranslateForever.exe çalışıyor olmalı ve penceresi oyunun sol üst köşesini örtmemeli. İndirme: "] =
     "|cffdd6666The desktop program is not answering.|r TranslateForever.exe must be running on your computer for translations and ready messages, and its window must not cover the top-left corner of the game. Download: "
 EN["Masaüstü programı yanıt vermiyor; çeviri yapılamadı."] = "The desktop program is not answering; nothing was translated."
+EN["özgün"] = "original"
+EN["Bilinen mesajları anında çevir"] = "Show known messages translated"
+EN["Daha önce çevrilmiş mesajlar ve kısa sözlük cümleleri sohbette çevrilmiş olarak görünür. Masaüstü programı gerekmez."] = "Messages translated before and short dictionary phrases show up already translated in chat. The desktop program is not needed."
+EN["Yeşil [>TR] etiketine tıklayınca mesajın özgünü görünür."] = "Click the green [>TR] tag to see the original message."
+EN["Son mesajları çevir"] = "Translate recent messages"
+EN["Toplu çeviri tuşu"] = "Key for translating recent messages"
+EN["Sohbetteki çevrilmemiş son 10 mesajı masaüstü programıyla bir kerede çevirir. Çeviriler mesajların yerine yazılır; yeşil [>TR] etiketine tıklayınca özgünü görünür."] = "Translates the last 10 untranslated chat messages at once with the desktop program. The translations replace the messages; click the green [>TR] tag to see the original."
+EN["Yeniden basınca daha eski mesajlara geçer. Yanındaki düğmeyle bir tuşa atayabilirsiniz."] = "Press it again for older messages. The button next to it assigns a key."
+EN[" mesaj"] = " messages"
+EN["Çevrilemeyen mesaj: "] = "Messages not translated: "
+EN[". Yeniden deneyebilirsiniz."] = ". You can try again."
+EN["Çevrilecek yeni mesaj yok."] = "There are no new messages to translate."
+EN["Masaüstü programı eski sürüm: toplu çeviriyi bilmiyor. Güncelleyin: "] = "The desktop program is an old version that cannot translate several messages at once. Update it: "
+EN["Son mesajlar sözlükte yok. Toplu çeviri için \"Her zaman çevrimdışı\" kapalı, masaüstü programı açık olmalı."] = "The recent messages are not in the dictionary. To translate them, turn off \"Always offline\" and run the desktop program."
+EN["Toplu çeviri şu an yapılamıyor: "] = "Recent messages cannot be translated right now: "
+EN["Toplu çeviri için gelen mesajlardaki dil bağlantısı açık olmalı: /tf etiket"] = "Translating recent messages needs the language link on incoming messages: /tf marker"
 EN["Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."] =
     "The desktop program is not answering; your message was put back in the chat box untranslated."
 EN["Çeviri sohbete yazılırken Enter'a basıldı ve mesaj gitmedi; mesajınız sohbet kutusuna geri kondu, yeniden gönderin. Çeviri yazılırken tuşlara basmayın."] =
@@ -164,6 +180,12 @@ EN["). TranslateForever.exe çalışıyor mu?"] = "). Is TranslateForever.exe ru
 EN["Tek yönlü test: kare 5 saniye sol üst köşede; masaüstü penceresinde \"Oyun bağlantısı çalışıyor\" yazmalı."] =
     "One-way test: the frame stays in the top-left corner for 5 seconds; the desktop window should say \"Game connection works\"."
 EN["Kayıtlı hata yok."] = "No errors recorded."
+EN["Oyun savaşta ve maçta eklentinin çevirdiği mesajı göndermiyor; mesajınız yazıldığı gibi gönderildi."] =
+    "In combat and in matches the game does not send a message an addon has translated; yours was sent as you typed it."
+EN["Oyun savaşta ve maçta eklentinin sohbet kutusuna koyduğu mesajı göndermiyor. Kutuya konmayan mesajınız: "] =
+    "In combat and in matches the game does not send a message an addon has put in the chat box. Your message, not put there: "
+EN["Oyun, eklenti yüzünden mesajınızı göndermedi. /reload yazın, sonra mesajı yeniden gönderin."] =
+    "The game did not send your message because of the addon. Type /reload, then send the message again."
 EN[" hata kayıtlı; en yenisi: "] = " errors recorded; latest: "
 EN["Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)"] = "Translate every message (when off, only Shift+Enter translates)"
 EN["Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"] = "Key sending (type translations into the game / send automatically)"
@@ -175,8 +197,8 @@ EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
 EN["Her mesajı çevir "] = "Translate every message "
 EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
 EN[", dil bağlantısı "] = ", language link "
-EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf minimap|r minimap düğmesi  ·  |cffffffff/tf lang en|r English"] =
-    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf quest|r translate the open quest  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf minimap|r minimap button  ·  |cffffffff/tf lang tr|r Türkçe"
+EN["|cffffffff/tf|r pencere  ·  |cffffffff/tf ayar|r ayarlar ve çark düzeni  ·  |cffffffff/tf cark|r hazır mesaj çarkı  ·  |cffffffff/tf ekle <mesaj>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf gonder|r  ·  |cffffffff/tf etiket|r  ·  |cffffffff/tf toplu|r son mesajları çevir  ·  |cffffffff/tf anında|r bilinenleri anında çevir  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r çevrimdışı  ·  |cffffffff/tf sözlük|r çevrimdışı sözlük  ·  |cffffffff/tf görev|r açık görevi çevir  ·  |cffffffff/tf uygulama|r masaüstü penceresi  ·  |cffffffff/tf minimap|r minimap düğmesi  ·  |cffffffff/tf lang en|r English"] =
+    "|cffffffff/tf|r window  ·  |cffffffff/tf settings|r settings and wheel editor  ·  |cffffffff/tf wheel|r ready-message wheel  ·  |cffffffff/tf add <message>|r  ·  |cffffffff/tf auto|r  ·  |cffffffff/tf keys|r  ·  |cffffffff/tf marker|r  ·  |cffffffff/tf batch|r translate recent messages  ·  |cffffffff/tf instant|r show known ones translated  ·  |cffffffff/tf test|r  ·  |cffffffff/tf offline|r offline  ·  |cffffffff/tf dict|r offline dictionary  ·  |cffffffff/tf quest|r translate the open quest  ·  |cffffffff/tf app|r desktop window  ·  |cffffffff/tf minimap|r minimap button  ·  |cffffffff/tf lang tr|r Türkçe"
 
 -- Tuş atama adları
 EN["Hazır mesaj çarkı"] = "Ready-message wheel"
@@ -334,7 +356,18 @@ EN["Gelen mesajlara dil bağlantısı ekle"] = "Language link on incoming messag
 EN["Bağlantıya tıklayınca mesajın çevirisi sohbete yazılır."] = "Clicking the link writes the message's translation into chat."
 EN["Tuş gönderimi (köprü oyuna yazar)"] = "Key sending (the bridge types into chat)"
 EN["Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"] = "Chat buttons (Translate, Desktop, Ready)"
-EN["Sohbet sekmelerinin yanındaki düğmeleri gösterir."] = "Shows the buttons next to the chat tabs."
+EN["Sohbet sekmelerinin yanındaki düğmeleri gösterir. Yeri, boyutu ve ne zaman görüneceği Düzenleme Modu'ndan (Esc > Edit Mode) ayarlanır."] =
+    "Shows the buttons next to the chat tabs. Their place, size and when they show are set in Edit Mode (Esc > Edit Mode)."
+-- Sohbet düğmeleri Düzenleme Modu'nda (EditMode.lua)
+EN["Yeri ve boyutu: Esc > Edit Mode."] = "Place and size: Esc > Edit Mode."
+EN["Her zaman"] = "Always"
+EN["Savaş dışında"] = "Out of combat"
+EN["Grupta ya da baskında"] = "In a group or raid"
+EN["Zindan ve baskınlarda"] = "In dungeons and raids"
+EN["Ne zaman görünsün"] = "When to show"
+EN["Düzenleme Modu'nda düğmeler her zaman görünür."] = "In Edit Mode the buttons always show."
+EN["Boyut"] = "Size"
+EN["TranslateForever ayarlarını aç"] = "Open TranslateForever settings"
 EN["Sohbet düğmelerini kilitle"] = "Lock the chat buttons"
 EN["Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır."] = "While unlocked, the buttons can be dragged to a new place."
 EN["Türkçe harfleri düzelt (yazma kutusu, balonlar)"] = "Fix missing letters (edit box, chat bubbles)"

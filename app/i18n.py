@@ -158,6 +158,7 @@ EN = {
     "Ayarlar'da adres ve model doldurulmalı": "The address and the model must be filled in under Settings",
     "API beklenmeyen bir yanıt döndürdü": "The API returned an unexpected response",
     "Boş çeviri döndü": "The translation came back empty",
+    "zaman aşımı": "timed out",
     "anahtar kabul edilmedi": "the key was not accepted",
     "servis ödeme istiyor": "the service asks for payment",
     "anahtarın bu servis ya da model için izni yok": "the key has no permission for this service or model",

@@ -61,6 +61,10 @@ olarak yayınlanır. Kurulum adımları [aşağıda](#kurulum).
   gösteren tıklanabilir bir bağlantı çıkar: Türk oyuncuda `[TR]`, Rus oyuncuda `[RU]`, Alman oyuncuda
   `[DE]`. Tıklayınca mesajın o dildeki çevirisi doğrudan sohbete yazılır. Kod, masaüstü programında
   seçtiğiniz "kendi dilim"dir (çevrimdışı çeviride eklentinin sözlük dili).
+- **Son mesajları tek tuşla çevirir.** Bir tuşa ya da `/tf toplu` komutuna basınca çevrilmemiş son 10
+  mesaj bir kerede çevrilir ve çeviriler mesajların yerine yazılır. Ayrıntı: [Kullanım](#kullanım).
+- **Bilinen mesajları anında çevirir** (isteğe bağlı). Daha önce çevrilmiş mesajlar ve kısa sözlük
+  cümleleri sohbete çevrilmiş olarak düşer; bunun için masaüstü programı gerekmez.
 - **Yazdığınızı çevirip gönderir.** Enter mesajı olduğu gibi gönderir, **Shift+Enter** çevirip
   gönderir. `/1`, `/p`, `/g`, fısıltı gibi kanallar korunur.
 - **Hazır mesaj çarkı.** Oyunun kendi çark menüsünün görünümüyle, bir tuşa atanan çarktan tek
@@ -125,7 +129,7 @@ kendi başına mesaj gönderemez. Bu yüzden TranslateForever iki parçadır:
 | **Köprü** (`TranslateForever.exe`) | O pikselleri ekrandan okur, metni çevirir ve sonucu panoya koyup oyuna `Ctrl+V` ve `Enter` yollayarak geri yazar. Oyun açıkken arka planda çalışmalıdır. |
 
 Köprü oyunun belleğini okumaz ve oyun dosyalarına dokunmaz. Tuşları yalnızca oyun penceresi
-öndeyken ve sizin başlattığınız bir işlem (bir `[TR]` tıklaması, Shift+Enter ya da bir hazır mesaj)
+öndeyken ve sizin başlattığınız bir işlem (bir `[TR]` tıklaması, toplu çeviri, Shift+Enter ya da bir hazır mesaj)
 için yollar.
 
 > **Önemli:** Oyuna bir program eliyle tuş göndermek Blizzard kurallarının gri alanındadır.
@@ -180,6 +184,26 @@ yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprü
 beklenirken savaş başlarsa beklemeden vazgeçilir ve klavye hemen oyuna döner (programın da güncel olması
 gerekir).
 
+**Son mesajları birden çevirmek:** `/tf` penceresinin Çeviri sekmesindeki **Son mesajları çevir** düğmesine basın
+ya da `/tf toplu` yazın. Yanındaki düğmeyle bir tuş atarsanız pencereyi açmanız gerekmez.
+
+- Çevrilmemiş son 10 mesaj tek istekte çevrilir, çeviriler sohbette mesajların yerine yazılır. Yeniden
+  basınca daha eski mesajlara geçilir.
+- Çevrilmiş satırın sonunda yeşil `[>TR]` durur: tıklayınca mesajın özgünü, yeniden tıklayınca çevirisi görünür.
+- Kendi dilinizdeki mesajlar atlanır; bellekte ya da sözlükte olanlar servise sorulmaz.
+- Masaüstü programının da güncel olması gerekir. Eski program toplu çeviriyi bilmez, eklenti bunu söyler.
+
+**Bilinen mesajları anında çevirmek:** Ayarlar sekmesindeki **Bilinen mesajları anında çevir** kutusunu
+işaretleyin (ya da `/tf anında`). Başta kapalıdır.
+
+- Daha önce çevrilmiş mesajlar (çeviri belleği) ve sözlüğün baştan sona tanıdığı kısa cümleler sohbete çevrilmiş
+  olarak düşer, sonlarında yeşil `[>TR]` olur. Ötekiler olduğu gibi gelir ve `[TR]` ile çevrilir.
+- Klavyeye dokunmaz, masaüstü programı kapalıyken de çalışır.
+- Dil bağlantısını kapatmak (`/tf etiket`) bunu da kapatır: özgün metne o bağlantıyla dönülür.
+
+Chattynator satırları kendi listesinde tuttuğu için orada satır yerinde değişmez: toplu çeviri ve özgün metin
+sohbete yeni satır olarak yazılır.
+
 **Giden mesaj:** sohbete yazın.
 
 - **Enter** yazdığınızı olduğu gibi gönderir.
@@ -210,9 +234,20 @@ mesaj ve sıra. Sekiz mesaja kadar oyunun kendi çark görünümü kullanılır.
 | <img src="docs/logo/icon-desktop.png" width="32" alt="Masaüstü simgesi: monitör"> | **Masaüstü** | Masaüstü çeviri penceresini gösterir/gizler | Oyun içi pencere |
 | <img src="docs/logo/icon-quick.png" width="32" alt="Hazır simgesi: şimşekli konuşma balonu"> | **Hazır** | Hazır mesaj çarkını açar | Mesaj ekle / sil |
 
-Taşımak için: fareyi simgelerin üzerine getirince sağda kilit görünür; kilide tıklayıp açın, bir
-simgeden tutup sürükleyin, yeniden tıklayıp kilitleyin (ya da `/tf kilit`). Sohbet sekmelerine
-yaklaştırıp bırakırsanız oraya yapışır.
+**Taşımak ve boyutlandırmak:** **Esc > Edit Mode** (Düzenleme Modu) açılınca düğmelerin üzerinde
+TranslateForever adlı bir kutu çıkar. Kutuyu sürükleyin (Edit Mode'daki **Snap** kutusu açıksa
+ızgaraya, ekranın ortasına ve yanındaki kutulara mıknatıs gibi yapışır); kutuya tıklayınca açılan
+pencereden:
+
+- **Boyut:** %50 ile %150 arası.
+- **Ne zaman görünsün:** her zaman, savaş dışında, grupta ya da baskında, zindan ve baskınlarda.
+  Düzenleme Modu açıkken düğmeler her zaman görünür.
+- **Reset Position** düğmeleri sohbet sekmelerinin yanına döndürür; kutuyu sekmelerin yanına
+  sürükleyip bırakmak da aynı işi yapar.
+
+Yer ve boyut her Düzenleme Modu düzeni için ayrı saklanır. Eski yol da duruyor: fareyi simgelerin
+üzerine getirince sağda kilit görünür; kilide tıklayıp açın, bir simgeden tutup sürükleyin, yeniden
+tıklayıp kilitleyin (ya da `/tf kilit`). Bu kilit Düzenleme Modu'ndaki taşımayı engellemez.
 
 **Pencere:** minimap düğmesi, minimap eklenti listesi ya da `/tf`.
 
@@ -238,6 +273,8 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf auto` | Her mesajı çevir (Çevir düğmesi) |
 | `/tf gonder` | Tuş gönderimini açar/kapatır |
 | `/tf etiket` | `[TR]` bağlantısını açar/kapatır |
+| `/tf toplu` ya da `/tf batch` | Çevrilmemiş son 10 mesajı çevirir |
+| `/tf anında` ya da `/tf instant` | Bilinen mesajları anında çevirmeyi açar/kapatır |
 | `/tf kilit` | Sohbet düğmelerinin kilidi |
 | `/tf minimap` | Minimap düğmesini gösterir/gizler |
 | `/tf test` | Bağlantıyı uçtan uca dener |
@@ -634,12 +671,12 @@ doğrulayabilirsiniz:
   akışıyla derlendi". [GitHub CLI](https://cli.github.com) ile doğrulanır:
 
   ```
-  gh attestation verify TranslateForever-setup-1.9.0.exe -R aktalaybilisim/TranslateForever
-  gh attestation verify TranslateForever-windows-1.9.0.zip -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-setup-1.10.0.exe -R aktalaybilisim/TranslateForever
+  gh attestation verify TranslateForever-windows-1.10.0.zip -R aktalaybilisim/TranslateForever
   ```
 
 - **Parmak izi.** Sürümdeki `SHA256SUMS.txt`, dosyaların SHA-256 değerini içerir. İndirdiğiniz
-  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.9.0.zip` ile görüp karşılaştırın.
+  dosyanınkini PowerShell'de `Get-FileHash TranslateForever-windows-1.10.0.zip` ile görüp karşılaştırın.
 - **VirusTotal.** Sürüm notunun sonunda kurulumun ve zip'in VirusTotal sonuç bağlantıları bulunur (yaklaşık 70
   antivirüsün taraması). Birkaç antivirüsün uyarı vermesi, Python ile paketlenmiş ve ekran okuyup
   tuş gönderen programlarda sık görülen yanlış alarmdır; ayrıntı için kaynağa bakabilirsiniz.
@@ -657,7 +694,7 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   yalnızca Windows'ta çalışır. Aynı anda yalnızca bir oyun açık olmalı.
 - Oyun penceresinin sol üst köşesi başka bir pencereyle (Discord gibi katmanlar da) kapatılmamalıdır. HDR açıkken renkler
   bozulabilir.
-- Çeviri beklenirken (genelde yarım saniye, en çok 6,5 saniye) klavye kısa süre eklentinin gizli
+- Çeviri beklenirken (genelde yarım saniye, en çok 6,5 saniye; toplu çeviride birkaç saniye, en çok 8) klavye kısa süre eklentinin gizli
   alıcı kutusundadır; Esc ya da Enter beklemeyi iptal eder, savaş başlayınca ya da bir yazı kutusuna
   tıklayınca kendiliğinden iptal olur. Masaüstü programı isteği kaçırırsa istek 2,5 saniyede bir kez daha
   gösterilir. 1.7.2 ve daha eski program iptali bilmez ve çeviriyi yine yazar: onunla savaş başlasa da
@@ -671,6 +708,11 @@ okumaz, oyun dosyalarına dokunmaz, yalnızca sizin istediğiniz sohbet satırı
   zindan, raid, Mythic+ ve PvP sırasında) gelen mesajlara dil bağlantısı eklenmez ve bu mesajlar
   çevrilemez: oyun mesajın yazısını eklentiye hiç vermez. Böyle ilk mesajda eklenti bunu bir kez söyler;
   maç ya da savaş bitince bağlantılar yeniden gelir.
+- Forever ve Retail'de oyun, bir eklentinin değiştirdiği mesajı savaşta, savaş alanı maçında ve boss savaşında
+  göndermez. Bu yüzden o sırada çeviriyi masaüstü programı yazar ve eklenti ona dokunmaz: mesajdaki eşya
+  bağlantıları düz ad olarak gider; program kapalıysa mesajınız çevrilmeden, yazdığınız gibi gider. Aynı oturumda
+  bir eklenti sohbet kutusunu açtıysa ("Sohbete yaz" gibi) oyun maçta mesajlarınızı yine engelleyebilir:
+  maçtan önce `/reload` yazın.
 - Oyun, kısa sürede art arda aynı mesajı spam sayar; bu yüzden hazır mesajlar seyreltilir (aynı
   mesaj 15 saniyede bir, iki mesaj arası en az 2 saniye).
 
@@ -714,6 +756,9 @@ tests/                    eklentiyi gerçek Lua 5.1'de sahte WoW API'siyle çal�
 Sohbeti piksellerle oyunun dışına taşıma fikri [BianLingo](https://github.com/erensm1th/BianLingo)
 projesinden esinlenmiştir. TranslateForever'ın kodu bağımsız olarak yazılmıştır.
 
+Sohbet düğmelerinin Düzenleme Modu kutusu p3lim'in
+[LibEditMode](https://github.com/p3lim-wow/LibEditMode) kütüphanesiyle yapılmıştır.
+
 ## Destek
 
 TranslateForever ücretsizdir. İşinize yaradıysa geliştirmeye
@@ -731,5 +776,9 @@ logo kullanmalı, PlusWorks Studio'nun resmî sürümü gibi sunulmamalıdır.
 Çevrimdışı görev veritabanı ve dil paketlerinin ayrıntılı kaynak, çeviri yöntemi ve MIT lisans kopyaları
 [data/quests/SOURCES_AND_LICENSES.md](data/quests/SOURCES_AND_LICENSES.md) ile `data/quests/LICENSES/`
 altındadır.
+
+`addon/TranslateForever/libs/LibEditMode/` klasöründeki LibEditMode kütüphanesi MIT kapsamında
+değildir; kendi lisansıyla, değiştirilmeden dağıtılır
+([LICENSE.txt](addon/TranslateForever/libs/LibEditMode/LICENSE.txt)).
 
 World of Warcraft ve Blizzard Entertainment, sahiplerinin ticari markalarıdır.
